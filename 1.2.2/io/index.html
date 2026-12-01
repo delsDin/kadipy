@@ -2181,7 +2181,8 @@ appellent leur méthode <code>read()</code> ou <code>write()</code> immédiateme
 <hr />
 <h2 id="fonctions-de-lecture">Fonctions de lecture<a class="headerlink" href="#fonctions-de-lecture" title="Permanent link">&para;</a></h2>
 <p>Ces fonctions lisent les données depuis une source et retournent un
-<code>pandas.DataFrame</code>. Chaque fonction accepte des arguments optionnels transmis
+<code>pandas.DataFrame</code>, sauf la lecture NetCDF qui retourne un
+<code>xarray.DataArray</code>. Chaque fonction accepte des arguments optionnels transmis
 à la classe source sous-jacente.</p>
 <h3 id="read_csvfilepath-kwargs"><code>read_csv(filepath, **kwargs)</code><a class="headerlink" href="#read_csvfilepath-kwargs" title="Permanent link">&para;</a></h3>
 <p>Lit un fichier CSV. Détecte automatiquement l'encodage (via <code>chardet</code>), le
@@ -2265,9 +2266,10 @@ si la lecture échoue malgré les tentatives avec plusieurs encodages.</p>
 <h3 id="read_netcdffilepath-kwargs"><code>read_netcdf(filepath, **kwargs)</code><a class="headerlink" href="#read_netcdffilepath-kwargs" title="Permanent link">&para;</a></h3>
 <p>Lit un fichier NetCDF (<code>.nc</code>, <code>.netcdf</code>). Nécessite les dépendances optionnelles
 <code>xarray</code> et <code>netCDF4</code>.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">df</span> <span class="o">=</span> <span class="n">kd</span><span class="o">.</span><span class="n">read_netcdf</span><span class="p">(</span><span class="s2">"chirps_2024.nc"</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">da</span> <span class="o">=</span> <span class="n">kd</span><span class="o">.</span><span class="n">read_netcdf</span><span class="p">(</span><span class="s2">"chirps_2024.nc"</span><span class="p">)</span>
 </span></code></pre></div>
-<p><strong>Retour :</strong> <code>xarray.Dataset</code> ou <code>pandas.DataFrame</code> selon les options passées.</p>
+<p><strong>Retour :</strong> <code>xarray.DataArray</code>. Pour obtenir un tableau <code>pandas.DataFrame</code>,
+utilisez <code>kd.NetCDFSource(filepath).to_df()</code>.</p>
 <p><strong>Exception :</strong> <code>ImportError</code> si <code>xarray</code> ou <code>netCDF4</code> n'est pas installé.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1"># Installation des dépendances</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"kadipy[geospatial]"</span>
@@ -2327,7 +2329,7 @@ a été lue au préalable, ou <code>,</code> / <code>utf-8</code> par défaut.</
 </span></code></pre></div>
 <hr />
 <h3 id="write_netcdfdata-filepath-kwargs"><code>write_netcdf(data, filepath, **kwargs)</code><a class="headerlink" href="#write_netcdfdata-filepath-kwargs" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="n">kd</span><span class="o">.</span><span class="n">write_netcdf</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="s2">"export.nc"</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="n">kd</span><span class="o">.</span><span class="n">write_netcdf</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="s2">"export.nc"</span><span class="p">)</span>  <span class="c1"># df: pandas.DataFrame</span>
 </span></code></pre></div>
 <p>Même dépendance optionnelle que <code>read_netcdf</code>.</p>
 <hr />
@@ -13803,7 +13805,7 @@ effectue une conversion basique du DataFrame en Dataset xarray.</p>
                 <code>data</code>
             </td>
             <td>
-                  <code>DataFrame | Dataset</code>
+                  <code>DataFrame</code>
             </td>
             <td>
               <div class="doc-md-description">
@@ -13924,7 +13926,7 @@ effectue une conversion basique du DataFrame en Dataset xarray.</p>
 </span><span id="kadi.io.write_netcdf--source--__span-0-206"><a id="kadi.io.write_netcdf--source--__codelineno-0-206" name="kadi.io.write_netcdf--source--__codelineno-0-206"></a><span class="sd">    Écrit des données dans un fichier NetCDF via NetCDFSource.</span>
 </span><span id="kadi.io.write_netcdf--source--__span-0-207"><a id="kadi.io.write_netcdf--source--__codelineno-0-207" name="kadi.io.write_netcdf--source--__codelineno-0-207"></a>
 </span><span id="kadi.io.write_netcdf--source--__span-0-208"><a id="kadi.io.write_netcdf--source--__codelineno-0-208" name="kadi.io.write_netcdf--source--__codelineno-0-208"></a><span class="sd">    Args:</span>
-</span><span id="kadi.io.write_netcdf--source--__span-0-209"><a id="kadi.io.write_netcdf--source--__codelineno-0-209" name="kadi.io.write_netcdf--source--__codelineno-0-209"></a><span class="sd">        data (pandas.DataFrame | xarray.Dataset): Les données à exporter.</span>
+</span><span id="kadi.io.write_netcdf--source--__span-0-209"><a id="kadi.io.write_netcdf--source--__codelineno-0-209" name="kadi.io.write_netcdf--source--__codelineno-0-209"></a><span class="sd">        data (pandas.DataFrame): Les données à exporter.</span>
 </span><span id="kadi.io.write_netcdf--source--__span-0-210"><a id="kadi.io.write_netcdf--source--__codelineno-0-210" name="kadi.io.write_netcdf--source--__codelineno-0-210"></a><span class="sd">        filepath (str): Chemin du fichier NetCDF de destination.</span>
 </span><span id="kadi.io.write_netcdf--source--__span-0-211"><a id="kadi.io.write_netcdf--source--__codelineno-0-211" name="kadi.io.write_netcdf--source--__codelineno-0-211"></a><span class="sd">        **kwargs (Any): Paramètres additionnels transmis à NetCDFSource.write().</span>
 </span><span id="kadi.io.write_netcdf--source--__span-0-212"><a id="kadi.io.write_netcdf--source--__codelineno-0-212" name="kadi.io.write_netcdf--source--__codelineno-0-212"></a>
