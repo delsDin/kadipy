@@ -2019,7 +2019,7 @@
 </span></code></pre></div>
 <hr />
 <h2 id="cache-behavior">Cache Behavior<a class="headerlink" href="#cache-behavior" title="Permanent link">&para;</a></h2>
-<p>The pipeline uses an internal SQLite cache (managed by <code>Cache</code>). The cache key is calculated via SHA-256 hash of the source path, truncated to 16 hexadecimal characters.</p>
+<p>The pipeline uses an internal SQLite cache (managed by <code>Cache</code>). The cache key is calculated via a SHA-256 hash combining the source path, any Excel options (<code>sheet</code>, <code>header</code>), and the ordered sequence of configured steps, truncated to 16 hexadecimal characters.</p>
 <p>When <code>cache=True</code>:</p>
 <ol>
 <li>Pipeline checks for an existing entry in cache.</li>

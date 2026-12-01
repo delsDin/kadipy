@@ -2030,8 +2030,9 @@ l'extension du chemin de destination.</p>
 <hr />
 <h2 id="comportement-du-cache">Comportement du cache<a class="headerlink" href="#comportement-du-cache" title="Permanent link">&para;</a></h2>
 <p>Le pipeline utilise un cache SQLite interne (géré par <code>Cache</code>). La clé de
-cache est calculée par hachage SHA-256 du chemin de la source, tronqué à
-16 caractères hexadécimaux.</p>
+cache est calculée par hachage SHA-256 combinant le chemin de la source, les
+options Excel éventuelles (<code>sheet</code>, <code>header</code>) et la séquence ordonnée des
+étapes configurées, tronqué à 16 caractères hexadécimaux.</p>
 <p>Lorsque <code>cache=True</code> :</p>
 <ol>
 <li>Le pipeline cherche une entrée existante dans le cache.</li>
