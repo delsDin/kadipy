@@ -408,27 +408,43 @@ class Pipeline:
             )
 
         # Génération d'une clé de cache sécurisée : hachage SHA-256 combinant le
-        # chemin brut, les options Excel, les métadonnées du fichier et les étapes.
+        # chemin brut, les options Excel, le contenu local et les étapes.
         source_options = {}
         if isinstance(self._source, ExcelSource):
             source_options = {
                 "sheet": self._source.sheet,
                 "header": self._source.header,
             }
-        source_stat = None
+        source_fingerprint = None
+        cache_fingerprint_available = True
         source_path = getattr(self._source, "path", None)
-        if isinstance(source_path, (str, os.PathLike)) and os.path.isfile(source_path):
+        if (
+            cache
+            and isinstance(source_path, (str, os.PathLike))
+            and os.path.isfile(source_path)
+        ):
             try:
-                stat = os.stat(source_path)
-                source_stat = {
-                    "mtime_ns": stat.st_mtime_ns,
-                    "size": stat.st_size,
-                }
-            except OSError:
-                source_stat = None
+                source_hash = hashlib.sha256()
+                with open(source_path, "rb") as source_file:
+                    for chunk in iter(lambda: source_file.read(1024 * 1024), b""):
+                        source_hash.update(chunk)
+                source_fingerprint = source_hash.hexdigest()
+            except OSError as erreur:
+                logger.warning(
+                    "Impossible de calculer l'empreinte du fichier '%s' : %s. "
+                    "Le cache sera ignoré.",
+                    source_path,
+                    erreur,
+                )
+                cache_fingerprint_available = False
         _empreinte = hashlib.sha256(
             json.dumps(
-                [str(self._source.path), source_options, source_stat, self._steps],
+                [
+                    str(self._source.path),
+                    source_options,
+                    source_fingerprint,
+                    self._steps,
+                ],
                 default=repr,
                 ensure_ascii=False,
             ).encode("utf-8")
@@ -436,7 +452,7 @@ class Pipeline:
         cle_cache = f"pipeline_{_empreinte}"
 
         # Tentative de chargement depuis le cache
-        if cache:
+        if cache and cache_fingerprint_available:
             df_cached, metadata = self._cache.get(cle_cache)
             rapport_cache = (metadata or {}).get("pipeline_report")
             if df_cached is not None and rapport_cache is not None:
@@ -492,7 +508,7 @@ class Pipeline:
             },
         }
 
-        if cache and self._df is not None:
+        if cache and cache_fingerprint_available and self._df is not None:
             metadata = json.loads(json.dumps(rapport_final, default=str))
             self._cache.set(cle_cache, self._df, meta={"pipeline_report": metadata})
 

@@ -559,9 +559,14 @@ class TestPipeline:
         assert df_hit["prix"].tolist() == [10]
         assert rep_hit["cache_utilise"] is True
 
-        # Modification du fichier local : le cache doit être invalidé
-        csv_path.write_text("prix\n999\n", encoding="utf-8")
+        # Modification de même taille avec horodatage conservé : le cache doit
+        # être invalidé même si les métadonnées du fichier ne changent pas.
+        import os
+
+        stat = csv_path.stat()
+        csv_path.write_text("prix\n99\n", encoding="utf-8")
+        os.utime(csv_path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
         df2, rep2 = Pipeline().load(str(csv_path)).run(cache=True)
-        assert df2["prix"].tolist() == [999]
+        assert df2["prix"].tolist() == [99]
         assert rep2["cache_utilise"] is False
 
