@@ -34,11 +34,11 @@ jobs:
           # Le token par défaut permet d'écrire sur le dépôt
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      # Étape 2 : Installation de Python 3.11
+      # Étape 2 : Installation de Python 3.12
       - name: Configuration de Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       # Étape 3 : Installation des dépendances minimales pour le scraping
       # On installe uniquement ce dont le script a besoin, pas toutes les dépendances dev

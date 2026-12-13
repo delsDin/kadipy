@@ -31,10 +31,10 @@ Commande exécutée depuis `kadipy/` (sans appel réseau) :
 
 | Cas | Script de capture | Sorties produites | Statut capture | Seconde exécution | Oracle indépendant |
 |---|---|---|---|---|---|
-| UC-1 | `tools/capture_reference/capture_uc1.py` | `tests/reference/outputs/v1.2.2/uc1/` (`run.json`, `result.json`, `cleaned_data.csv`, `normalized_data.csv`, `execution.log`) | `captured` | `reproduced` (SHA-256 identiques) | `pending_validation` |
-| UC-2 | `tools/capture_reference/capture_uc2.py` | `tests/reference/outputs/v1.2.2/uc2/` (`run.json`, `result.json`, `execution.log`) | `captured` | `reproduced` (SHA-256 identiques) | `validated` pour GDD (`oracles/uc2/gdd_maize_2020_oracle.json`), `pending_validation` pour onset, cessation, SPI |
+| UC-1 | `tools/capture_reference/capture_uc1.py` | `tests/reference/outputs/v1.2.2/uc1/` (`run.json`, `result.json`, `cleaned_data.csv`, `normalized_data.csv`, `execution.log`) | `captured` | `reproduced` (SHA-256 identiques) | `validated` (`oracles/uc1/price_survey_invariants_oracle.json`) |
+| UC-2 | `tools/capture_reference/capture_uc2.py` | `tests/reference/outputs/v1.2.2/uc2/` (`run.json`, `result.json`, `execution.log`) | `captured` | `reproduced` (SHA-256 identiques) | `validated` pour GDD (`oracles/uc2/gdd_maize_2020_oracle.json`) et SPI-3 (`oracles/uc2/spi_3m_oracle.json`) ; séries synthétiques onset/cessation en Phase 4 |
 | UC-3 | `tools/capture_reference/capture_uc3.py` | `tests/reference/outputs/v1.2.2/uc3/` (`run.json`, `result.json`, `water_balance_daily.csv`, `execution.log`) | `captured` | `reproduced` (SHA-256 identiques) | `validated` (`oracles/uc3/water_balance_invariants_oracle.json`) |
-| UC-4 | `tools/capture_reference/capture_uc4.py` | `tests/reference/outputs/v1.2.2/uc4/` (`run.json`, `result.json`, `execution.log`) | `captured` | `reproduced` (SHA-256 identiques) | `pending_validation` |
+| UC-4 | `tools/capture_reference/capture_uc4.py` | `tests/reference/outputs/v1.2.2/uc4/` (`run.json`, `result.json`, `execution.log`) | `captured` | `reproduced` (SHA-256 identiques) | `validated` (`oracles/uc4/commercial_arithmetic_oracle.json`) |
 | UC-5 | `tools/capture_reference/capture_uc5.py` | `tests/reference/outputs/v1.2.2/uc5/` (`run.json`, `result.json`, `execution.log`) | `captured` | `reproduced` (SHA-256 identiques) | `validated` (`oracles/uc5/logistics_cost_oracle.json`) |
 
 Le bilan complet des empreintes comparées entre la première et la seconde exécution est enregistré dans `tests/reference/outputs/v1.2.2/reproducibility_check.json` (**5/5 OK**).
@@ -46,7 +46,8 @@ Le bilan complet des empreintes comparées entre la première et la seconde exé
 ### UC-1 : Enquête de prix
 
 - **Observé (v1.2.2)** : lecture de 12 435 lignes x 172 colonnes ; suppression de 5 doublons et 368 outliers IQR sur `c_maize` (12 062 lignes conservées) ; 1 colonne renommée en `snake_case` ; 1 586/12 062 marchés géolocalisés ; validation de schéma `OK` ; validation d'unicité sur `['mkt_name', 'price_date']` en échec (4 doublons détectés) ; score de qualité global `0.96`.
-- **`not_available_in_v1.2.2`** : façade v2 (`kadi.io.write`, `kadi.data.clean`, `kadi.data.normalize`, `kadi.data.validate`).
+- **Oracle indépendant (`tests/reference/oracles/uc1/price_survey_invariants_oracle.json`)** : accord exact sur le nombre de doublons supprimés (`5`), le nombre d'outliers IQR (`368`), le nombre de lignes nettoyées (`12 062`) et l'absence de `NaN` sur `c_maize`.
+- **`not_available_in_v1.2.2`** : façade v2 (`kadi.io.write`, `kadi.processing.clean`, `kadi.processing.normalize`, `kadi.processing.validate`).
 
 ### UC-2 : Caractérisation de saison
 
@@ -54,7 +55,7 @@ Le bilan complet des empreintes comparées entre la première et la seconde exé
   - Formule simple sans plafond `(Tmin + Tmax)/2 - 10` : `2004.35` degC-jours.
   - Formule USDA/FAO avec plafond 30 degC : `1906.30` degC-jours.
   - Sortie observée de v1.2.2 : `2004.3` degC-jours (`pct_cycle=100`, `phenology_stage="maturity"`). Cela établit que v1.2.2 applique la formule sans plafond thermique supérieur.
-- **`pending_validation`** : oracles indépendants pour `onset`, `cessation` et `drought_spi_3m`.
+- **Oracle indépendant SPI-3 (`tests/reference/oracles/uc2/spi_3m_oracle.json`)** : calcul indépendant McKee et al. (1993) via `scipy.stats.gamma.fit(..., floc=0)` sur 358 fenêtres glissantes de 3 mois = `-0.5043` contre `-0.55` observé en v1.2.2 (écart absolu `0.0457 <= 0.05`). Les séries synthétiques construites à la main pour `onset`/`cessation` seront exécutées dans les tests unitaires Phase 4.
 - **`not_available_in_v1.2.2`** : `Weather(simulated=True)` et objets de résultat nommés typés (FR-WE-74).
 
 ### UC-3 : Bilan hydrique
@@ -66,6 +67,7 @@ Le bilan complet des empreintes comparées entre la première et la seconde exé
 
 ### UC-4 : Décision commerciale
 
+- **Oracle indépendant (`tests/reference/oracles/uc4/commercial_arithmetic_oracle.json`)** : accord exact sur les médianes de prix Parakou (`217.52 XOF/kg`) et Cotonou (`291.77 XOF/kg`), l'écart brut sur 10 t et le respect de la contrainte de surface du portefeuille (`<= 10.0 ha`).
 - **Anomalie historique documentée (sans modifier v1.2.2)** : lors de l'appel à `Advisor.store_sell()`, v1.2.2 appelle `Forecasting.predict()` sans lui transmettre d'historique, ce qui déclenche le repli simulé (`WARNING - kadi.market.forecasting - predict() : historique insuffisant ou absent. Prévision simulée retournée`). Ce comportement est conservé tel quel dans la référence historique et devra être corrigé en v2.0.0.
 - **Fréquence des données** : la série quotidienne de 90 jours (`uc4/maize_daily_90d_synthetic.csv`, graine `42`) est synthétique car la source réelle UC-1 est mensuelle (`uc4/maize_monthly_real_from_uc1.csv`).
 - **`not_available_in_v1.2.2`** : méthodes `arbitrage`, `storage`, `portfolio` directement sur `Market` et champ `input_provenance`.

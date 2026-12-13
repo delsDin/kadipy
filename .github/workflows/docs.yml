@@ -34,7 +34,7 @@ jobs:
       - name: Configuration de Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       # Étape 3 : Installation des dépendances de documentation
       - name: Installation des dépendances

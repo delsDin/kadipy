@@ -15,21 +15,21 @@ permissions:
 
 on:
   push:
-    branches: ["main", "v*"]
+    branches: ["main", "refactor/v2.0.0", "v*"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "refactor/v2.0.0"]
 
 jobs:
   tests:
     name: "Python ${{ matrix.python-version }}"
     runs-on: ubuntu-latest
 
-    # Matrice de versions : on vérifie la compatibilité sur toutes les
-    # versions de Python déclarées dans pyproject.toml
+    # Matrice de versions : Python >= 3.12 conformément à ADR-0005
+    # (3.15 et 3.16 seront ajoutées dès disponibilité sur les runners CI)
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.12", "3.13", "3.14"]
 
     steps:
       # Étape 1 : Récupération du code source
@@ -63,18 +63,18 @@ jobs:
             --cov-fail-under=70
 
       # Étape 5 : Envoi du rapport de couverture vers Codecov (optionnel)
-      # Exécutée uniquement sur Python 3.11 pour éviter les soumissions en double
+      # Exécutée uniquement sur Python 3.12 pour éviter les soumissions en double
       # depuis la matrice multi-versions. fail_ci_if_error=false : une défaillance
       # de Codecov ne bloque pas le workflow principal.
       - name: Envoi du rapport de couverture
-        if: matrix.python-version == '3.11'
+        if: matrix.python-version == '3.12'
         uses: codecov/codecov-action@v4
         with:
           files: coverage.xml
           fail_ci_if_error: false
 
   # Job séparé pour les tests d'intégration (vrais appels réseau)
-  # Exécuté uniquement sur Python 3.11 pour limiter la consommation de minutes CI.
+  # Exécuté uniquement sur Python 3.12 pour limiter la consommation de minutes CI.
   # continue-on-error: true : un échec réseau transitoire ne bloque pas la release.
   integration:
     name: "Tests d'intégration (réseau réel)"
@@ -86,10 +86,10 @@ jobs:
       - name: Récupération du dépôt
         uses: actions/checkout@v4
 
-      - name: Configuration de Python 3.11
+      - name: Configuration de Python 3.12
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Installation des dépendances
         run: |

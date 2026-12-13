@@ -45,8 +45,8 @@
 - **Impact :** En production, `m.storage` risque d'échouer systématiquement avec `DataError` si `days=90` sur des données mensuelles ne fournit que 3 points.
 - **Proposition :** Rattacher `FR-MA-50..53` à UC-4 et préciser la fenêtre d'historique requise pour `storage` (ex. 24 à 36 mois pour des séries mensuelles, ou distinction fréquence journalière/mensuelle).
 - **Responsable de validation :** Mainteneur et responsable de coopérative (`QU-2`)
-- **Statut :** `clarification_required`
-- **Décision / preuve :** Constaté lors de P0.3/P0.4 (`uc1/benin_food_prices_raw.csv` mensuel)
+- **Statut :** `confirmed` (résolu le 2026-12-13)
+- **Décision / preuve :** `FR-MA-50` à `FR-MA-53` rattachées à `UC-4` et fenêtre d'historique journalier/mensuel clarifiée dans `docs/specifications/USE-CASE.md`.
 
 ### SPEC-012
 - **Document / section :** `USE-CASE.md` (UC-5, cas d'erreur `UC-E5-b` et préconditions)
@@ -57,8 +57,8 @@
 - **Impact :** Confusion entre table des contenants (`prices`) et table des pertes de qualité (`logistics`), et omission d'un chemin d'erreur critique.
 - **Proposition :** Ajouter `UC-E5-e` (carburant non configuré -> `ConfigurationError`, `FR-MA-35`) et aligner `UC-E5-b` sur la table des pertes de qualité par culture.
 - **Responsable de validation :** Mainteneur
-- **Statut :** `change_proposed`
-- **Décision / preuve :** Cohérence `EXIGENCE.md` section 6.3
+- **Statut :** `confirmed` (résolu le 2026-12-13)
+- **Décision / preuve :** `UC-E5-e` (`FR-MA-35`) ajouté et `UC-E5-b` corrigé vers `FR-MA-36` dans `docs/specifications/USE-CASE.md`.
 
 ### SPEC-013
 - **Document / section :** `USE-CASE.md` (UC-6, étape 2 et cas d'erreur `UC-E6-c`)

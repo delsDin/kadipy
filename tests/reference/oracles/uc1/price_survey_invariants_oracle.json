@@ -1,0 +1,37 @@
+{
+  "case_id": "UC-1",
+  "oracle_type": "independent_statistical_and_structural_invariants",
+  "status": "validated",
+  "reference": "Règle de Tukey IQR (Q1 - 1.5*IQR, Q3 + 1.5*IQR) et contrôles structurels indépendants",
+  "independent_values": {
+    "raw_rows": 12435,
+    "duplicates_removed": 5,
+    "iqr_bounds_c_maize": {
+      "q1": 144.3025,
+      "q3": 202.7425,
+      "low": 56.6425,
+      "high": 290.4025
+    },
+    "outliers_removed": 368,
+    "rows_after_cleaning": 12062,
+    "c_maize_nulls_after_cleaning": 0,
+    "duplicate_key_rows_mkt_date": 4
+  },
+  "v1_2_2_observed": {
+    "raw_shape": [
+      12435,
+      172
+    ],
+    "cleaned_shape": [
+      12062,
+      172
+    ],
+    "outliers_count": 368,
+    "bad_unique_count": 4
+  },
+  "checks": {
+    "cleaned_row_count_matches": true,
+    "outliers_count_matches": true,
+    "no_nulls_c_maize": true
+  }
+}

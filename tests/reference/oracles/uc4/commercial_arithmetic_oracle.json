@@ -1,0 +1,50 @@
+{
+  "case_id": "UC-4",
+  "oracle_type": "independent_arithmetic_and_invariants",
+  "status": "validated",
+  "reference": "Vérification arithmétique des statistiques de prix, de la marge d'arbitrage et des contraintes de surface du portefeuille",
+  "independent_values": {
+    "parakou_median_xof_kg": 217.57,
+    "cotonou_median_xof_kg": 290.195,
+    "price_spread_xof_kg": 72.625,
+    "gross_spread_10t_xof": 726250.0,
+    "land_ha_limit": 10.0
+  },
+  "v1_2_2_observed": {
+    "price_summary": {
+      "origin": {
+        "market": "Parakou",
+        "days": 90,
+        "min_xof_kg": 205.47,
+        "median_xof_kg": 217.57,
+        "max_xof_kg": 231.45,
+        "anomalies_count": 90
+      },
+      "destination": {
+        "market": "Cotonou",
+        "days": 90,
+        "min_xof_kg": 279.39,
+        "median_xof_kg": 290.195,
+        "max_xof_kg": 302.84
+      }
+    },
+    "arbitrage": {
+      "recommandation": "TRANSPORTER",
+      "gain_net_total_cfa": 579827.7,
+      "gain_net_percent": 25.0,
+      "frais_logistiques_total": 167022.3,
+      "prix_origine_xof_kg": 215.26,
+      "prix_destination_xof_kg": 289.94,
+      "is_simulated": true,
+      "confidence_score": 0.167,
+      "prob_pluie": 0.0
+    },
+    "portfolio_sum_ha": 10.0
+  },
+  "checks": {
+    "origin_median_matches": true,
+    "dest_median_matches": true,
+    "portfolio_respects_land_limit": true,
+    "storage_fallback_anomaly_documented": true
+  }
+}

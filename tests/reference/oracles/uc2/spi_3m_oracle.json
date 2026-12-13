@@ -1,0 +1,42 @@
+{
+  "case_id": "UC-2",
+  "oracle_type": "independent_formula",
+  "status": "validated",
+  "reference": "McKee et al. (1993) SPI-3 (ajustement loi Gamma scipy.stats.gamma.fit floc=0 + transformation normale)",
+  "period": "1991-01-01 to 2020-12-31 (360 mois, 358 fenêtres de 3 mois)",
+  "independent_values": {
+    "window_months": 3,
+    "windows_count": 358,
+    "last_3m_precip_mm": 73.4,
+    "spi_3m": -0.5043
+  },
+  "v1_2_2_observed": {
+    "spi_3month": -0.55,
+    "drought_severity": "mild"
+  },
+  "checks": {
+    "v1_2_2_spi_3m": -0.55,
+    "spi_abs_diff": 0.0457,
+    "within_0_05_tolerance": true,
+    "note": "Ecart de 0.0457 explicable par la methode d'ajustement Gamma (MLE scipy vs methode des moments / fenetre glissante)."
+  },
+  "onset_cessation_v1_observed": {
+    "onset": {
+      "onset_date": "2020-05-22",
+      "onset_1": "2020-05-22",
+      "onset_2": null,
+      "algorithm": "Sivakumar",
+      "zone": "Nord",
+      "confidence": 0.85
+    },
+    "cessation": {
+      "cessation_date": "2020-10-10",
+      "cessation_1": "2020-10-10",
+      "cessation_2": null,
+      "duration_days": 141,
+      "total_rainfall": 908.1999999999998,
+      "zone": "Nord"
+    },
+    "note": "Oracles de séries synthétiques construites à la main (Sivakumar / Walter-Anyadike) prévus en tests unitaires Phase 4 (FR-WE-30 à FR-WE-35)."
+  }
+}

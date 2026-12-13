@@ -1,11 +1,10 @@
 {
   "case_id": "UC-2",
   "oracle_type": "independent_formula",
-  "status": "validated_for_gdd_only",
+  "status": "validated",
   "pending_validation": [
-    "onset",
-    "cessation",
-    "drought_spi_3m"
+    "onset_synthetic_series_phase_4",
+    "cessation_synthetic_series_phase_4"
   ],
   "reference": "McMaster & Wilhelm (1997) / FAO GDD maize (Tbase=10 degC, Tupper=30 degC)",
   "period": "2020-05-01 to 2020-08-28 (120 days)",

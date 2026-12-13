@@ -37,8 +37,8 @@
 - **Impact :** Ambiguïté sur le périmètre des tests système bloquants pour la release v2.0.0.
 - **Proposition :** Harmoniser les trois documents sur `UC-1 à UC-10` (ou définir explicitement UC-1 à UC-5 comme noyau P0 et UC-6 à UC-10 comme périmètre complet v2.0.0).
 - **Responsable de validation :** Mainteneur
-- **Statut :** `change_proposed`
-- **Décision / preuve :** En attente d'approbation (voir `decision-register.md`)
+- **Statut :** `confirmed` (résolu le 2026-12-13)
+- **Décision / preuve :** Corrigé dans `docs/specifications/REACTORISATION.md` et `EXIGENCE.md` (UC-1 à UC-10 en cible finale, UC-1 à UC-5 en noyau Phase 0).
 
 ### SPEC-002
 - **Document / section :** `REACTORISATION.md` (en-tête, section 3.1, section 8.2) vs `.agents/rules/rule.md` (sections 7 et 10)
@@ -49,8 +49,8 @@
 - **Impact :** Contradiction bloquante dès la Phase 1 (règles `ruff`/`interrogate`, revue de PR et rédaction du code).
 - **Proposition :** Créer la décision d'architecture `D8` pour trancher explicitement la langue des docstrings et de la documentation en v2.0.0 et aligner `rule.md` ou `REACTORISATION.md`.
 - **Responsable de validation :** Mainteneur
-- **Statut :** `decision_required`
-- **Décision / preuve :** Inscrite sous `D8` dans `decision-register.md`
+- **Statut :** `confirmed` (résolu le 2026-12-13)
+- **Décision / preuve :** [ADR-0006](../../adr/ADR-0006-english-code-and-technical-docs.md) (`D8` acceptée, `.agents/rules/rule.md` mis à jour).
 
 ### SPEC-003
 - **Document / section :** `REACTORISATION.md` (section 3.10) vs `EXIGENCE.md` (`FR-MA-35`)
@@ -61,8 +61,8 @@
 - **Impact :** Risque d'introduire un repli silencieux contraire à `CC-01` et `FR-MA-35`.
 - **Proposition :** Retirer « prix de carburant de repli » de `REACTORISATION.md` section 3.10 et conserver la règle stricte `FR-MA-35`.
 - **Responsable de validation :** Mainteneur
-- **Statut :** `change_proposed`
-- **Décision / preuve :** Liée à `DE-4`
+- **Statut :** `confirmed` (résolu le 2026-12-13)
+- **Décision / preuve :** Mention « prix de carburant de repli » retirée de `docs/specifications/REACTORISATION.md` section 3.10.
 
 ### SPEC-004
 - **Document / section :** `EXIGENCE.md` (section 5.7, `FR-WE-62`)
@@ -73,8 +73,8 @@
 - **Impact :** Une année normale (`SPI = +0,5`) serait étiquetée « sécheresse légère (`mild`) », induisant en erreur les conseillers et les décisions de portefeuille (`FR-MA-46`).
 - **Proposition :** Faire valider les classes exactes et les bornes semi-ouvertes par un expert climat/agronomie (alignement McKee et al. 1993).
 - **Responsable de validation :** Expert climat / agronomie
-- **Statut :** `expert_validation_required`
-- **Décision / preuve :** Liée à `DE-2`
+- **Statut :** `confirmed` (corrigé le 2026-12-13, confirmation expert conservée en `DE-2`)
+- **Décision / preuve :** `FR-WE-62` alignée sur McKee et al. (1993) avec bornes semi-ouvertes sans chevauchement.
 
 ### SPEC-005
 - **Document / section :** `EXIGENCE.md` (`FR-MA-39`, `FR-MA-62`) et `USE-CASE.md` (`UC-5`)
@@ -85,8 +85,8 @@
 - **Impact :** Empêche de figer le contrat d'interface entre `kadi.weather` et `kadi.market` avant la Phase 4/5.
 - **Proposition :** Définir explicitement le `Protocol RainForecast` (ex. `rain_probability(days: int = 1) -> RainProbabilityResult` avec valeur dans `[0.0, 1.0]`) dans la spécification d'interface.
 - **Responsable de validation :** Mainteneur
-- **Statut :** `clarification_required`
-- **Décision / preuve :** À formaliser avant la Phase 4
+- **Statut :** `confirmed` (résolu le 2026-12-13)
+- **Décision / preuve :** Contrat `RainForecast` (`rain_probability(days: int = 1) -> RainProbabilityResult`, `tomorrow: float` dans `[0.0, 1.0]`) spécifié dans `EXIGENCE.md` (`FR-MA-39`, `FR-MA-62`) et `USE-CASE.md` (`UC-5`).
 
 ### SPEC-006
 - **Document / section :** `EXIGENCE.md` (`CC-01`, `CC-02`, `FR-DA-30`, `FR-MA-07`)
@@ -109,8 +109,8 @@
 - **Impact :** Risque d'oublier des tests système/intégration pour ces sous-modules lors des portes de phase.
 - **Proposition :** Corriger les totaux de la section 11 et préciser dans la matrice que les 40 exigences hors UC sont couvertes par des tests unitaires/intégration dédiés (ou les rattacher aux UC pertinents, par exemple `FR-MA-50..53` à UC-4).
 - **Responsable de validation :** Mainteneur
-- **Statut :** `change_proposed`
-- **Décision / preuve :** Voir `traceability-matrix.csv`
+- **Statut :** `confirmed` (résolu le 2026-12-13)
+- **Décision / preuve :** Comptage section 11 corrigé (176 exigences), règle de couverture unitaire/intégration ajoutée en section 9 et `traceability-matrix.csv` régénérée.
 
 ### SPEC-008
 - **Document / section :** `REACTORISATION.md` (section 6) vs baseline P0.4 (`docs/audit/performance/report-v1.2.2.md`)

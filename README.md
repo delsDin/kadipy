@@ -176,5 +176,5 @@ La documentation complète (guides d'API, exemples) est disponible sur :
 
 - **Licence** : MIT
 - **Dépôt GitHub** : https://github.com/delsDin/kadipy
-- **Compatibilité Python** : >= 3.9
+- **Compatibilité Python** : >= 3.12
 - **Version courante** : 1.2.2
