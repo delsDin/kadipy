@@ -1,0 +1,540 @@
+Date: 2026-12-13T15:15:43+01:00
+Commit baseline: 5dc02827c2db989b551623ce1624c1959755841d
+Tag baseline: v1.2.2
+Python: Python 3.14.4
+Commande: PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider (depuis ../kadipy-v1.2.2-baseline)
+------------------------------------------------------------
+........................................................................ [ 15%]
+........................................................................ [ 30%]
+........................................................................ [ 46%]
+........................................................................ [ 61%]
+........................................................................ [ 77%]
+........................................................................ [ 92%]
+.................................                                        [100%]
+=============================== warnings summary ===============================
+tests/weather/test_data.py:10
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_data.py:10: DeprecationWarning: kadi.weather.data.WeatherData est obsolète et sera supprimé dans KadiPy v2.0. Utilisez WeatherLoader à la place.
+    from kadi.weather.data import WeatherLoader, WeatherData
+
+tests/weather/test_risk.py:9
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_risk.py:9: DeprecationWarning: kadi.weather.risk.RiskIndicators est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Risk à la place.
+    from kadi.weather.risk import Risk, RiskIndicators
+
+tests/weather/test_session.py:9
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_session.py:9: DeprecationWarning: kadi.weather.session.WeatherSession est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Weather à la place.
+    from kadi.weather.session import Weather, WeatherSession
+
+tests/test_market/test_market_components.py::test_normalize_units_usd
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py:409: DeprecationWarning: Pricing.normalize_units() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Pricing.convert_unit() à la place.
+    result = pricing.normalize_units(1.0, "USD/kg")
+
+tests/test_market/test_market_components.py::test_normalize_units_eur
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py:417: DeprecationWarning: Pricing.normalize_units() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Pricing.convert_unit() à la place.
+    result = pricing.normalize_units(1.0, "EUR/kg")
+
+tests/test_market/test_market_components.py::test_normalize_units_sac_maize
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py:425: DeprecationWarning: Pricing.normalize_units() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Pricing.convert_unit() à la place.
+    result = pricing.normalize_units(10000.0, "XOF/sac", crop="maize")
+
+tests/test_market/test_market_components.py::test_normalize_units_boisseau_maize
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py:433: DeprecationWarning: Pricing.normalize_units() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Pricing.convert_unit() à la place.
+    result = pricing.normalize_units(5000.0, "XOF/boisseau", crop="maize")
+
+tests/test_market/test_market_components.py::test_is_simulated_true_sans_client
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py:442: DeprecationWarning: Pricing.fetch_prices() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Pricing.fetch() à la place.
+    df = pricing.fetch_prices("maize", "cotonou")
+
+tests/test_market/test_market_components.py::test_predict_price_avec_historique_reel
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py:658: DeprecationWarning: Forecasting.predict_price() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Forecasting.predict() à la place.
+    res = forecaster.predict_price(
+
+tests/test_market/test_market_components.py::test_predict_price_sans_historique_active_fallback
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py:674: DeprecationWarning: Forecasting.predict_price() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Forecasting.predict() à la place.
+    res = forecaster.predict_price(
+
+tests/test_market/test_market_components.py::test_predict_price_historique_insuffisant
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py:694: DeprecationWarning: Forecasting.predict_price() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Forecasting.predict() à la place.
+    res = forecaster.predict_price(
+
+tests/test_market/test_market_components.py::test_predict_price_structure_retour_complete
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py:711: DeprecationWarning: Forecasting.predict_price() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Forecasting.predict() à la place.
+    res = forecaster.predict_price(
+
+tests/test_market/test_market_components.py::test_predict_price_intervalles_coherents
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py:732: DeprecationWarning: Forecasting.predict_price() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Forecasting.predict() à la place.
+    res = forecaster.predict_price(
+
+tests/test_market/test_market_components.py::test_predict_price_rmse_reel_positif
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py:750: DeprecationWarning: Forecasting.predict_price() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Forecasting.predict() à la place.
+    res = forecaster.predict_price(
+
+tests/test_market/test_market_components.py::test_predict_price_prix_positif
+tests/test_market/test_market_components.py::test_predict_price_prix_positif
+tests/test_market/test_market_components.py::test_predict_price_prix_positif
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py:768: DeprecationWarning: Forecasting.predict_price() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Forecasting.predict() à la place.
+    res = forecaster.predict_price(
+
+tests/test_market/test_market_components.py::test_predict_price_propagation_is_simulated
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py:786: DeprecationWarning: Forecasting.predict_price() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Forecasting.predict() à la place.
+    res = forecaster.predict_price(
+
+tests/test_market/test_market_components.py::test_predict_price_modele_identifie
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py:802: DeprecationWarning: Forecasting.predict_price() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Forecasting.predict() à la place.
+    res = forecaster.predict_price(
+
+tests/test_market/test_market_components.py::test_predict_price_nb_history_pts_correct
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py:818: DeprecationWarning: Forecasting.predict_price() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Forecasting.predict() à la place.
+    res = forecaster.predict_price(
+
+tests/test_market/test_market_components.py::test_facade_market_predict_price
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py:881: DeprecationWarning: Market.predict_price() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Market.predict() à la place.
+    res = marche.predict_price(crop="maize", days_ahead=7)
+
+tests/test_market/test_market_components.py::test_facade_market_predict_price
+tests/test_market/test_market_components.py::test_facade_market_seasonality
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/kadi/market/pricing.py:170: DeprecationWarning: WFPClient.get_market_prices est obsolète et sera supprimé dans KadiPy v2.0. Utilisez WFPClient.prices à la place.
+    df_prices = self.client.get_market_prices(market, crop, time_range)
+
+tests/test_market/test_market_components.py::test_portfolio_heuristique_revenu_calcule_si_prix_connus
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py:1165: DeprecationWarning: Advisor._portfolio_heuristique() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Advisor._heuristic() à la place.
+    resultat = decision._portfolio_heuristique(
+
+tests/test_market/test_market_components.py::test_portfolio_heuristique_revenu_fallback_si_pas_de_prix
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py:1195: DeprecationWarning: Advisor._portfolio_heuristique() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Advisor._heuristic() à la place.
+    resultat = decision._portfolio_heuristique(
+
+tests/test_market/test_market_integration.py::TestMarketFacade::test_price_crop_retourne_un_dict_complet
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py:327: DeprecationWarning: Market.price_crop() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Market.price() à la place.
+    resultat = marche_parakou.price_crop("maize", days_back=30)
+
+tests/test_market/test_market_integration.py::TestMarketFacade::test_price_crop_maize
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py:338: DeprecationWarning: Market.price_crop() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Market.price() à la place.
+    resultat = marche_parakou.price_crop("maize", days_back=30)
+
+tests/test_market/test_market_integration.py::TestMarketFacade::test_price_crop_donnees_est_dataframe
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py:349: DeprecationWarning: Market.price_crop() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Market.price() à la place.
+    resultat = marche_parakou.price_crop("sorghum")
+
+tests/test_market/test_market_integration.py::TestDecisionSupportIntegration::test_arbitrage_decision_retourne_les_cles_attendues
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py:399: DeprecationWarning: Advisor.arbitrage_decision() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Advisor.arbitrage() à la place.
+    resultat = marche_parakou.decision_support.arbitrage_decision(
+
+tests/test_market/test_market_integration.py::TestDecisionSupportIntegration::test_arbitrage_decision_recommandation_est_string
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py:415: DeprecationWarning: Advisor.arbitrage_decision() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Advisor.arbitrage() à la place.
+    resultat = marche_parakou.decision_support.arbitrage_decision(
+
+tests/test_market/test_market_integration.py::TestDecisionSupportIntegration::test_storage_vs_sell_now_retourne_les_cles_attendues
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py:425: DeprecationWarning: Advisor.storage_vs_sell_now() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Advisor.store_sell() à la place.
+    resultat = marche_parakou.decision_support.storage_vs_sell_now(
+
+tests/test_market/test_market_integration.py::TestDecisionSupportIntegration::test_storage_vs_sell_now_recommandation_valide
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py:440: DeprecationWarning: Advisor.storage_vs_sell_now() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Advisor.store_sell() à la place.
+    resultat = marche_parakou.decision_support.storage_vs_sell_now(
+
+tests/test_market/test_market_integration.py::TestDecisionSupportIntegration::test_arbitrage_is_simulated_true_sans_api
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py:450: DeprecationWarning: Advisor.arbitrage_decision() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Advisor.arbitrage() à la place.
+    resultat = marche_parakou.decision_support.arbitrage_decision(
+
+tests/test_market/test_market_integration.py::TestWeatherMarketIntegration::test_storage_horizon_configurable_1_vs_6_mois
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py:611: DeprecationWarning: Advisor.storage_vs_sell_now() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Advisor.store_sell() à la place.
+    res_1_mois = ds.storage_vs_sell_now(
+
+tests/test_market/test_market_integration.py::TestWeatherMarketIntegration::test_storage_horizon_configurable_1_vs_6_mois
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py:618: DeprecationWarning: Advisor.storage_vs_sell_now() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Advisor.store_sell() à la place.
+    res_6_mois = ds.storage_vs_sell_now(
+
+tests/test_market/test_market_integration.py::TestWeatherMarketIntegration::test_confidence_score_present_dans_arbitrage
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py:642: DeprecationWarning: Advisor.arbitrage_decision() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Advisor.arbitrage() à la place.
+    resultat = ds.arbitrage_decision(
+
+tests/test_market/test_market_integration.py::TestWeatherMarketIntegration::test_confidence_score_faible_si_simule
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py:664: DeprecationWarning: Advisor.arbitrage_decision() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Advisor.arbitrage() à la place.
+    resultat = ds.arbitrage_decision(
+
+tests/test_market/test_market_integration.py::TestWeatherMarketIntegration::test_portfolio_optimization_scipy_retourne_repartition_valide
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py:695: DeprecationWarning: Advisor.portfolio_optimization() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Advisor.optimize() à la place.
+    resultat = ds.portfolio_optimization(
+
+tests/test_market/test_market_integration.py::TestWeatherMarketIntegration::test_assess_climate_risk_sans_weather_session
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py:728: DeprecationWarning: Market.assess_climate_risk() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Market.climate_risk() à la place.
+    resultat = marche.assess_climate_risk(days_ahead=3)
+
+tests/test_market/test_market_integration.py::TestWeatherMarketIntegration::test_assess_climate_risk_avec_weather_session
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py:746: DeprecationWarning: Market.assess_climate_risk() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Market.climate_risk() à la place.
+    resultat = marche.assess_climate_risk(days_ahead=1)
+
+tests/test_market/test_wfp_client.py::TestGetMarketPricesStructure::test_get_market_prices_retourne_un_dataframe
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py:66: DeprecationWarning: WFPClient.get_market_prices est obsolète et sera supprimé dans KadiPy v2.0. Utilisez WFPClient.prices à la place.
+    df = client.get_market_prices("cotonou", "maize", _TIME_RANGE)
+
+tests/test_market/test_wfp_client.py::TestGetMarketPricesStructure::test_colonnes_internes_presentes
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py:76: DeprecationWarning: WFPClient.get_market_prices est obsolète et sera supprimé dans KadiPy v2.0. Utilisez WFPClient.prices à la place.
+    df = client.get_market_prices("cotonou", "maize", _TIME_RANGE)
+
+tests/test_market/test_wfp_client.py::TestGetMarketPricesStructure::test_prix_sont_des_numeriques
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py:87: DeprecationWarning: WFPClient.get_market_prices est obsolète et sera supprimé dans KadiPy v2.0. Utilisez WFPClient.prices à la place.
+    df = client.get_market_prices("cotonou", "maize", _TIME_RANGE)
+
+tests/test_market/test_wfp_client.py::TestGetMarketPricesStructure::test_dates_sont_des_datetime
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py:97: DeprecationWarning: WFPClient.get_market_prices est obsolète et sera supprimé dans KadiPy v2.0. Utilisez WFPClient.prices à la place.
+    df = client.get_market_prices("cotonou", "maize", _TIME_RANGE)
+
+tests/test_market/test_wfp_client.py::TestNormalisationColonnes::test_colonnes_hapi_normalisees_vers_format_interne
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py:111: DeprecationWarning: WFPClient.get_market_prices est obsolète et sera supprimé dans KadiPy v2.0. Utilisez WFPClient.prices à la place.
+    df = client.get_market_prices("cotonou", "maize", _TIME_RANGE)
+
+tests/test_market/test_wfp_client.py::TestNormalisationColonnes::test_donnees_reelles_ont_is_simulated_false
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py:127: DeprecationWarning: WFPClient.get_market_prices est obsolète et sera supprimé dans KadiPy v2.0. Utilisez WFPClient.prices à la place.
+    df = client.get_market_prices("cotonou", "maize", _TIME_RANGE)
+
+tests/test_market/test_wfp_client.py::TestNormalisationColonnes::test_confidence_score_vaut_1_pour_donnees_reelles
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py:137: DeprecationWarning: WFPClient.get_market_prices est obsolète et sera supprimé dans KadiPy v2.0. Utilisez WFPClient.prices à la place.
+    df = client.get_market_prices("cotonou", "maize", _TIME_RANGE)
+
+tests/test_market/test_wfp_client.py::TestFallbackSimulation::test_fallback_si_identifiant_absent
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py:149: DeprecationWarning: WFPClient.get_market_prices est obsolète et sera supprimé dans KadiPy v2.0. Utilisez WFPClient.prices à la place.
+    df = client.get_market_prices("cotonou", "maize", _TIME_RANGE)
+
+tests/test_market/test_wfp_client.py::TestFallbackSimulation::test_fallback_si_timeout
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py:163: DeprecationWarning: WFPClient.get_market_prices est obsolète et sera supprimé dans KadiPy v2.0. Utilisez WFPClient.prices à la place.
+    df = client.get_market_prices("cotonou", "maize", _TIME_RANGE)
+
+tests/test_market/test_wfp_client.py::TestFallbackSimulation::test_fallback_si_connection_error
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py:176: DeprecationWarning: WFPClient.get_market_prices est obsolète et sera supprimé dans KadiPy v2.0. Utilisez WFPClient.prices à la place.
+    df = client.get_market_prices("cotonou", "maize", _TIME_RANGE)
+
+tests/test_market/test_wfp_client.py::TestFallbackSimulation::test_fallback_contient_colonnes_standards
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py:183: DeprecationWarning: WFPClient.get_market_prices est obsolète et sera supprimé dans KadiPy v2.0. Utilisez WFPClient.prices à la place.
+    df = client.get_market_prices("cotonou", "maize", _TIME_RANGE)
+
+tests/test_market/test_wfp_client.py::TestFallbackSimulation::test_fallback_source_est_simulated
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py:191: DeprecationWarning: WFPClient.get_market_prices est obsolète et sera supprimé dans KadiPy v2.0. Utilisez WFPClient.prices à la place.
+    df = client.get_market_prices("cotonou", "maize", _TIME_RANGE)
+
+tests/test_market/test_wfp_client.py::TestFiltresAPI::test_filtres_location_code_transmis
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py:207: DeprecationWarning: WFPClient.get_market_prices est obsolète et sera supprimé dans KadiPy v2.0. Utilisez WFPClient.prices à la place.
+    client.get_market_prices(
+
+tests/test_market/test_wfp_client.py::TestFiltresAPI::test_filtre_market_name_transmis
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py:223: DeprecationWarning: WFPClient.get_market_prices est obsolète et sera supprimé dans KadiPy v2.0. Utilisez WFPClient.prices à la place.
+    client.get_market_prices("parakou", "maize", _TIME_RANGE)
+
+tests/test_market/test_wfp_client.py::TestFiltresAPI::test_filtre_commodity_name_transmis
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py:236: DeprecationWarning: WFPClient.get_market_prices est obsolète et sera supprimé dans KadiPy v2.0. Utilisez WFPClient.prices à la place.
+    client.get_market_prices("cotonou", "rice", _TIME_RANGE)
+
+tests/test_market/test_wfp_client.py::TestFiltresAPI::test_location_code_defaut_est_ben
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py:249: DeprecationWarning: WFPClient.get_market_prices est obsolète et sera supprimé dans KadiPy v2.0. Utilisez WFPClient.prices à la place.
+    client.get_market_prices("cotonou", "maize", _TIME_RANGE)
+
+tests/weather/test_chirps.py::test_source_openmeteo_utilise_open_meteo_uniquement
+tests/weather/test_chirps.py::test_source_chirps_met_a_jour_precipitation
+tests/weather/test_chirps.py::test_source_chirps_repli_openmeteo_si_chirps_echoue
+tests/weather/test_chirps.py::test_source_both_combine_chirps_et_openmeteo
+tests/weather/test_chirps.py::test_session_historical_propage_source
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_chirps.py:44: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    return Location(latitude=9.337, longitude=2.630, name="Parakou")
+
+tests/weather/test_chirps.py::test_source_openmeteo_utilise_open_meteo_uniquement
+tests/weather/test_chirps.py::test_source_chirps_met_a_jour_precipitation
+tests/weather/test_chirps.py::test_source_chirps_repli_openmeteo_si_chirps_echoue
+tests/weather/test_chirps.py::test_source_both_combine_chirps_et_openmeteo
+tests/weather/test_chirps.py::test_session_historical_propage_source
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_chirps.py:44: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    return Location(latitude=9.337, longitude=2.630, name="Parakou")
+
+tests/weather/test_chirps.py::test_source_openmeteo_utilise_open_meteo_uniquement
+tests/weather/test_chirps.py::test_source_chirps_met_a_jour_precipitation
+tests/weather/test_chirps.py::test_source_chirps_repli_openmeteo_si_chirps_echoue
+tests/weather/test_chirps.py::test_source_both_combine_chirps_et_openmeteo
+tests/weather/test_chirps.py::test_session_historical_propage_source
+tests/weather/test_data.py::test_normalize_corrige_temperature_aberrante
+tests/weather/test_data.py::test_normalize_corrige_precipitation_negative
+tests/weather/test_data.py::test_normalize_ajoute_data_quality
+tests/weather/test_data.py::test_normalize_calcule_temperature_mean
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/kadi/weather/data.py:507: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+  See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+    df.set_index("date", inplace=True)
+
+tests/weather/test_chirps.py::test_session_historical_propage_source
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_chirps.py:365: DeprecationWarning: kadi.weather.session.WeatherSession est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Weather à la place.
+    from kadi.weather.session import WeatherSession
+
+tests/weather/test_chirps.py::test_session_historical_propage_source
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_chirps.py:377: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    session = WeatherSession(
+
+tests/weather/test_chirps.py::test_session_historical_propage_source
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_chirps.py:377: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    session = WeatherSession(
+
+tests/weather/test_data.py::test_forecast_retourne_donnees
+tests/weather/test_data.py::test_historical_retourne_donnees
+tests/weather/test_data.py::test_normalize_corrige_temperature_aberrante
+tests/weather/test_data.py::test_normalize_corrige_precipitation_negative
+tests/weather/test_data.py::test_normalize_ajoute_data_quality
+tests/weather/test_data.py::test_normalize_dataframe_vide_retourne_vide
+tests/weather/test_data.py::test_normalize_calcule_temperature_mean
+tests/weather/test_data.py::test_alias_retrocompatibilite_weather_data
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_data.py:21: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    return Location(latitude=9.3041, longitude=2.0890, name="Abomey")
+
+tests/weather/test_data.py::test_forecast_retourne_donnees
+tests/weather/test_data.py::test_historical_retourne_donnees
+tests/weather/test_data.py::test_normalize_corrige_temperature_aberrante
+tests/weather/test_data.py::test_normalize_corrige_precipitation_negative
+tests/weather/test_data.py::test_normalize_ajoute_data_quality
+tests/weather/test_data.py::test_normalize_dataframe_vide_retourne_vide
+tests/weather/test_data.py::test_normalize_calcule_temperature_mean
+tests/weather/test_data.py::test_alias_retrocompatibilite_weather_data
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_data.py:21: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    return Location(latitude=9.3041, longitude=2.0890, name="Abomey")
+
+tests/weather/test_hydrology.py::test_compute_water_balance
+tests/weather/test_hydrology.py::test_bilan_hydrique_cassava_et_manioc
+tests/weather/test_hydrology.py::test_insufficient_data
+tests/weather/test_hydrology.py::test_et0_hargreaves_valeur_positive
+tests/weather/test_hydrology.py::test_et0_penman_valeur_positive
+tests/weather/test_hydrology.py::test_et0_penman_superieur_avec_vent
+tests/weather/test_hydrology.py::test_et0_penman_plage_realiste_benin
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_hydrology.py:21: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    location = Location(latitude=9.3041, longitude=2.0890)
+
+tests/weather/test_hydrology.py::test_compute_water_balance
+tests/weather/test_hydrology.py::test_bilan_hydrique_cassava_et_manioc
+tests/weather/test_hydrology.py::test_insufficient_data
+tests/weather/test_hydrology.py::test_et0_hargreaves_valeur_positive
+tests/weather/test_hydrology.py::test_et0_penman_valeur_positive
+tests/weather/test_hydrology.py::test_et0_penman_superieur_avec_vent
+tests/weather/test_hydrology.py::test_et0_penman_plage_realiste_benin
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_hydrology.py:21: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    location = Location(latitude=9.3041, longitude=2.0890)
+
+tests/weather/test_hydrology.py::test_compute_water_balance
+tests/weather/test_hydrology.py::test_bilan_hydrique_cassava_et_manioc
+tests/weather/test_hydrology.py::test_bilan_hydrique_cassava_et_manioc
+tests/weather/test_performance.py::test_performance_bilan_hydrique
+tests/weather/test_session_detected_soil.py::test_sol_explicite_ne_remplace_pas_la_detection
+tests/weather/test_session_detected_soil.py::test_sol_explicite_ne_remplace_pas_la_detection
+tests/weather/test_session_detected_soil.py::test_sol_explicite_ne_remplace_pas_la_detection
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/kadi/weather/hydrology.py:253: Pandas4Warning: DatetimeIndex.dayofyear is deprecated and will be removed in a future version. Use DatetimeIndex.day_of_year instead.
+    dayofyear_arr = dates.dayofyear.to_numpy()
+
+tests/weather/test_location.py::test_init_valid_location
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:6: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    loc = Location(latitude=6.5, longitude=2.0, name="Cotonou")
+
+tests/weather/test_location.py::test_init_valid_location
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:6: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    loc = Location(latitude=6.5, longitude=2.0, name="Cotonou")
+
+tests/weather/test_location.py::test_init_valid_location
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:7: DeprecationWarning: Location.latitude est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Location.lat à la place.
+    assert loc.latitude == 6.5
+
+tests/weather/test_location.py::test_init_valid_location
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:8: DeprecationWarning: Location.longitude est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Location.lon à la place.
+    assert loc.longitude == 2.0
+
+tests/weather/test_location.py::test_init_valid_location
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:11: DeprecationWarning: Location.climate_regime est obsolète et sera supprimé dans KadiPy v2.0. Utilisez Location.regime à la place.
+    assert loc.climate_regime == "bimodal"
+
+tests/weather/test_location.py::test_init_invalid_location
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:15: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    Location(latitude=20.0, longitude=2.0, name="Paris")
+
+tests/weather/test_location.py::test_init_invalid_location
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:15: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    Location(latitude=20.0, longitude=2.0, name="Paris")
+
+tests/weather/test_location.py::test_detect_zone
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:18: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    loc_sud = Location(latitude=6.5, longitude=2.0)
+
+tests/weather/test_location.py::test_detect_zone
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:18: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    loc_sud = Location(latitude=6.5, longitude=2.0)
+
+tests/weather/test_location.py::test_detect_zone
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:21: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    loc_centre = Location(latitude=8.0, longitude=2.0)
+
+tests/weather/test_location.py::test_detect_zone
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:21: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    loc_centre = Location(latitude=8.0, longitude=2.0)
+
+tests/weather/test_location.py::test_detect_zone
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:24: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    loc_nord = Location(latitude=10.0, longitude=2.0)
+
+tests/weather/test_location.py::test_detect_zone
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:24: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    loc_nord = Location(latitude=10.0, longitude=2.0)
+
+tests/weather/test_location.py::test_to_dict
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:28: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    loc = Location(latitude=6.5, longitude=2.0, name="TestLoc")
+
+tests/weather/test_location.py::test_to_dict
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:28: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    loc = Location(latitude=6.5, longitude=2.0, name="TestLoc")
+
+tests/weather/test_location.py::test_bbox_reject_north
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:37: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    Location(latitude=13.0, longitude=2.0, name="HorsBenin")
+
+tests/weather/test_location.py::test_bbox_reject_north
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:37: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    Location(latitude=13.0, longitude=2.0, name="HorsBenin")
+
+tests/weather/test_location.py::test_bbox_reject_south
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:42: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    Location(latitude=1.0, longitude=2.0, name="HorsBenin")
+
+tests/weather/test_location.py::test_bbox_reject_south
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:42: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    Location(latitude=1.0, longitude=2.0, name="HorsBenin")
+
+tests/weather/test_location.py::test_bbox_reject_east
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:47: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    Location(latitude=8.0, longitude=5.0, name="HorsBenin")
+
+tests/weather/test_location.py::test_bbox_reject_east
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:47: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    Location(latitude=8.0, longitude=5.0, name="HorsBenin")
+
+tests/weather/test_location.py::test_bbox_reject_west
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:52: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    Location(latitude=8.0, longitude=-2.0, name="HorsBenin")
+
+tests/weather/test_location.py::test_bbox_reject_west
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:52: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    Location(latitude=8.0, longitude=-2.0, name="HorsBenin")
+
+tests/weather/test_location.py::test_bbox_frontiere_valide
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:57: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    loc = Location(latitude=12.5, longitude=2.0, name="NordBenin")
+
+tests/weather/test_location.py::test_bbox_frontiere_valide
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_location.py:57: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    loc = Location(latitude=12.5, longitude=2.0, name="NordBenin")
+
+tests/weather/test_performance.py::test_performance_bilan_hydrique
+tests/weather/test_performance.py::test_performance_hurst
+tests/weather/test_performance.py::test_performance_markov
+tests/weather/test_performance.py::test_performance_drought_index
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_performance.py:34: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    location = Location(latitude=9.3, longitude=2.0)
+
+tests/weather/test_performance.py::test_performance_bilan_hydrique
+tests/weather/test_performance.py::test_performance_hurst
+tests/weather/test_performance.py::test_performance_markov
+tests/weather/test_performance.py::test_performance_drought_index
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_performance.py:34: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    location = Location(latitude=9.3, longitude=2.0)
+
+tests/weather/test_phenology.py::test_growing_degree_days
+tests/weather/test_phenology.py::test_gdd_manioc[cassava]
+tests/weather/test_phenology.py::test_gdd_manioc[manioc]
+tests/weather/test_phenology.py::test_growing_degree_days_insufficient_data
+tests/weather/test_phenology.py::test_onset_nord_retourne_onset_date
+tests/weather/test_phenology.py::test_onset_nord_pas_de_s2
+tests/weather/test_phenology.py::test_onset_donnees_vides
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_phenology.py:22: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    location = Location(latitude=9.3041, longitude=2.0890)
+
+tests/weather/test_phenology.py::test_growing_degree_days
+tests/weather/test_phenology.py::test_gdd_manioc[cassava]
+tests/weather/test_phenology.py::test_gdd_manioc[manioc]
+tests/weather/test_phenology.py::test_growing_degree_days_insufficient_data
+tests/weather/test_phenology.py::test_onset_nord_retourne_onset_date
+tests/weather/test_phenology.py::test_onset_nord_pas_de_s2
+tests/weather/test_phenology.py::test_onset_donnees_vides
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_phenology.py:22: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    location = Location(latitude=9.3041, longitude=2.0890)
+
+tests/weather/test_phenology.py::test_growing_degree_days
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_phenology.py:68: DeprecationWarning: Phenology.growing_degree_days() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez gdd() à la place.
+    gdd = pheno.growing_degree_days('maize', '2026-05-01', '2026-05-10')
+
+tests/weather/test_phenology.py::test_growing_degree_days_insufficient_data
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_phenology.py:91: DeprecationWarning: Phenology.growing_degree_days() est obsolète et sera supprimé dans KadiPy v2.0. Utilisez gdd() à la place.
+    pheno.growing_degree_days('maize', '2026-05-01', '2026-05-10')
+
+tests/weather/test_phenology.py::test_onset_bimodal_retourne_deux_saisons
+tests/weather/test_phenology.py::test_onset_bimodal_retrocompatibilite
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_phenology.py:42: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    location = Location(latitude=6.5, longitude=2.0)
+
+tests/weather/test_phenology.py::test_onset_bimodal_retourne_deux_saisons
+tests/weather/test_phenology.py::test_onset_bimodal_retrocompatibilite
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_phenology.py:42: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    location = Location(latitude=6.5, longitude=2.0)
+
+tests/weather/test_phenology.py::test_onset_bimodal_retourne_deux_saisons
+tests/weather/test_phenology.py::test_onset_bimodal_retourne_deux_saisons
+tests/weather/test_phenology.py::test_onset_bimodal_retrocompatibilite
+tests/weather/test_phenology.py::test_onset_bimodal_retrocompatibilite
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/kadi/weather/phenology.py:480: Pandas4Warning: Timestamp.dayofyear is deprecated and will be removed in a future version. Use Timestamp.day_of_year instead.
+    doy_w = walter_date.dayofyear
+
+tests/weather/test_phenology.py::test_onset_bimodal_retourne_deux_saisons
+tests/weather/test_phenology.py::test_onset_bimodal_retourne_deux_saisons
+tests/weather/test_phenology.py::test_onset_bimodal_retrocompatibilite
+tests/weather/test_phenology.py::test_onset_bimodal_retrocompatibilite
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/kadi/weather/phenology.py:481: Pandas4Warning: Timestamp.dayofyear is deprecated and will be removed in a future version. Use Timestamp.day_of_year instead.
+    doy_a = anyadike_date.dayofyear
+
+tests/weather/test_risk.py: 11 warnings
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_risk.py:21: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    location = Location(latitude=9.3041, longitude=2.0890)
+
+tests/weather/test_risk.py: 11 warnings
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_risk.py:21: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    location = Location(latitude=9.3041, longitude=2.0890)
+
+tests/weather/test_risk.py::test_spi_positif_sur_serie_humide
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_risk.py:63: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    location = Location(latitude=9.3041, longitude=2.0890)
+
+tests/weather/test_risk.py::test_spi_positif_sur_serie_humide
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_risk.py:63: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    location = Location(latitude=9.3041, longitude=2.0890)
+
+tests/weather/test_risk.py::test_spi_negatif_sur_serie_seche
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_risk.py:75: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    location = Location(latitude=9.3041, longitude=2.0890)
+
+tests/weather/test_risk.py::test_spi_negatif_sur_serie_seche
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_risk.py:75: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    location = Location(latitude=9.3041, longitude=2.0890)
+
+tests/weather/test_risk.py::test_spi_leve_si_trop_peu_de_non_nuls
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_risk.py:98: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    location = Location(latitude=9.3041, longitude=2.0890)
+
+tests/weather/test_risk.py::test_spi_leve_si_trop_peu_de_non_nuls
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_risk.py:98: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    location = Location(latitude=9.3041, longitude=2.0890)
+
+tests/weather/test_risk.py::test_hurst_retourne_valeur_entre_0_et_1
+tests/weather/test_risk.py::test_markov_transition_probabilites_valides
+tests/weather/test_risk.py::test_markov_somme_transitions
+tests/weather/test_risk.py::test_rain_probability_structure
+tests/weather/test_risk.py::test_rain_probability_valeurs_entre_0_et_1
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_risk.py:30: DeprecationWarning: Le paramètre 'latitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lat' à la place.
+    location = Location(latitude=6.5, longitude=2.0)
+
+tests/weather/test_risk.py::test_hurst_retourne_valeur_entre_0_et_1
+tests/weather/test_risk.py::test_markov_transition_probabilites_valides
+tests/weather/test_risk.py::test_markov_somme_transitions
+tests/weather/test_risk.py::test_rain_probability_structure
+tests/weather/test_risk.py::test_rain_probability_valeurs_entre_0_et_1
+  /home/dels/Bureau/Projet-KADIPY/kadipy-v1.2.2-baseline/tests/weather/test_risk.py:30: DeprecationWarning: Le paramètre 'longitude' est obsolète et sera supprimé dans KadiPy v2.0. Utilisez 'lon' à la place.
+    location = Location(latitude=6.5, longitude=2.0)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+465 passed, 4 deselected, 214 warnings in 52.30s
+------------------------------------------------------------
+Exit code: 0

@@ -1,0 +1,41 @@
+{
+  "case_id": "UC-3",
+  "oracle_type": "independent_formula_and_invariants",
+  "status": "validated",
+  "reference": "Allen et al. (1998) FAO-56 Eq. 52 (Hargreaves-Samani) + water balance conservation invariants",
+  "period": "2020-05-01 to 2020-08-28 (120 days)",
+  "independent_et0_hargreaves_mm": {
+    "min": 2.1067,
+    "mean": 4.5279,
+    "max": 6.1974,
+    "sum": 543.3461
+  },
+  "v1_2_2_et0_hargreaves_mm": {
+    "min": 2.1067,
+    "mean": 4.5279,
+    "max": 6.1974,
+    "sum": 543.3461
+  },
+  "v1_2_2_invariants_check": {
+    "soil_params_v1": {
+      "taw": 150.0,
+      "cn_amc2": 78.0,
+      "ksat": 10.0
+    },
+    "taw_mm": 150.0,
+    "columns": [
+      "date",
+      "precip",
+      "et0",
+      "pluie_eff",
+      "evapotransp",
+      "deficit_eau",
+      "reserve_utile",
+      "stress_hydrique_index"
+    ],
+    "et0_non_negative": true,
+    "reserve_in_bounds": true,
+    "reserve_plus_deficit_equals_taw_max_abs_err": 0.0,
+    "reserve_plus_deficit_invariant_holds": true
+  }
+}

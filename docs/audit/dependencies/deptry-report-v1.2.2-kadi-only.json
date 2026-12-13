@@ -1,0 +1,98 @@
+[
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'beautifulsoup4' defined as a dependency but not used in the codebase"
+        },
+        "module": "beautifulsoup4",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'openpyxl' defined as a dependency but not used in the codebase"
+        },
+        "module": "openpyxl",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'geopy' defined as a dependency but not used in the codebase"
+        },
+        "module": "geopy",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'joblib' defined as a dependency but not used in the codebase"
+        },
+        "module": "joblib",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'netCDF4' defined as a dependency but not used in the codebase"
+        },
+        "module": "netCDF4",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'Unidecode' defined as a dependency but not used in the codebase"
+        },
+        "module": "Unidecode",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'rasterio' defined as a dependency but not used in the codebase"
+        },
+        "module": "rasterio",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'xlrd' defined as a dependency but not used in the codebase"
+        },
+        "module": "xlrd",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    }
+]

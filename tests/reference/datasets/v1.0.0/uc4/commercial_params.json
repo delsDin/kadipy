@@ -1,0 +1,24 @@
+{
+  "nature": "frozen_documented_assumptions",
+  "scenario": "UC-4",
+  "crop": "maize",
+  "origin": "Parakou",
+  "destination": "Cotonou",
+  "arbitrage_tonnes": 10.0,
+  "storage_tonnes": 5.0,
+  "storage_months": 3,
+  "history_days": 90,
+  "fuel_price_xof_per_liter": 680.0,
+  "storage_cost_xof_per_tonne_month": 4500.0,
+  "storage_loss_rate_per_month": 0.015,
+  "portfolio": {
+    "land_ha": 10.0,
+    "crops": [
+      "maize",
+      "sorghum",
+      "rice",
+      "cowpea"
+    ]
+  },
+  "synthetic_seed": 42
+}

@@ -1,0 +1,550 @@
+{
+  "baseline": "v1.2.2",
+  "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+  "dataset_bundle": "kadipy-benchmark-datasets",
+  "dataset_version": "1.0.0",
+  "python_version": "3.14.4",
+  "records": [
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-1",
+      "operation": "read_csv",
+      "scope": "unit",
+      "workload": "nominal_12435x172",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc1/price_survey_dirty.csv",
+          "sha256": "ffbb65ff560018429d31b8d7125bb36fbafde56b4820b1f0651b3f77adb5206f"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "none",
+      "warmups": 3,
+      "repetitions": 10,
+      "executed_at_utc": "2026-12-13T14:34:04+00:00",
+      "samples_ms": [
+        92.408235,
+        87.218632,
+        90.560713,
+        165.473784,
+        89.228226,
+        92.406504,
+        91.678346,
+        86.308319,
+        92.285603,
+        95.329351
+      ],
+      "metrics": {
+        "min_ms": 86.308319,
+        "median_ms": 91.981975,
+        "mean_ms": 98.289771,
+        "p95_ms": 133.908789,
+        "stdev_ms": 23.75663,
+        "cv_pct": 24.17,
+        "peak_rss_mib": null,
+        "throughput_per_second": 135189.531,
+        "throughput_unit": "rows/s"
+      },
+      "notes": "10 répétitions (lecture CSV large 172 colonnes)."
+    },
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-1",
+      "operation": "clean",
+      "scope": "unit",
+      "workload": "nominal_12435x172",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc1/price_survey_dirty.csv",
+          "sha256": "ffbb65ff560018429d31b8d7125bb36fbafde56b4820b1f0651b3f77adb5206f"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "none",
+      "warmups": 5,
+      "repetitions": 15,
+      "executed_at_utc": "2026-12-13T14:34:10+00:00",
+      "samples_ms": [
+        200.200115,
+        201.933932,
+        200.04212,
+        203.156135,
+        208.174081,
+        210.740351,
+        209.21823,
+        210.644186,
+        203.419591,
+        204.982417,
+        211.606578,
+        266.168344,
+        209.423611,
+        209.473579,
+        207.898255
+      ],
+      "metrics": {
+        "min_ms": 200.04212,
+        "median_ms": 208.174081,
+        "mean_ms": 210.472102,
+        "p95_ms": 227.975108,
+        "stdev_ms": 15.900653,
+        "cv_pct": 7.555,
+        "peak_rss_mib": null,
+        "throughput_per_second": 59733.661,
+        "throughput_unit": "rows/s"
+      },
+      "notes": null
+    },
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-1",
+      "operation": "normalize",
+      "scope": "unit",
+      "workload": "nominal_12062x172",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc1/price_survey_dirty.csv",
+          "sha256": "ffbb65ff560018429d31b8d7125bb36fbafde56b4820b1f0651b3f77adb5206f"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "none",
+      "warmups": 5,
+      "repetitions": 15,
+      "executed_at_utc": "2026-12-13T14:34:12+00:00",
+      "samples_ms": [
+        21.279211,
+        21.930796,
+        22.463686,
+        23.733893,
+        20.023819,
+        22.248873,
+        21.726087,
+        19.289699,
+        19.85535,
+        20.310176,
+        21.474538,
+        18.858201,
+        19.634903,
+        21.546037,
+        20.848322
+      ],
+      "metrics": {
+        "min_ms": 18.858201,
+        "median_ms": 21.279211,
+        "mean_ms": 21.014906,
+        "p95_ms": 22.844748,
+        "stdev_ms": 1.344452,
+        "cv_pct": 6.398,
+        "peak_rss_mib": null,
+        "throughput_per_second": 566844.325,
+        "throughput_unit": "rows/s"
+      },
+      "notes": null
+    },
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-1",
+      "operation": "validate",
+      "scope": "unit",
+      "workload": "nominal_12062x172",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc1/price_survey_dirty.csv",
+          "sha256": "ffbb65ff560018429d31b8d7125bb36fbafde56b4820b1f0651b3f77adb5206f"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "none",
+      "warmups": 5,
+      "repetitions": 30,
+      "executed_at_utc": "2026-12-13T14:34:14+00:00",
+      "samples_ms": [
+        5.665538,
+        5.212238,
+        4.175287,
+        4.547432,
+        5.776998,
+        5.069748,
+        4.455113,
+        4.480233,
+        5.24246,
+        4.664093,
+        4.653527,
+        5.171255,
+        6.5196,
+        7.0321,
+        7.34663,
+        5.886918,
+        4.490299,
+        4.438305,
+        4.463479,
+        4.5427,
+        5.497066,
+        6.013492,
+        4.788486,
+        4.771524,
+        4.625569,
+        4.341116,
+        5.671212,
+        5.435613,
+        5.108322,
+        4.933056
+      ],
+      "metrics": {
+        "min_ms": 4.175287,
+        "median_ms": 5.001402,
+        "mean_ms": 5.167314,
+        "p95_ms": 6.801475,
+        "stdev_ms": 0.797323,
+        "cv_pct": 15.43,
+        "peak_rss_mib": null,
+        "throughput_per_second": 2411723.753,
+        "throughput_unit": "rows/s"
+      },
+      "notes": null
+    },
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-1",
+      "operation": "export_csv",
+      "scope": "unit",
+      "workload": "nominal_12062x172",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc1/price_survey_dirty.csv",
+          "sha256": "ffbb65ff560018429d31b8d7125bb36fbafde56b4820b1f0651b3f77adb5206f"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "none",
+      "warmups": 3,
+      "repetitions": 10,
+      "executed_at_utc": "2026-12-13T14:34:40+00:00",
+      "samples_ms": [
+        4879.334981,
+        2297.507772,
+        1339.384301,
+        1394.488464,
+        1744.181291,
+        1588.087276,
+        1905.097012,
+        1533.294767,
+        1697.400769,
+        1584.006533
+      ],
+      "metrics": {
+        "min_ms": 1339.384301,
+        "median_ms": 1642.744023,
+        "mean_ms": 1996.278317,
+        "p95_ms": 3717.512737,
+        "stdev_ms": 1049.261758,
+        "cv_pct": 52.561,
+        "peak_rss_mib": null,
+        "throughput_per_second": 7342.593,
+        "throughput_unit": "rows/s"
+      },
+      "notes": "10 répétitions (écriture disque 172 colonnes)."
+    },
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-1",
+      "operation": "pipeline_complete",
+      "scope": "end_to_end",
+      "workload": "nominal_12435x172",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc1/price_survey_dirty.csv",
+          "sha256": "ffbb65ff560018429d31b8d7125bb36fbafde56b4820b1f0651b3f77adb5206f"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "cold",
+      "warmups": 3,
+      "repetitions": 10,
+      "executed_at_utc": "2026-12-13T14:35:06+00:00",
+      "samples_ms": [
+        1865.091391,
+        1890.051463,
+        1946.582427,
+        1838.499259,
+        1823.215584,
+        1797.300434,
+        1796.733677,
+        1922.657357,
+        2199.121289,
+        2100.102659
+      ],
+      "metrics": {
+        "min_ms": 1796.733677,
+        "median_ms": 1877.571427,
+        "mean_ms": 1917.935554,
+        "p95_ms": 2154.562905,
+        "stdev_ms": 133.827403,
+        "cv_pct": 6.978,
+        "peak_rss_mib": 309.719,
+        "throughput_per_second": 6622.917,
+        "throughput_unit": "rows/s"
+      },
+      "notes": null
+    },
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-1",
+      "operation": "kidas_pipeline_run",
+      "scope": "end_to_end",
+      "workload": "nominal_12435x172",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc1/price_survey_dirty.csv",
+          "sha256": "ffbb65ff560018429d31b8d7125bb36fbafde56b4820b1f0651b3f77adb5206f"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "cold",
+      "warmups": 2,
+      "repetitions": 10,
+      "executed_at_utc": "2026-12-13T14:35:11+00:00",
+      "samples_ms": [
+        361.596982,
+        425.924185,
+        395.480107,
+        387.211583,
+        368.770638,
+        362.594039,
+        353.089098,
+        446.757855,
+        433.132208,
+        404.576757
+      ],
+      "metrics": {
+        "min_ms": 353.089098,
+        "median_ms": 391.345845,
+        "mean_ms": 393.913345,
+        "p95_ms": 440.626314,
+        "stdev_ms": 33.066353,
+        "cv_pct": 8.394,
+        "peak_rss_mib": null,
+        "throughput_per_second": 31774.964,
+        "throughput_unit": "rows/s"
+      },
+      "notes": "Pipeline.run(cache=False)."
+    },
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-1",
+      "operation": "kidas_pipeline_run",
+      "scope": "end_to_end",
+      "workload": "nominal_12435x172",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc1/price_survey_dirty.csv",
+          "sha256": "ffbb65ff560018429d31b8d7125bb36fbafde56b4820b1f0651b3f77adb5206f"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "warm",
+      "warmups": 3,
+      "repetitions": 15,
+      "executed_at_utc": "2026-12-13T14:35:15+00:00",
+      "samples_ms": [
+        57.01477,
+        59.510057,
+        54.454969,
+        53.702668,
+        72.053483,
+        62.134761,
+        57.716818,
+        56.479788,
+        58.380057,
+        56.794501,
+        53.780039,
+        53.353279,
+        54.673365,
+        53.913008,
+        52.020906
+      ],
+      "metrics": {
+        "min_ms": 52.020906,
+        "median_ms": 56.479788,
+        "mean_ms": 57.065498,
+        "p95_ms": 65.110378,
+        "stdev_ms": 4.947518,
+        "cv_pct": 8.67,
+        "peak_rss_mib": null,
+        "throughput_per_second": 220167.257,
+        "throughput_unit": "rows/s"
+      },
+      "notes": "Pipeline.run(cache=True) après préchauffage du cache."
+    },
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-1",
+      "operation": "scale_clean_norm_val_1x",
+      "scope": "end_to_end",
+      "workload": "scaled_1x_12435x10",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc1/price_survey_dirty.csv",
+          "sha256": "ffbb65ff560018429d31b8d7125bb36fbafde56b4820b1f0651b3f77adb5206f"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "none",
+      "warmups": 2,
+      "repetitions": 15,
+      "executed_at_utc": "2026-12-13T14:35:16+00:00",
+      "samples_ms": [
+        39.353869,
+        40.246117,
+        40.120833,
+        38.502042,
+        38.931669,
+        38.581355,
+        37.700951,
+        37.472086,
+        38.356758,
+        40.734345,
+        37.755085,
+        41.847345,
+        39.370761,
+        39.46642,
+        39.779659
+      ],
+      "metrics": {
+        "min_ms": 37.472086,
+        "median_ms": 39.353869,
+        "mean_ms": 39.21462,
+        "p95_ms": 41.068245,
+        "stdev_ms": 1.216996,
+        "cv_pct": 3.103,
+        "peak_rss_mib": null,
+        "throughput_per_second": 315979.097,
+        "throughput_unit": "rows/s"
+      },
+      "notes": "Réplication déterministe 1x des 10 colonnes clés (12435 lignes)."
+    },
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-1",
+      "operation": "scale_clean_norm_val_10x",
+      "scope": "end_to_end",
+      "workload": "scaled_10x_124350x10",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc1/price_survey_dirty.csv",
+          "sha256": "ffbb65ff560018429d31b8d7125bb36fbafde56b4820b1f0651b3f77adb5206f"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "none",
+      "warmups": 2,
+      "repetitions": 10,
+      "executed_at_utc": "2026-12-13T14:35:18+00:00",
+      "samples_ms": [
+        119.113422,
+        121.267405,
+        120.877006,
+        120.498025,
+        120.107209,
+        119.80363,
+        121.793036,
+        123.811836,
+        122.080589,
+        120.090407
+      ],
+      "metrics": {
+        "min_ms": 119.113422,
+        "median_ms": 120.687515,
+        "mean_ms": 120.944256,
+        "p95_ms": 123.032775,
+        "stdev_ms": 1.359144,
+        "cv_pct": 1.124,
+        "peak_rss_mib": null,
+        "throughput_per_second": 1030346.838,
+        "throughput_unit": "rows/s"
+      },
+      "notes": "Réplication déterministe 10x des 10 colonnes clés (124350 lignes)."
+    },
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-1",
+      "operation": "scale_clean_norm_val_50x",
+      "scope": "end_to_end",
+      "workload": "scaled_50x_621750x10",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc1/price_survey_dirty.csv",
+          "sha256": "ffbb65ff560018429d31b8d7125bb36fbafde56b4820b1f0651b3f77adb5206f"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "none",
+      "warmups": 2,
+      "repetitions": 5,
+      "executed_at_utc": "2026-12-13T14:35:23+00:00",
+      "samples_ms": [
+        571.996383,
+        569.439894,
+        760.977813,
+        610.03192,
+        597.845525
+      ],
+      "metrics": {
+        "min_ms": 569.439894,
+        "median_ms": 597.845525,
+        "mean_ms": 622.058307,
+        "p95_ms": 730.788634,
+        "stdev_ms": 79.536808,
+        "cv_pct": 12.786,
+        "peak_rss_mib": null,
+        "throughput_per_second": 1039984.367,
+        "throughput_unit": "rows/s"
+      },
+      "notes": "Réplication déterministe 50x des 10 colonnes clés (621750 lignes)."
+    }
+  ]
+}

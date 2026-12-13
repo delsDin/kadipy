@@ -1,0 +1,3 @@
+Il existe aussi des décisions scientifiques et métier qui ne doivent pas être tranchées uniquement par le développeur : limites géographiques du Bénin, seuils agroclimatiques, référentiel des cultures, coefficients de pertes post-récolte, paramètres de stockage et pondération des probabilités de pluie.
+
+Ces éléments doivent être validés par les personnes compétentes avant de devenir des constantes de production.

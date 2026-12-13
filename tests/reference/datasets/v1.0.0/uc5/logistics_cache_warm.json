@@ -1,0 +1,36 @@
+{
+  "coords": {
+    "parakou": [
+      2.6278258,
+      9.3400159
+    ],
+    "cotonou": [
+      2.4252507,
+      6.3676953
+    ],
+    "abomey": [
+      1.993632,
+      7.1820012
+    ],
+    "bohicon": [
+      2.0695683,
+      7.1816331
+    ],
+    "natitingou": [
+      1.3808554,
+      10.3051511
+    ]
+  },
+  "distances": {
+    "parakou_cotonou": 415.5622,
+    "cotonou_parakou": 415.5622,
+    "abomey_cotonou": 137.1146,
+    "cotonou_abomey": 137.1146,
+    "bohicon_parakou": 287.6913,
+    "parakou_bohicon": 287.6913,
+    "natitingou_parakou": 215.289,
+    "parakou_natitingou": 215.289,
+    "natitingou_cotonou": 539.1863,
+    "cotonou_natitingou": 539.1863
+  }
+}

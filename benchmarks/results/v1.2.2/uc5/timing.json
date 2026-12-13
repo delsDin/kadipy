@@ -1,0 +1,501 @@
+{
+  "baseline": "v1.2.2",
+  "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+  "dataset_bundle": "kadipy-benchmark-datasets",
+  "dataset_version": "1.0.0",
+  "python_version": "3.14.4",
+  "records": [
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-5",
+      "operation": "distance_lookup",
+      "scope": "unit",
+      "workload": "parakou_cotonou",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc5/nominatim_benin_cities_raw.json",
+          "sha256": "aee3b56c01380cd877ccb74e305f3d9904b0d9e9498ee35b5205bce9b3b63043"
+        },
+        {
+          "path": "uc5/osrm_corridors_benin_raw.json",
+          "sha256": "2647550d7ff2a08174644fd0a43d6eae8ad143901e8685dd8a98cadafdedcc78"
+        },
+        {
+          "path": "uc5/open_meteo_forecast_parakou_raw.json",
+          "sha256": "e6978087725ac33189ca4c3cf10d494d80dc9eb4a797282ef3865a43a0d66ecf"
+        },
+        {
+          "path": "uc5/logistics_cache_warm.json",
+          "sha256": "079e344fce3df3cf617f11a9ea74ceeb12d9df60da65716fcc588667ff6a37f1"
+        },
+        {
+          "path": "uc5/logistics_params.json",
+          "sha256": "28dd894876f053b7ff26b55b1646a41cfa21a37402c0e9bf06a87d1c8285d409"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "cold",
+      "warmups": 5,
+      "repetitions": 30,
+      "executed_at_utc": "2026-12-13T14:36:50+00:00",
+      "samples_ms": [
+        0.46096,
+        0.78618,
+        0.49669,
+        0.782555,
+        0.427345,
+        0.52987,
+        0.443559,
+        0.634532,
+        0.450615,
+        0.477989,
+        0.484714,
+        0.451399,
+        0.606144,
+        0.469185,
+        0.511056,
+        0.515989,
+        0.478617,
+        0.580416,
+        0.481948,
+        0.578368,
+        0.674597,
+        0.544989,
+        0.449356,
+        0.484572,
+        0.483865,
+        0.604446,
+        0.468419,
+        0.510699,
+        0.469989,
+        0.460897
+      ],
+      "metrics": {
+        "min_ms": 0.427345,
+        "median_ms": 0.484643,
+        "mean_ms": 0.526665,
+        "p95_ms": 0.733974,
+        "stdev_ms": 0.093019,
+        "cv_pct": 17.662,
+        "peak_rss_mib": null,
+        "throughput_per_second": 2063.374,
+        "throughput_unit": "routes/s"
+      },
+      "notes": "Cache vidé avant chaque répétition ; Nominatim et OSRM rejoués localement."
+    },
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-5",
+      "operation": "distance_lookup",
+      "scope": "unit",
+      "workload": "parakou_cotonou",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc5/nominatim_benin_cities_raw.json",
+          "sha256": "aee3b56c01380cd877ccb74e305f3d9904b0d9e9498ee35b5205bce9b3b63043"
+        },
+        {
+          "path": "uc5/osrm_corridors_benin_raw.json",
+          "sha256": "2647550d7ff2a08174644fd0a43d6eae8ad143901e8685dd8a98cadafdedcc78"
+        },
+        {
+          "path": "uc5/open_meteo_forecast_parakou_raw.json",
+          "sha256": "e6978087725ac33189ca4c3cf10d494d80dc9eb4a797282ef3865a43a0d66ecf"
+        },
+        {
+          "path": "uc5/logistics_cache_warm.json",
+          "sha256": "079e344fce3df3cf617f11a9ea74ceeb12d9df60da65716fcc588667ff6a37f1"
+        },
+        {
+          "path": "uc5/logistics_params.json",
+          "sha256": "28dd894876f053b7ff26b55b1646a41cfa21a37402c0e9bf06a87d1c8285d409"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "warm",
+      "warmups": 5,
+      "repetitions": 30,
+      "executed_at_utc": "2026-12-13T14:36:52+00:00",
+      "samples_ms": [
+        0.011248,
+        0.009825,
+        0.010329,
+        0.010023,
+        0.024366,
+        0.009576,
+        0.009416,
+        0.010072,
+        0.010173,
+        0.009435,
+        0.009879,
+        0.022915,
+        0.014505,
+        0.009829,
+        0.009857,
+        0.012833,
+        0.009375,
+        0.010339,
+        0.011196,
+        0.010427,
+        0.010791,
+        0.014362,
+        0.010601,
+        0.010811,
+        0.012123,
+        0.010446,
+        0.010172,
+        0.009958,
+        0.010776,
+        0.011541
+      ],
+      "metrics": {
+        "min_ms": 0.009375,
+        "median_ms": 0.010383,
+        "mean_ms": 0.011573,
+        "p95_ms": 0.01913,
+        "stdev_ms": 0.003525,
+        "cv_pct": 30.46,
+        "peak_rss_mib": null,
+        "throughput_per_second": 96311.278,
+        "throughput_unit": "routes/s"
+      },
+      "notes": "Cache pré-chargé depuis logistics_cache_warm.json."
+    },
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-5",
+      "operation": "logistics_cost_complete",
+      "scope": "end_to_end",
+      "workload": "parakou_cotonou_tomato",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc5/nominatim_benin_cities_raw.json",
+          "sha256": "aee3b56c01380cd877ccb74e305f3d9904b0d9e9498ee35b5205bce9b3b63043"
+        },
+        {
+          "path": "uc5/osrm_corridors_benin_raw.json",
+          "sha256": "2647550d7ff2a08174644fd0a43d6eae8ad143901e8685dd8a98cadafdedcc78"
+        },
+        {
+          "path": "uc5/open_meteo_forecast_parakou_raw.json",
+          "sha256": "e6978087725ac33189ca4c3cf10d494d80dc9eb4a797282ef3865a43a0d66ecf"
+        },
+        {
+          "path": "uc5/logistics_cache_warm.json",
+          "sha256": "079e344fce3df3cf617f11a9ea74ceeb12d9df60da65716fcc588667ff6a37f1"
+        },
+        {
+          "path": "uc5/logistics_params.json",
+          "sha256": "28dd894876f053b7ff26b55b1646a41cfa21a37402c0e9bf06a87d1c8285d409"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "cold",
+      "warmups": 5,
+      "repetitions": 30,
+      "executed_at_utc": "2026-12-13T14:36:54+00:00",
+      "samples_ms": [
+        0.762758,
+        0.513687,
+        0.522688,
+        0.532298,
+        0.482478,
+        0.530689,
+        0.459766,
+        0.518474,
+        0.43798,
+        0.705641,
+        0.466552,
+        0.58154,
+        0.486564,
+        0.641221,
+        0.494364,
+        0.649299,
+        0.46339,
+        0.661091,
+        0.472031,
+        0.697553,
+        0.494673,
+        0.492091,
+        0.457997,
+        0.456697,
+        0.511824,
+        0.937576,
+        0.536008,
+        0.476774,
+        0.460257,
+        0.560857
+      ],
+      "metrics": {
+        "min_ms": 0.43798,
+        "median_ms": 0.512755,
+        "mean_ms": 0.548827,
+        "p95_ms": 0.737055,
+        "stdev_ms": 0.112707,
+        "cv_pct": 20.536,
+        "peak_rss_mib": 178.102,
+        "throughput_per_second": 1950.247,
+        "throughput_unit": "estimations/s"
+      },
+      "notes": "Cache vidé avant chaque répétition ; rejeu local sans appel réseau."
+    },
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-5",
+      "operation": "logistics_cost_complete",
+      "scope": "end_to_end",
+      "workload": "parakou_cotonou_tomato",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc5/nominatim_benin_cities_raw.json",
+          "sha256": "aee3b56c01380cd877ccb74e305f3d9904b0d9e9498ee35b5205bce9b3b63043"
+        },
+        {
+          "path": "uc5/osrm_corridors_benin_raw.json",
+          "sha256": "2647550d7ff2a08174644fd0a43d6eae8ad143901e8685dd8a98cadafdedcc78"
+        },
+        {
+          "path": "uc5/open_meteo_forecast_parakou_raw.json",
+          "sha256": "e6978087725ac33189ca4c3cf10d494d80dc9eb4a797282ef3865a43a0d66ecf"
+        },
+        {
+          "path": "uc5/logistics_cache_warm.json",
+          "sha256": "079e344fce3df3cf617f11a9ea74ceeb12d9df60da65716fcc588667ff6a37f1"
+        },
+        {
+          "path": "uc5/logistics_params.json",
+          "sha256": "28dd894876f053b7ff26b55b1646a41cfa21a37402c0e9bf06a87d1c8285d409"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "warm",
+      "warmups": 5,
+      "repetitions": 30,
+      "executed_at_utc": "2026-12-13T14:36:56+00:00",
+      "samples_ms": [
+        0.032559,
+        0.045344,
+        0.039711,
+        0.036503,
+        0.036745,
+        0.036254,
+        0.0572,
+        0.035104,
+        0.036013,
+        0.045915,
+        0.038415,
+        0.052076,
+        0.034758,
+        0.042624,
+        0.040487,
+        0.04013,
+        0.242008,
+        0.046928,
+        0.073834,
+        0.03748,
+        0.032615,
+        0.039311,
+        0.048151,
+        0.052902,
+        0.039446,
+        0.035877,
+        0.045808,
+        0.036788,
+        0.037354,
+        0.03924
+      ],
+      "metrics": {
+        "min_ms": 0.032559,
+        "median_ms": 0.039378,
+        "mean_ms": 0.048586,
+        "p95_ms": 0.066349,
+        "stdev_ms": 0.037521,
+        "cv_pct": 77.225,
+        "peak_rss_mib": 178.102,
+        "throughput_per_second": 25394.568,
+        "throughput_unit": "estimations/s"
+      },
+      "notes": "Cache pré-chargé depuis logistics_cache_warm.json."
+    },
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-5",
+      "operation": "logistics_5_corridors",
+      "scope": "end_to_end",
+      "workload": "5_benin_corridors_tomato",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc5/nominatim_benin_cities_raw.json",
+          "sha256": "aee3b56c01380cd877ccb74e305f3d9904b0d9e9498ee35b5205bce9b3b63043"
+        },
+        {
+          "path": "uc5/osrm_corridors_benin_raw.json",
+          "sha256": "2647550d7ff2a08174644fd0a43d6eae8ad143901e8685dd8a98cadafdedcc78"
+        },
+        {
+          "path": "uc5/open_meteo_forecast_parakou_raw.json",
+          "sha256": "e6978087725ac33189ca4c3cf10d494d80dc9eb4a797282ef3865a43a0d66ecf"
+        },
+        {
+          "path": "uc5/logistics_cache_warm.json",
+          "sha256": "079e344fce3df3cf617f11a9ea74ceeb12d9df60da65716fcc588667ff6a37f1"
+        },
+        {
+          "path": "uc5/logistics_params.json",
+          "sha256": "28dd894876f053b7ff26b55b1646a41cfa21a37402c0e9bf06a87d1c8285d409"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "cold",
+      "warmups": 5,
+      "repetitions": 30,
+      "executed_at_utc": "2026-12-13T14:36:57+00:00",
+      "samples_ms": [
+        1.09656,
+        1.531217,
+        0.964831,
+        0.99889,
+        1.247377,
+        1.042708,
+        1.468433,
+        1.020111,
+        1.07346,
+        1.282584,
+        1.19167,
+        1.011163,
+        1.015259,
+        1.065853,
+        1.09426,
+        1.282919,
+        1.00769,
+        0.99005,
+        1.101506,
+        1.135028,
+        2.212788,
+        1.123948,
+        0.94887,
+        1.161415,
+        1.34908,
+        1.44274,
+        1.741428,
+        1.095324,
+        0.975006,
+        1.011464
+      ],
+      "metrics": {
+        "min_ms": 0.94887,
+        "median_ms": 1.095942,
+        "mean_ms": 1.189454,
+        "p95_ms": 1.646833,
+        "stdev_ms": 0.271359,
+        "cv_pct": 22.814,
+        "peak_rss_mib": null,
+        "throughput_per_second": 4562.285,
+        "throughput_unit": "estimations/s"
+      },
+      "notes": null
+    },
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-5",
+      "operation": "logistics_5_corridors",
+      "scope": "end_to_end",
+      "workload": "5_benin_corridors_tomato",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc5/nominatim_benin_cities_raw.json",
+          "sha256": "aee3b56c01380cd877ccb74e305f3d9904b0d9e9498ee35b5205bce9b3b63043"
+        },
+        {
+          "path": "uc5/osrm_corridors_benin_raw.json",
+          "sha256": "2647550d7ff2a08174644fd0a43d6eae8ad143901e8685dd8a98cadafdedcc78"
+        },
+        {
+          "path": "uc5/open_meteo_forecast_parakou_raw.json",
+          "sha256": "e6978087725ac33189ca4c3cf10d494d80dc9eb4a797282ef3865a43a0d66ecf"
+        },
+        {
+          "path": "uc5/logistics_cache_warm.json",
+          "sha256": "079e344fce3df3cf617f11a9ea74ceeb12d9df60da65716fcc588667ff6a37f1"
+        },
+        {
+          "path": "uc5/logistics_params.json",
+          "sha256": "28dd894876f053b7ff26b55b1646a41cfa21a37402c0e9bf06a87d1c8285d409"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "warm",
+      "warmups": 5,
+      "repetitions": 30,
+      "executed_at_utc": "2026-12-13T14:36:59+00:00",
+      "samples_ms": [
+        0.062601,
+        0.095246,
+        0.059057,
+        0.062208,
+        0.078694,
+        0.060579,
+        0.241719,
+        0.083135,
+        0.074236,
+        0.053804,
+        0.076842,
+        0.074213,
+        0.107444,
+        0.176532,
+        0.10159,
+        0.076817,
+        0.0795,
+        0.066139,
+        0.062644,
+        0.154207,
+        0.080171,
+        0.078898,
+        0.183433,
+        0.074745,
+        0.111203,
+        0.172206,
+        0.077463,
+        0.08456,
+        0.065774,
+        0.067208
+      ],
+      "metrics": {
+        "min_ms": 0.053804,
+        "median_ms": 0.078078,
+        "mean_ms": 0.094762,
+        "p95_ms": 0.180328,
+        "stdev_ms": 0.045182,
+        "cv_pct": 47.68,
+        "peak_rss_mib": null,
+        "throughput_per_second": 64038.115,
+        "throughput_unit": "estimations/s"
+      },
+      "notes": null
+    }
+  ]
+}

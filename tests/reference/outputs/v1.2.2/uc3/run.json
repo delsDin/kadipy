@@ -1,0 +1,68 @@
+{
+  "case_id": "UC-3",
+  "baseline_version": "1.2.2",
+  "baseline_commit": "5dc02827c2db989b551623ce1624c1959755841d",
+  "dataset_bundle": "kadipy-reference-datasets",
+  "dataset_version": "1.0.0",
+  "python_version": "3.14.4",
+  "package_version": "1.2.2",
+  "environment_lock": "docs/audit/performance/dependencies-v1.2.2.txt",
+  "network_mode": "disabled_or_mocked",
+  "random_seed": null,
+  "started_at_utc": "2026-12-13T15:00:17+00:00",
+  "parameters": {
+    "nature": "frozen_documented_assumptions",
+    "location": {
+      "name": "Abomey",
+      "lat": 9.3041,
+      "lon": 2.089
+    },
+    "crop": {
+      "name": "maize",
+      "cycle_days": 120,
+      "sowing_date": "2020-05-01",
+      "kc_stages": {
+        "initial": 0.3,
+        "mid": 1.2,
+        "late": 0.6
+      },
+      "source": "FAO Irrigation and Drainage Paper No. 56 (Allen et al., 1998)"
+    },
+    "soil": {
+      "soil_type_v1": "limoneux",
+      "soil_type_v2": "loamy",
+      "available_water_capacity_mm": 120.0,
+      "curve_number_scs": 78,
+      "initial_reserve_ratio": 0.5,
+      "source": "Parametres de reference KadiPy / FAO-56 (hypotheses documentees, non mesurees localement)"
+    }
+  },
+  "inputs": [
+    {
+      "path": "uc3/water_balance_maize_cycle_2020.csv",
+      "sha256": "6ed98df0ed5368f8c468a8465fad740e538dca6c81fc7866a9ac594c7a4c5641"
+    },
+    {
+      "path": "uc3/soil_crop_params.json",
+      "sha256": "d1f952a248e5cad43c63c1d779ca52be74d19069ee0efd1d9619766425a73a55"
+    }
+  ],
+  "warnings_count": 1,
+  "outputs": [
+    {
+      "filename": "result.json",
+      "size_bytes": 1681,
+      "sha256": "1c611e5d34078a72d796f327f6fceaac22f67653553a8f1d631c487e9d082275"
+    },
+    {
+      "filename": "water_balance_daily.csv",
+      "size_bytes": 5595,
+      "sha256": "c8ab9321eb640860e0e8a23f5492d90286d28540a274dd98a3e746b0e7988da5"
+    },
+    {
+      "filename": "execution.log",
+      "size_bytes": 158,
+      "sha256": "9d01fc6c27d5e02caf79354c4b5801381eabb17f7fca4ef950195f3dc6e1138e"
+    }
+  ]
+}

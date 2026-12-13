@@ -1,0 +1,84 @@
+{
+  "case_id": "UC-1",
+  "baseline_version": "1.2.2",
+  "baseline_commit": "5dc02827c2db989b551623ce1624c1959755841d",
+  "dataset_bundle": "kadipy-reference-datasets",
+  "dataset_version": "1.0.0",
+  "python_version": "3.14.4",
+  "package_version": "1.2.2",
+  "environment_lock": "docs/audit/performance/dependencies-v1.2.2.txt",
+  "network_mode": "disabled_or_mocked",
+  "random_seed": null,
+  "started_at_utc": "2026-12-13T15:00:04+00:00",
+  "parameters": {
+    "source": "uc1/price_survey_dirty.csv",
+    "fill_missing": {
+      "strategy": "median",
+      "cols": [
+        "c_maize"
+      ]
+    },
+    "drop_outliers": {
+      "method": "iqr",
+      "thresh": 1.5,
+      "cols": [
+        "c_maize"
+      ]
+    },
+    "norm_cols": {
+      "style": "snake_case"
+    },
+    "std_markets": {
+      "col": "mkt_name",
+      "region": "benin"
+    },
+    "schema": {
+      "mkt_name": "object",
+      "price_date": "object",
+      "c_maize": "float"
+    },
+    "ranges": {
+      "lat": [
+        6.0,
+        12.6
+      ],
+      "lon": [
+        0.7,
+        4.0
+      ]
+    },
+    "unique_key": [
+      "mkt_name",
+      "price_date"
+    ]
+  },
+  "inputs": [
+    {
+      "path": "uc1/price_survey_dirty.csv",
+      "sha256": "ffbb65ff560018429d31b8d7125bb36fbafde56b4820b1f0651b3f77adb5206f"
+    }
+  ],
+  "warnings_count": 0,
+  "outputs": [
+    {
+      "filename": "result.json",
+      "size_bytes": 6559,
+      "sha256": "54310e08511319c83465d07989afbafe7b1e703278e33f02760a0f36d2cdee0d"
+    },
+    {
+      "filename": "cleaned_data.csv",
+      "size_bytes": 20745945,
+      "sha256": "d36ae293eaf24519458f0b825c5902ccbc711c54b70472453f5032e5e926c2d1"
+    },
+    {
+      "filename": "normalized_data.csv",
+      "size_bytes": 20786414,
+      "sha256": "e07679619e0ed3396a3239e58af984cf223e6bae73c6ca18aa5906b238c60fc4"
+    },
+    {
+      "filename": "execution.log",
+      "size_bytes": 950,
+      "sha256": "f27317475ddfd401e2e1b054d9782aa53a5a36f9f76d49f295a21dd3f29ba4b3"
+    }
+  ]
+}

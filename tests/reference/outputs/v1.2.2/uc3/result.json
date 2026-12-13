@@ -1,0 +1,80 @@
+{
+  "case_id": "UC-3",
+  "status": "captured",
+  "days": 120,
+  "soil_type_v1": "limoneux",
+  "soil_params_v1": {
+    "taw": 150.0,
+    "cn_amc2": 78.0,
+    "ksat": 10.0
+  },
+  "balance_columns": [
+    "precip",
+    "et0",
+    "pluie_eff",
+    "evapotransp",
+    "deficit_eau",
+    "reserve_utile",
+    "stress_hydrique_index"
+  ],
+  "balance_summary": {
+    "precip": {
+      "min": 0.0,
+      "mean": 4.66,
+      "max": 55.7,
+      "sum": 559.2
+    },
+    "et0": {
+      "min": 2.11,
+      "mean": 4.527666666666666,
+      "max": 6.2,
+      "sum": 543.3199999999999
+    },
+    "pluie_eff": {
+      "min": 0.0,
+      "mean": 4.344166666666666,
+      "max": 40.55,
+      "sum": 521.3
+    },
+    "evapotransp": {
+      "min": 2.53,
+      "mean": 5.433000000000001,
+      "max": 7.44,
+      "sum": 651.96
+    },
+    "deficit_eau": {
+      "min": 0.0,
+      "mean": 92.53433333333334,
+      "max": 150.0,
+      "sum": 11104.12
+    },
+    "reserve_utile": {
+      "min": 0.0,
+      "mean": 57.46566666666668,
+      "max": 150.0,
+      "sum": 6895.880000000001
+    },
+    "stress_hydrique_index": {
+      "min": 0.0,
+      "mean": 0.6170833333333334,
+      "max": 1.0,
+      "sum": 74.05000000000001
+    }
+  },
+  "et0_hargreaves_120d_summary": {
+    "min": 2.1066955616206093,
+    "mean": 4.52788447382465,
+    "max": 6.197413914338631,
+    "sum": 543.346136858958
+  },
+  "et0_penman_monteith_120d_summary": {
+    "min": 0.7944135066693168,
+    "mean": 3.384026949277874,
+    "max": 5.820547021433448,
+    "sum": 406.0832339133449
+  },
+  "not_available_in_v1.2.2": [
+    "soil_type anglais ('loamy') dans Hydrology",
+    "bascule automatique Penman-Monteith dans water_balance()"
+  ]
+}

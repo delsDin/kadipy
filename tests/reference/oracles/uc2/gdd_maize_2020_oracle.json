@@ -1,0 +1,23 @@
+{
+  "case_id": "UC-2",
+  "oracle_type": "independent_formula",
+  "status": "validated_for_gdd_only",
+  "pending_validation": [
+    "onset",
+    "cessation",
+    "drought_spi_3m"
+  ],
+  "reference": "McMaster & Wilhelm (1997) / FAO GDD maize (Tbase=10 degC, Tupper=30 degC)",
+  "period": "2020-05-01 to 2020-08-28 (120 days)",
+  "independent_values": {
+    "gdd_simple_tbase10_no_cap": 2004.35,
+    "gdd_capped_tbase10_tupper30": 1906.3
+  },
+  "v1_2_2_observed": {
+    "gdd_accumulated": 2004.3,
+    "crop": "maize",
+    "gdd_total_cycle": 1300,
+    "pct_cycle": 100,
+    "phenology_stage": "maturity"
+  }
+}

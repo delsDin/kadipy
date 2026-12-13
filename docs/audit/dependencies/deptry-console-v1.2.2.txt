@@ -1,0 +1,1679 @@
+Date: 2026-12-13T17:06:38+01:00
+deptry version: deptry 0.25.1
+Commande: deptry ../kadipy-v1.2.2-baseline --config ../kadipy-v1.2.2-baseline/pyproject.toml --json-output docs/audit/dependencies/deptry-report-v1.2.2.json --verbose
+------------------------------------------------------------
+Running with the following configuration:
+root: (PosixPath('../kadipy-v1.2.2-baseline'),)
+config: ../kadipy-v1.2.2-baseline/pyproject.toml
+no_ansi: False
+per_rule_ignores: {}
+ignore: ()
+exclude: ('venv', '\\.venv', '\\.direnv', 'tests', '\\.git', 'setup\\.py')
+extend_exclude: ()
+using_default_exclude: True
+ignore_notebooks: False
+requirements_files: ('requirements.txt',)
+using_default_requirements_files: True
+requirements_files_dev: ('dev-requirements.txt', 'requirements-dev.txt')
+known_first_party: ()
+json_output: docs/audit/dependencies/deptry-report-v1.2.2.json
+package_module_name_map: {}
+optional_dependencies_dev_groups: ()
+non_dev_dependency_groups: ()
+experimental_namespace_package: False
+enforce_posix_paths: False
+github_output: False
+github_warning_errors: ()
+
+pyproject.toml found!
+pyproject.toml does not contain a [tool.poetry] section, so Poetry is not used to specify the project's dependencies.
+pyproject.toml does not contain a [tool.uv.dev-dependencies] section, so uv is not used to specify the project's dependencies.
+pyproject.toml does not contain a [tool.pdm.dev-dependencies] section, so PDM is not used to specify the project's dependencies.
+pyproject.toml contains a [project] section, so PEP 621 is used to specify the project's dependencies.
+pyproject.toml has the entry build-system.build-backend == 'setuptools.build_meta', so setuptoolsis used to specify the project's dependencies.
+pyproject.toml has the entry build-system.build-backend == 'setuptools.build_meta', so setuptoolsis used to specify the project's dependencies.
+Assuming the corresponding module name of package 'xlrd' is 'xlrd'. Install the package or configure a package_module_name_map entry to override this behaviour.
+The project contains the following dependencies:
+Dependency 'requests' with top-levels: {'requests'}.
+Dependency 'beautifulsoup4' with top-levels: {'bs4'}.
+Dependency 'pandas' with top-levels: {'pandas'}.
+Dependency 'numpy' with top-levels: {'numpy'}.
+Dependency 'openpyxl' with top-levels: {'openpyxl'}.
+Dependency 'geopy' with top-levels: {'geopy'}.
+Dependency 'scikit-learn' with top-levels: {'sklearn'}.
+Dependency 'joblib' with top-levels: {'joblib'}.
+Dependency 'xarray' with top-levels: {'xarray'}.
+Dependency 'netCDF4' with top-levels: {'netCDF4'}.
+Dependency 'chardet' with top-levels: {'chardet'}.
+Dependency 'scipy' with top-levels: {'scipy'}.
+Dependency 'shapely' with top-levels: {'shapely'}.
+Dependency 'Unidecode' with top-levels: {'unidecode'}.
+Dependency 'pytest' with top-levels: {'py', 'pytest', '_pytest'}.
+Dependency 'pytest-cov' with top-levels: {'pytest_cov'}.
+Dependency 'pytest-mock' with top-levels: {'pytest_mock'}.
+Dependency 'responses' with top-levels: {'responses'}.
+Dependency 'requests-mock' with top-levels: {'requests_mock'}.
+Dependency 'pytest-timeout' with top-levels: {'pytest_timeout'}.
+Dependency 'rioxarray' with top-levels: {'rioxarray'}.
+Dependency 'rasterio' with top-levels: {'rasterio'}.
+Dependency 'mkdocs' with top-levels: {'mkdocs'}.
+Dependency 'mkdocs-material' with top-levels: {'material'}.
+Dependency 'mkdocs-static-i18n' with top-levels: {'mkdocs_static_i18n'}.
+Dependency 'mkdocstrings' with top-levels: {'mkdocstrings'}.
+Dependency 'pymdown-extensions' with top-levels: {'pymdownx'}.
+Dependency 'rioxarray' with top-levels: {'rioxarray'}.
+Dependency 'rasterio' with top-levels: {'rasterio'}.
+Dependency 'xlrd' with top-levels: {'xlrd'}.
+
+Collecting Python files to scan...
+built glob set; 0 literals, 0 basenames, 0 extensions, 0 prefixes, 0 suffixes, 2 required extensions, 0 regexes
+opened gitignore file: ../kadipy-v1.2.2-baseline/.gitignore
+glob `Glob("**/.*")` converted to regex: `"(?-u)^(?:/?|.*/)\\.[^/]*$"`
+glob `Glob("examples_local/*")` converted to regex: `"(?-u)^examples_local/[^/]*$"`
+glob `Glob("**/_tmp_*")` converted to regex: `"(?-u)^(?:/?|.*/)_tmp_[^/]*$"`
+built glob set; 0 literals, 4 basenames, 1 extensions, 0 prefixes, 0 suffixes, 0 required extensions, 3 regexes
+opened gitignore file: /home/dels/Bureau/Projet-KADIPY/kadipy/.git/worktrees/kadipy-v1.2.2-baseline/../../info/exclude
+ignoring ../kadipy-v1.2.2-baseline/README.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+whitelisting ../kadipy-v1.2.2-baseline/.github: Whitelist(IgnoreMatch(Gitignore(Glob { from: Some("../kadipy-v1.2.2-baseline/.gitignore"), original: "!.github", actual: "**/.github", is_whitelist: true, is_only_dir: false })))
+ignoring ../kadipy-v1.2.2-baseline/.github/workflows/publish.yml: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/.github/workflows/update_fuel_prices.yml: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/.github/workflows/docs.yml: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/.github/workflows/tests.yml: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/.gitignore: Ignore(IgnoreMatch(Gitignore(Glob { from: Some("../kadipy-v1.2.2-baseline/.gitignore"), original: ".*", actual: "**/.*", is_whitelist: false, is_only_dir: false })))
+ignoring ../kadipy-v1.2.2-baseline/ROADMAP.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/LICENSE: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/.pytest_cache: Ignore(IgnoreMatch(Gitignore(Glob { from: Some("../kadipy-v1.2.2-baseline/.gitignore"), original: ".*", actual: "**/.*", is_whitelist: false, is_only_dir: false })))
+opened gitignore file: ../kadipy-v1.2.2-baseline/.pytest_cache/.gitignore
+glob `Glob("**/*")` converted to regex: `"(?-u)^(?:/?|.*/)[^/]*$"`
+built glob set; 0 literals, 0 basenames, 0 extensions, 0 prefixes, 0 suffixes, 0 required extensions, 1 regexes
+ignoring ../kadipy-v1.2.2-baseline/config/fuel_prices.json: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+whitelisting ../kadipy-v1.2.2-baseline/config/scrap_fuel.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+ignoring ../kadipy-v1.2.2-baseline/config/__pycache__: Ignore(IgnoreMatch(Gitignore(Glob { from: Some("../kadipy-v1.2.2-baseline/.gitignore"), original: "__pycache__", actual: "**/__pycache__", is_whitelist: false, is_only_dir: false })))
+ignoring ../kadipy-v1.2.2-baseline/.git: Ignore(IgnoreMatch(Gitignore(Glob { from: Some("../kadipy-v1.2.2-baseline/.gitignore"), original: ".*", actual: "**/.*", is_whitelist: false, is_only_dir: false })))
+ignoring ../kadipy-v1.2.2-baseline/docs/dev/suivi.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/dev/renommage.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/dev/analyse/03_rapport_complet.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/dev/analyse/02_analyse_integrations.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/dev/analyse/suivi_1.1.0.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/dev/analyse/analyse_1.0.0.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/dev/analyse/01_croisement_documents.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/dev/plan_refactoring.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/en/kidas/pipeline.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/en/kidas/validator.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/en/kidas/normalizer.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/en/kidas/cleaner.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/en/kidas/index.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/en/kidas/sources.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/en/market/logistics.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/en/market/pricing.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/en/market/forecasting.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/en/market/index.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/en/market/decision_support.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/en/io.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/en/index.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/en/weather/risk.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/en/weather/session.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/en/weather/phenology.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/en/weather/index.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/en/weather/hydrology.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/README.EN.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/fr/kidas/pipeline.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/fr/kidas/validator.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/fr/kidas/normalizer.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/fr/kidas/cleaner.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/fr/kidas/index.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/fr/kidas/sources.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/fr/market/logistics.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/fr/market/pricing.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/fr/market/forecasting.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/fr/market/index.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/fr/market/decision_support.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/fr/io.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/fr/index.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/fr/weather/risk.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/fr/weather/session.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/fr/weather/phenology.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/fr/weather/index.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/docs/fr/weather/hydrology.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/requirements.txt: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/_sources/exchange_client.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/_sources/open_meteo.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/_sources/soilgrids.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+ignoring ../kadipy-v1.2.2-baseline/kadi/_sources/__pycache__: Ignore(IgnoreMatch(Gitignore(Glob { from: Some("../kadipy-v1.2.2-baseline/.gitignore"), original: "__pycache__", actual: "**/__pycache__", is_whitelist: false, is_only_dir: false })))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/_sources/chirps.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/_sources/__init__.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/_sources/wfp_client.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+ignoring ../kadipy-v1.2.2-baseline/kadi/kidas/README.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/kidas/cleaner.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+ignoring ../kadipy-v1.2.2-baseline/kadi/kidas/__pycache__: Ignore(IgnoreMatch(Gitignore(Glob { from: Some("../kadipy-v1.2.2-baseline/.gitignore"), original: "__pycache__", actual: "**/__pycache__", is_whitelist: false, is_only_dir: false })))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/kidas/validator.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/kidas/sources/json_source.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/kidas/sources/csv_source.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/kidas/sources/api_source.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/kidas/sources/netcdf_source.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+ignoring ../kadipy-v1.2.2-baseline/kadi/kidas/sources/__pycache__: Ignore(IgnoreMatch(Gitignore(Glob { from: Some("../kadipy-v1.2.2-baseline/.gitignore"), original: "__pycache__", actual: "**/__pycache__", is_whitelist: false, is_only_dir: false })))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/kidas/sources/excel_source.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/kidas/sources/__init__.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/kidas/sources/base.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/kidas/pipeline.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/kidas/__init__.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/kidas/normalizer.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/kidas/cache.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/_utils/network.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/_utils/coordinates.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+ignoring ../kadipy-v1.2.2-baseline/kadi/_utils/__pycache__: Ignore(IgnoreMatch(Gitignore(Glob { from: Some("../kadipy-v1.2.2-baseline/.gitignore"), original: "__pycache__", actual: "**/__pycache__", is_whitelist: false, is_only_dir: false })))
+ignoring ../kadipy-v1.2.2-baseline/kadi/__pycache__: Ignore(IgnoreMatch(Gitignore(Glob { from: Some("../kadipy-v1.2.2-baseline/.gitignore"), original: "__pycache__", actual: "**/__pycache__", is_whitelist: false, is_only_dir: false })))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/config.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+ignoring ../kadipy-v1.2.2-baseline/kadi/market/README.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/market/decision_support.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/market/data_ingestion.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/market/logistics.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+ignoring ../kadipy-v1.2.2-baseline/kadi/market/__pycache__: Ignore(IgnoreMatch(Gitignore(Glob { from: Some("../kadipy-v1.2.2-baseline/.gitignore"), original: "__pycache__", actual: "**/__pycache__", is_whitelist: false, is_only_dir: false })))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/market/backtesting.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/market/forecasting.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/market/pricing.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/market/_normalization.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/market/__init__.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/market/_cache.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+ignoring ../kadipy-v1.2.2-baseline/kadi/io/__pycache__: Ignore(IgnoreMatch(Gitignore(Glob { from: Some("../kadipy-v1.2.2-baseline/.gitignore"), original: "__pycache__", actual: "**/__pycache__", is_whitelist: false, is_only_dir: false })))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/io/__init__.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/__init__.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/cache.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+ignoring ../kadipy-v1.2.2-baseline/kadi/weather/README.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/kadi/weather/__pycache__: Ignore(IgnoreMatch(Gitignore(Glob { from: Some("../kadipy-v1.2.2-baseline/.gitignore"), original: "__pycache__", actual: "**/__pycache__", is_whitelist: false, is_only_dir: false })))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/weather/risk.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/weather/__init__.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/weather/location.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/weather/session.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/weather/data.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/weather/hydrology.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/weather/phenology.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/kadi/exceptions.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+ignoring ../kadipy-v1.2.2-baseline/pytest.ini: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/img/kadipy-long.png: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/img/logo.png: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/kadipy.egg-info: Ignore(IgnoreMatch(Gitignore(Glob { from: Some("../kadipy-v1.2.2-baseline/.gitignore"), original: "*.egg-info/", actual: "**/*.egg-info", is_whitelist: false, is_only_dir: true })))
+ignoring ../kadipy-v1.2.2-baseline/.venv-1.2.2: Ignore(IgnoreMatch(Gitignore(Glob { from: Some("../kadipy-v1.2.2-baseline/.gitignore"), original: ".*", actual: "**/.*", is_whitelist: false, is_only_dir: false })))
+opened gitignore file: ../kadipy-v1.2.2-baseline/.venv-1.2.2/.gitignore
+glob `Glob("**/*")` converted to regex: `"(?-u)^(?:/?|.*/)[^/]*$"`
+built glob set; 0 literals, 0 basenames, 0 extensions, 0 prefixes, 0 suffixes, 0 required extensions, 1 regexes
+ignoring ../kadipy-v1.2.2-baseline/CONTRIBUTING.md: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_cache.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+ignoring ../kadipy-v1.2.2-baseline/tests/integrations/__pycache__: Ignore(IgnoreMatch(Gitignore(Glob { from: Some("../kadipy-v1.2.2-baseline/.gitignore"), original: "__pycache__", actual: "**/__pycache__", is_whitelist: false, is_only_dir: false })))
+whitelisting ../kadipy-v1.2.2-baseline/tests/integrations/test_weather_integration.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+ignoring ../kadipy-v1.2.2-baseline/tests/__pycache__: Ignore(IgnoreMatch(Gitignore(Glob { from: Some("../kadipy-v1.2.2-baseline/.gitignore"), original: "__pycache__", actual: "**/__pycache__", is_whitelist: false, is_only_dir: false })))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_kidas/test_pipeline_normalization_routes.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+ignoring ../kadipy-v1.2.2-baseline/tests/test_kidas/__pycache__: Ignore(IgnoreMatch(Gitignore(Glob { from: Some("../kadipy-v1.2.2-baseline/.gitignore"), original: "__pycache__", actual: "**/__pycache__", is_whitelist: false, is_only_dir: false })))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_kidas/test_pipeline_normalization_report.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_kidas/test_pipeline_validation.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_kidas/test_optional_netcdf.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_kidas/test_csv_source.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_kidas/__init__.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_kidas/test_processing.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_kidas/test_pipeline_cleaning_diagnostics.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_kidas/test_netcdf_source.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_kidas/test_sources.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_kidas/conftest.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_config.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_root_api.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_market/test_advisor_prices.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_market/test_simulated_forecast.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+ignoring ../kadipy-v1.2.2-baseline/tests/test_market/__pycache__: Ignore(IgnoreMatch(Gitignore(Glob { from: Some("../kadipy-v1.2.2-baseline/.gitignore"), original: "__pycache__", actual: "**/__pycache__", is_whitelist: false, is_only_dir: false })))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_market/test_backtesting.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_market/test_market_cache_delete_count.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_market/test_exchange_client.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_market/test_logistics_weather_api.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_market/test_advisor_arbitrage_aliases.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_market/test_pricing_source.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/test_scrap_fuel.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/weather/test_data.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/weather/test_hydrology.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+ignoring ../kadipy-v1.2.2-baseline/tests/weather/__pycache__: Ignore(IgnoreMatch(Gitignore(Glob { from: Some("../kadipy-v1.2.2-baseline/.gitignore"), original: "__pycache__", actual: "**/__pycache__", is_whitelist: false, is_only_dir: false })))
+whitelisting ../kadipy-v1.2.2-baseline/tests/weather/test_risk.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/weather/test_soilgrids.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/weather/test_session.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/weather/test_session_detected_soil.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/weather/test_phenology.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/weather/test_location.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/tests/weather/test_performance.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+ignoring ../kadipy-v1.2.2-baseline/mkdocs.yml: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+ignoring ../kadipy-v1.2.2-baseline/scripts/__pycache__: Ignore(IgnoreMatch(Gitignore(Glob { from: Some("../kadipy-v1.2.2-baseline/.gitignore"), original: "__pycache__", actual: "**/__pycache__", is_whitelist: false, is_only_dir: false })))
+whitelisting ../kadipy-v1.2.2-baseline/scripts/setup_offline_data.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/scripts/test_wfp_api.py: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "python", globs: ["*.py"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/examples/kidas/05_api_source.ipynb: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "jupyter", globs: ["*.ipynb"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/examples/kidas/06_data_cleaner.ipynb: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "jupyter", globs: ["*.ipynb"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/examples/kidas/10_data_pipeline.ipynb: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "jupyter", globs: ["*.ipynb"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/examples/kidas/08_data_normalizer.ipynb: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "jupyter", globs: ["*.ipynb"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/examples/kidas/00_index.ipynb: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "jupyter", globs: ["*.ipynb"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/examples/kidas/02_excel_source.ipynb: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "jupyter", globs: ["*.ipynb"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/examples/kidas/01_csv_source.ipynb: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "jupyter", globs: ["*.ipynb"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/examples/kidas/07_data_validator.ipynb: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "jupyter", globs: ["*.ipynb"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/examples/kidas/03_json_source.ipynb: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "jupyter", globs: ["*.ipynb"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/examples/kidas/09_data_cache.ipynb: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "jupyter", globs: ["*.ipynb"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/examples/kidas/04_netcdf_source.ipynb: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "jupyter", globs: ["*.ipynb"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/examples/market/01_pricing.ipynb: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "jupyter", globs: ["*.ipynb"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/examples/market/04_decision_support.ipynb: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "jupyter", globs: ["*.ipynb"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/examples/market/02_forecasting.ipynb: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "jupyter", globs: ["*.ipynb"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/examples/market/03_logistics.ipynb: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "jupyter", globs: ["*.ipynb"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/examples/weather/00_session.ipynb: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "jupyter", globs: ["*.ipynb"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/examples/weather/01_data.ipynb: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "jupyter", globs: ["*.ipynb"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/examples/weather/06_risk.ipynb: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "jupyter", globs: ["*.ipynb"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/examples/weather/05_phenology.ipynb: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "jupyter", globs: ["*.ipynb"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/examples/weather/02_hydrology.ipynb: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "jupyter", globs: ["*.ipynb"] } }))))
+whitelisting ../kadipy-v1.2.2-baseline/examples/weather/03_location.ipynb: Whitelist(IgnoreMatch(Types(Glob(Matched { def: FileTypeDef { name: "jupyter", globs: ["*.ipynb"] } }))))
+ignoring ../kadipy-v1.2.2-baseline/pyproject.toml: Ignore(IgnoreMatch(Types(Glob(UnmatchedIgnore))))
+Python files to scan for imports:
+../kadipy-v1.2.2-baseline/config/scrap_fuel.py
+../kadipy-v1.2.2-baseline/kadi/_sources/exchange_client.py
+../kadipy-v1.2.2-baseline/kadi/_sources/open_meteo.py
+../kadipy-v1.2.2-baseline/kadi/_sources/soilgrids.py
+../kadipy-v1.2.2-baseline/kadi/_sources/chirps.py
+../kadipy-v1.2.2-baseline/kadi/_sources/__init__.py
+../kadipy-v1.2.2-baseline/kadi/_sources/wfp_client.py
+../kadipy-v1.2.2-baseline/kadi/kidas/cleaner.py
+../kadipy-v1.2.2-baseline/kadi/kidas/validator.py
+../kadipy-v1.2.2-baseline/kadi/kidas/sources/json_source.py
+../kadipy-v1.2.2-baseline/kadi/kidas/sources/csv_source.py
+../kadipy-v1.2.2-baseline/kadi/kidas/sources/api_source.py
+../kadipy-v1.2.2-baseline/kadi/kidas/sources/netcdf_source.py
+../kadipy-v1.2.2-baseline/kadi/kidas/sources/excel_source.py
+../kadipy-v1.2.2-baseline/kadi/kidas/sources/__init__.py
+../kadipy-v1.2.2-baseline/kadi/kidas/sources/base.py
+../kadipy-v1.2.2-baseline/kadi/kidas/pipeline.py
+../kadipy-v1.2.2-baseline/kadi/kidas/__init__.py
+../kadipy-v1.2.2-baseline/kadi/kidas/normalizer.py
+../kadipy-v1.2.2-baseline/kadi/kidas/cache.py
+../kadipy-v1.2.2-baseline/kadi/_utils/network.py
+../kadipy-v1.2.2-baseline/kadi/_utils/coordinates.py
+../kadipy-v1.2.2-baseline/kadi/config.py
+../kadipy-v1.2.2-baseline/kadi/market/decision_support.py
+../kadipy-v1.2.2-baseline/kadi/market/data_ingestion.py
+../kadipy-v1.2.2-baseline/kadi/market/logistics.py
+../kadipy-v1.2.2-baseline/kadi/market/backtesting.py
+../kadipy-v1.2.2-baseline/kadi/market/forecasting.py
+../kadipy-v1.2.2-baseline/kadi/market/pricing.py
+../kadipy-v1.2.2-baseline/kadi/market/_normalization.py
+../kadipy-v1.2.2-baseline/kadi/market/__init__.py
+../kadipy-v1.2.2-baseline/kadi/market/_cache.py
+../kadipy-v1.2.2-baseline/kadi/io/__init__.py
+../kadipy-v1.2.2-baseline/kadi/__init__.py
+../kadipy-v1.2.2-baseline/kadi/cache.py
+../kadipy-v1.2.2-baseline/kadi/weather/risk.py
+../kadipy-v1.2.2-baseline/kadi/weather/__init__.py
+../kadipy-v1.2.2-baseline/kadi/weather/location.py
+../kadipy-v1.2.2-baseline/kadi/weather/session.py
+../kadipy-v1.2.2-baseline/kadi/weather/data.py
+../kadipy-v1.2.2-baseline/kadi/weather/hydrology.py
+../kadipy-v1.2.2-baseline/kadi/weather/phenology.py
+../kadipy-v1.2.2-baseline/kadi/exceptions.py
+../kadipy-v1.2.2-baseline/tests/test_cache.py
+../kadipy-v1.2.2-baseline/tests/integrations/test_weather_integration.py
+../kadipy-v1.2.2-baseline/tests/test_kidas/test_pipeline_normalization_routes.py
+../kadipy-v1.2.2-baseline/tests/test_kidas/test_pipeline_normalization_report.py
+../kadipy-v1.2.2-baseline/tests/test_kidas/test_pipeline_validation.py
+../kadipy-v1.2.2-baseline/tests/test_kidas/test_optional_netcdf.py
+../kadipy-v1.2.2-baseline/tests/test_kidas/test_csv_source.py
+../kadipy-v1.2.2-baseline/tests/test_kidas/__init__.py
+../kadipy-v1.2.2-baseline/tests/test_kidas/test_processing.py
+../kadipy-v1.2.2-baseline/tests/test_kidas/test_pipeline_cleaning_diagnostics.py
+../kadipy-v1.2.2-baseline/tests/test_kidas/test_netcdf_source.py
+../kadipy-v1.2.2-baseline/tests/test_kidas/test_sources.py
+../kadipy-v1.2.2-baseline/tests/test_kidas/conftest.py
+../kadipy-v1.2.2-baseline/tests/test_config.py
+../kadipy-v1.2.2-baseline/tests/test_root_api.py
+../kadipy-v1.2.2-baseline/tests/test_market/test_advisor_prices.py
+../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py
+../kadipy-v1.2.2-baseline/tests/test_market/test_simulated_forecast.py
+../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py
+../kadipy-v1.2.2-baseline/tests/test_market/test_backtesting.py
+../kadipy-v1.2.2-baseline/tests/test_market/test_market_cache_delete_count.py
+../kadipy-v1.2.2-baseline/tests/test_market/test_exchange_client.py
+../kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py
+../kadipy-v1.2.2-baseline/tests/test_market/test_logistics_weather_api.py
+../kadipy-v1.2.2-baseline/tests/test_market/test_advisor_arbitrage_aliases.py
+../kadipy-v1.2.2-baseline/tests/test_market/test_pricing_source.py
+../kadipy-v1.2.2-baseline/tests/test_scrap_fuel.py
+../kadipy-v1.2.2-baseline/tests/weather/test_data.py
+../kadipy-v1.2.2-baseline/tests/weather/test_hydrology.py
+../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py
+../kadipy-v1.2.2-baseline/tests/weather/test_risk.py
+../kadipy-v1.2.2-baseline/tests/weather/test_soilgrids.py
+../kadipy-v1.2.2-baseline/tests/weather/test_session.py
+../kadipy-v1.2.2-baseline/tests/weather/test_session_detected_soil.py
+../kadipy-v1.2.2-baseline/tests/weather/test_phenology.py
+../kadipy-v1.2.2-baseline/tests/weather/test_location.py
+../kadipy-v1.2.2-baseline/tests/weather/test_performance.py
+../kadipy-v1.2.2-baseline/scripts/setup_offline_data.py
+../kadipy-v1.2.2-baseline/scripts/test_wfp_api.py
+../kadipy-v1.2.2-baseline/examples/kidas/05_api_source.ipynb
+../kadipy-v1.2.2-baseline/examples/kidas/06_data_cleaner.ipynb
+../kadipy-v1.2.2-baseline/examples/kidas/10_data_pipeline.ipynb
+../kadipy-v1.2.2-baseline/examples/kidas/08_data_normalizer.ipynb
+../kadipy-v1.2.2-baseline/examples/kidas/00_index.ipynb
+../kadipy-v1.2.2-baseline/examples/kidas/02_excel_source.ipynb
+../kadipy-v1.2.2-baseline/examples/kidas/01_csv_source.ipynb
+../kadipy-v1.2.2-baseline/examples/kidas/07_data_validator.ipynb
+../kadipy-v1.2.2-baseline/examples/kidas/03_json_source.ipynb
+../kadipy-v1.2.2-baseline/examples/kidas/09_data_cache.ipynb
+../kadipy-v1.2.2-baseline/examples/kidas/04_netcdf_source.ipynb
+../kadipy-v1.2.2-baseline/examples/market/01_pricing.ipynb
+../kadipy-v1.2.2-baseline/examples/market/04_decision_support.ipynb
+../kadipy-v1.2.2-baseline/examples/market/02_forecasting.ipynb
+../kadipy-v1.2.2-baseline/examples/market/03_logistics.ipynb
+../kadipy-v1.2.2-baseline/examples/weather/00_session.ipynb
+../kadipy-v1.2.2-baseline/examples/weather/01_data.ipynb
+../kadipy-v1.2.2-baseline/examples/weather/06_risk.ipynb
+../kadipy-v1.2.2-baseline/examples/weather/05_phenology.ipynb
+../kadipy-v1.2.2-baseline/examples/weather/02_hydrology.ipynb
+../kadipy-v1.2.2-baseline/examples/weather/03_location.ipynb
+
+Scanning 103 files...
+All imported modules and their locations:
+{
+  "abc": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/base.py'), line=16, column=1, ignored_rule_codes=())"
+  ],
+  "bs4": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/config/scrap_fuel.py'), line=16, column=1, ignored_rule_codes=())"
+  ],
+  "chardet": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/csv_source.py'), line=19, column=8, ignored_rule_codes=())"
+  ],
+  "config": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_scrap_fuel.py'), line=15, column=1, ignored_rule_codes=())"
+  ],
+  "csv": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/csv_source.py'), line=13, column=8, ignored_rule_codes=())"
+  ],
+  "datetime": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/config/scrap_fuel.py'), line=11, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/open_meteo.py'), line=9, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/chirps.py'), line=20, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/wfp_client.py'), line=16, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/base.py'), line=17, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cache.py'), line=19, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/data_ingestion.py'), line=25, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/pricing.py'), line=11, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/_cache.py'), line=16, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/data.py'), line=12, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/data.py'), line=394, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/phenology.py'), line=13, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=17, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_scrap_fuel.py'), line=182, column=5, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=16, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/scripts/setup_offline_data.py'), line=18, column=1, ignored_rule_codes=())"
+  ],
+  "gzip": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/chirps.py'), line=16, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=14, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=433, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=515, column=12, ignored_rule_codes=())"
+  ],
+  "hashlib": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/pipeline.py'), line=11, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cache.py'), line=12, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_processing.py'), line=490, column=16, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_processing.py'), line=502, column=16, ignored_rule_codes=())"
+  ],
+  "importlib": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_netcdf_source.py'), line=3, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_config.py'), line=10, column=8, ignored_rule_codes=())"
+  ],
+  "io": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/chirps.py'), line=17, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/wfp_client.py'), line=20, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/conftest.py'), line=4, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py'), line=12, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=15, column=8, ignored_rule_codes=())"
+  ],
+  "json": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/config/scrap_fuel.py'), line=9, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/soilgrids.py'), line=21, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/json_source.py'), line=13, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/pipeline.py'), line=703, column=16, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cache.py'), line=305, column=16, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cache.py'), line=389, column=16, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/data_ingestion.py'), line=21, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/logistics.py'), line=14, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_sources.py'), line=5, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/conftest.py'), line=5, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_scrap_fuel.py'), line=8, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_soilgrids.py'), line=15, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/scripts/setup_offline_data.py'), line=15, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/10_data_pipeline.ipynb'), line=149, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/03_json_source.ipynb'), line=5, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/weather/03_location.ipynb'), line=26, column=8, ignored_rule_codes=())"
+  ],
+  "kadi": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/exchange_client.py'), line=19, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/open_meteo.py'), line=12, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/open_meteo.py'), line=13, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/chirps.py'), line=26, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/chirps.py'), line=27, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/wfp_client.py'), line=28, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cleaner.py'), line=22, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/validator.py'), line=19, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/json_source.py'), line=22, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/json_source.py'), line=23, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/csv_source.py'), line=23, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/csv_source.py'), line=24, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/api_source.py'), line=23, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/api_source.py'), line=24, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/netcdf_source.py'), line=24, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/netcdf_source.py'), line=25, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/excel_source.py'), line=22, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/excel_source.py'), line=23, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/pipeline.py'), line=20, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/pipeline.py'), line=30, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/pipeline.py'), line=31, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/pipeline.py'), line=32, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/pipeline.py'), line=33, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/pipeline.py'), line=36, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/__init__.py'), line=28, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/__init__.py'), line=36, column=5, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/__init__.py'), line=41, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/__init__.py'), line=42, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/__init__.py'), line=43, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/__init__.py'), line=46, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/__init__.py'), line=47, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/normalizer.py'), line=20, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cache.py'), line=25, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_utils/network.py'), line=12, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_utils/coordinates.py'), line=10, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/decision_support.py'), line=18, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/data_ingestion.py'), line=32, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/data_ingestion.py'), line=199, column=13, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/data_ingestion.py'), line=488, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/logistics.py'), line=23, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/backtesting.py'), line=30, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/pricing.py'), line=14, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/pricing.py'), line=17, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/__init__.py'), line=22, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/__init__.py'), line=24, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/__init__.py'), line=497, column=13, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/_cache.py'), line=23, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/io/__init__.py'), line=33, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/io/__init__.py'), line=36, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/io/__init__.py'), line=37, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/io/__init__.py'), line=38, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/io/__init__.py'), line=39, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/io/__init__.py'), line=43, column=5, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/__init__.py'), line=63, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/__init__.py'), line=66, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/__init__.py'), line=69, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/__init__.py'), line=78, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/__init__.py'), line=101, column=5, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/cache.py'), line=14, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/cache.py'), line=16, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/risk.py'), line=15, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/location.py'), line=10, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/location.py'), line=11, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/session.py'), line=14, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/data.py'), line=16, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/data.py'), line=17, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/data.py'), line=18, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/data.py'), line=362, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/data.py'), line=363, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/data.py'), line=402, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/data.py'), line=403, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/data.py'), line=423, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/hydrology.py'), line=14, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/hydrology.py'), line=76, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/phenology.py'), line=15, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_cache.py'), line=15, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_cache.py'), line=16, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_cache.py'), line=17, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_cache.py'), line=46, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/integrations/test_weather_integration.py'), line=3, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/integrations/test_weather_integration.py'), line=4, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_pipeline_normalization_routes.py'), line=6, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_pipeline_normalization_report.py'), line=5, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_pipeline_validation.py'), line=6, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_csv_source.py'), line=10, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_csv_source.py'), line=11, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_csv_source.py'), line=42, column=16, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_processing.py'), line=10, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_processing.py'), line=11, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_pipeline_cleaning_diagnostics.py'), line=5, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_netcdf_source.py'), line=9, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_sources.py'), line=15, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_sources.py'), line=16, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_sources.py'), line=195, column=16, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_config.py'), line=14, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_config.py'), line=15, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_root_api.py'), line=13, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_root_api.py'), line=14, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_advisor_prices.py'), line=7, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=20, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=21, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=22, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=524, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=525, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=554, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=555, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=571, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=589, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=607, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=639, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=661, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=683, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=762, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_simulated_forecast.py'), line=6, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_simulated_forecast.py'), line=7, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py'), line=13, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py'), line=14, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py'), line=15, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py'), line=16, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py'), line=17, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py'), line=18, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py'), line=19, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py'), line=20, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py'), line=344, column=5, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py'), line=345, column=5, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py'), line=574, column=5, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py'), line=833, column=5, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_backtesting.py'), line=23, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_backtesting.py'), line=24, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_cache_delete_count.py'), line=5, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_exchange_client.py'), line=16, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_exchange_client.py'), line=17, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py'), line=18, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_logistics_weather_api.py'), line=6, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_logistics_weather_api.py'), line=7, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_advisor_arbitrage_aliases.py'), line=7, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_pricing_source.py'), line=6, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_data.py'), line=10, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_data.py'), line=11, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_hydrology.py'), line=9, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_hydrology.py'), line=10, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_hydrology.py'), line=11, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=24, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=31, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=32, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=33, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=365, column=5, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_risk.py'), line=9, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_risk.py'), line=10, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_risk.py'), line=11, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_soilgrids.py'), line=25, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_session.py'), line=9, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_session_detected_soil.py'), line=5, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_session_detected_soil.py'), line=10, column=5, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_phenology.py'), line=10, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_phenology.py'), line=11, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_phenology.py'), line=12, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_location.py'), line=2, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_location.py'), line=3, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_performance.py'), line=15, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_performance.py'), line=16, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_performance.py'), line=17, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/scripts/setup_offline_data.py'), line=53, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/scripts/setup_offline_data.py'), line=54, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/scripts/test_wfp_api.py'), line=5, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/05_api_source.ipynb'), line=4, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/06_data_cleaner.ipynb'), line=7, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/10_data_pipeline.ipynb'), line=12, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/10_data_pipeline.ipynb'), line=13, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/10_data_pipeline.ipynb'), line=36, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/10_data_pipeline.ipynb'), line=186, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/08_data_normalizer.ipynb'), line=7, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/00_index.ipynb'), line=6, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/00_index.ipynb'), line=33, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/02_excel_source.ipynb'), line=8, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/01_csv_source.ipynb'), line=9, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/01_csv_source.ipynb'), line=104, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/07_data_validator.ipynb'), line=7, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/03_json_source.ipynb'), line=9, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/09_data_cache.ipynb'), line=9, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/04_netcdf_source.ipynb'), line=10, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/market/01_pricing.ipynb'), line=6, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/market/01_pricing.ipynb'), line=7, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/market/04_decision_support.ipynb'), line=5, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/market/04_decision_support.ipynb'), line=6, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/market/04_decision_support.ipynb'), line=7, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/market/02_forecasting.ipynb'), line=5, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/market/03_logistics.ipynb'), line=5, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/weather/00_session.ipynb'), line=1, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/weather/01_data.ipynb'), line=1, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/weather/01_data.ipynb'), line=2, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/weather/06_risk.ipynb'), line=1, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/weather/06_risk.ipynb'), line=2, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/weather/06_risk.ipynb'), line=3, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/weather/05_phenology.ipynb'), line=1, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/weather/05_phenology.ipynb'), line=2, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/weather/05_phenology.ipynb'), line=3, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/weather/02_hydrology.ipynb'), line=1, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/weather/02_hydrology.ipynb'), line=2, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/weather/02_hydrology.ipynb'), line=3, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/weather/03_location.ipynb'), line=1, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/weather/03_location.ipynb'), line=2, column=1, ignored_rule_codes=())"
+  ],
+  "logging": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/exchange_client.py'), line=12, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/soilgrids.py'), line=22, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/chirps.py'), line=18, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/wfp_client.py'), line=17, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cleaner.py'), line=11, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/validator.py'), line=11, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/json_source.py'), line=14, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/csv_source.py'), line=14, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/api_source.py'), line=14, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/netcdf_source.py'), line=14, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/excel_source.py'), line=14, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/base.py'), line=14, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/pipeline.py'), line=12, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/normalizer.py'), line=11, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cache.py'), line=13, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_utils/network.py'), line=9, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/decision_support.py'), line=13, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/data_ingestion.py'), line=23, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/logistics.py'), line=16, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/backtesting.py'), line=23, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/forecasting.py'), line=12, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/pricing.py'), line=12, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/__init__.py'), line=210, column=20, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/__init__.py'), line=505, column=20, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/_cache.py'), line=15, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/__init__.py'), line=26, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/cache.py'), line=11, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/data.py'), line=435, column=20, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/data.py'), line=445, column=20, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/scripts/setup_offline_data.py'), line=16, column=8, ignored_rule_codes=())"
+  ],
+  "math": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/soilgrids.py'), line=23, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/decision_support.py'), line=15, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/logistics.py'), line=17, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_soilgrids.py'), line=16, column=8, ignored_rule_codes=())"
+  ],
+  "numpy": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/wfp_client.py'), line=23, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cleaner.py'), line=17, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/validator.py'), line=15, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/netcdf_source.py'), line=19, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/data_ingestion.py'), line=29, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/backtesting.py'), line=27, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/forecasting.py'), line=16, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/pricing.py'), line=10, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/risk.py'), line=10, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/data.py'), line=11, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/hydrology.py'), line=10, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/phenology.py'), line=11, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_processing.py'), line=4, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_netcdf_source.py'), line=5, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_sources.py'), line=10, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/conftest.py'), line=9, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py'), line=9, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_backtesting.py'), line=19, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_data.py'), line=6, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=20, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=548, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_risk.py'), line=6, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_phenology.py'), line=7, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_performance.py'), line=10, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/06_data_cleaner.ipynb'), line=4, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/10_data_pipeline.ipynb'), line=10, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/08_data_normalizer.ipynb'), line=4, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/00_index.ipynb'), line=12, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/02_excel_source.ipynb'), line=54, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/07_data_validator.ipynb'), line=4, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/09_data_cache.ipynb'), line=7, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/04_netcdf_source.ipynb'), line=6, column=8, ignored_rule_codes=())"
+  ],
+  "os": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/config/scrap_fuel.py'), line=10, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/soilgrids.py'), line=24, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/json_source.py'), line=15, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/csv_source.py'), line=15, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/netcdf_source.py'), line=15, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/excel_source.py'), line=15, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/pipeline.py'), line=13, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cache.py'), line=14, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/config.py'), line=9, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/data_ingestion.py'), line=20, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/logistics.py'), line=13, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/io/__init__.py'), line=27, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/data.py'), line=14, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/integrations/test_weather_integration.py'), line=2, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_csv_source.py'), line=4, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_sources.py'), line=6, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/conftest.py'), line=6, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py'), line=78, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py'), line=182, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py'), line=217, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_soilgrids.py'), line=17, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/scripts/test_wfp_api.py'), line=2, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/05_api_source.ipynb'), line=1, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/06_data_cleaner.ipynb'), line=1, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/10_data_pipeline.ipynb'), line=1, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/10_data_pipeline.ipynb'), line=4, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/10_data_pipeline.ipynb'), line=7, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/08_data_normalizer.ipynb'), line=1, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/00_index.ipynb'), line=3, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/00_index.ipynb'), line=9, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/00_index.ipynb'), line=30, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/02_excel_source.ipynb'), line=1, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/02_excel_source.ipynb'), line=4, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/01_csv_source.ipynb'), line=1, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/01_csv_source.ipynb'), line=5, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/07_data_validator.ipynb'), line=1, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/03_json_source.ipynb'), line=1, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/03_json_source.ipynb'), line=4, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/09_data_cache.ipynb'), line=1, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/09_data_cache.ipynb'), line=4, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/04_netcdf_source.ipynb'), line=1, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/04_netcdf_source.ipynb'), line=4, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/market/01_pricing.ipynb'), line=2, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/market/04_decision_support.ipynb'), line=2, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/market/02_forecasting.ipynb'), line=2, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/market/03_logistics.ipynb'), line=2, column=8, ignored_rule_codes=())"
+  ],
+  "pandas": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/chirps.py'), line=24, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/wfp_client.py'), line=24, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cleaner.py'), line=18, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/validator.py'), line=16, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/json_source.py'), line=19, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/csv_source.py'), line=20, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/api_source.py'), line=19, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/netcdf_source.py'), line=20, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/excel_source.py'), line=19, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/base.py'), line=20, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/pipeline.py'), line=17, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/normalizer.py'), line=17, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cache.py'), line=22, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/data_ingestion.py'), line=28, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/backtesting.py'), line=28, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/forecasting.py'), line=17, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/pricing.py'), line=9, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/__init__.py'), line=13, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/_cache.py'), line=20, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/io/__init__.py'), line=30, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/risk.py'), line=11, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/session.py'), line=12, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/data.py'), line=10, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/hydrology.py'), line=11, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/phenology.py'), line=12, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/integrations/test_weather_integration.py'), line=44, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_pipeline_normalization_routes.py'), line=3, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_pipeline_normalization_report.py'), line=3, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_pipeline_validation.py'), line=3, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_csv_source.py'), line=7, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_processing.py'), line=5, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_pipeline_cleaning_diagnostics.py'), line=3, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_netcdf_source.py'), line=6, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_sources.py'), line=11, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/conftest.py'), line=10, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_root_api.py'), line=12, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=16, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_simulated_forecast.py'), line=3, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py'), line=10, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_backtesting.py'), line=20, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_cache_delete_count.py'), line=3, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py'), line=15, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_pricing_source.py'), line=3, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_data.py'), line=7, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_hydrology.py'), line=7, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=21, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_risk.py'), line=7, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_session.py'), line=7, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_session_detected_soil.py'), line=3, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_phenology.py'), line=8, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_performance.py'), line=11, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/05_api_source.ipynb'), line=2, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/05_api_source.ipynb'), line=102, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/06_data_cleaner.ipynb'), line=2, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/06_data_cleaner.ipynb'), line=5, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/10_data_pipeline.ipynb'), line=2, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/10_data_pipeline.ipynb'), line=5, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/10_data_pipeline.ipynb'), line=9, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/08_data_normalizer.ipynb'), line=2, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/08_data_normalizer.ipynb'), line=5, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/00_index.ipynb'), line=4, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/00_index.ipynb'), line=11, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/00_index.ipynb'), line=31, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/02_excel_source.ipynb'), line=2, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/02_excel_source.ipynb'), line=6, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/01_csv_source.ipynb'), line=2, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/01_csv_source.ipynb'), line=7, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/07_data_validator.ipynb'), line=2, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/07_data_validator.ipynb'), line=5, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/03_json_source.ipynb'), line=2, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/03_json_source.ipynb'), line=7, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/09_data_cache.ipynb'), line=2, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/09_data_cache.ipynb'), line=6, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/04_netcdf_source.ipynb'), line=2, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/04_netcdf_source.ipynb'), line=7, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/market/01_pricing.ipynb'), line=3, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/weather/05_phenology.ipynb'), line=4, column=8, ignored_rule_codes=())"
+  ],
+  "pathlib": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/config/scrap_fuel.py'), line=12, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/chirps.py'), line=21, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/config.py'), line=10, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/_cache.py'), line=17, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_processing.py'), line=529, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_config.py'), line=138, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=18, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py'), line=832, column=5, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_scrap_fuel.py'), line=9, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=17, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/scripts/setup_offline_data.py'), line=19, column=1, ignored_rule_codes=())"
+  ],
+  "pickle": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cache.py'), line=15, column=8, ignored_rule_codes=())"
+  ],
+  "pytest": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_cache.py'), line=12, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/integrations/test_weather_integration.py'), line=1, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_pipeline_normalization_routes.py'), line=4, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_pipeline_validation.py'), line=4, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_csv_source.py'), line=8, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_processing.py'), line=6, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_netcdf_source.py'), line=7, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_sources.py'), line=12, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/conftest.py'), line=11, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_config.py'), line=12, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_root_api.py'), line=11, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_advisor_prices.py'), line=5, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=14, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_simulated_forecast.py'), line=4, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py'), line=8, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_backtesting.py'), line=21, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_exchange_client.py'), line=14, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py'), line=16, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_advisor_arbitrage_aliases.py'), line=5, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_pricing_source.py'), line=4, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_scrap_fuel.py'), line=11, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_data.py'), line=5, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_hydrology.py'), line=5, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=22, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_risk.py'), line=5, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_soilgrids.py'), line=21, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_session.py'), line=5, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_phenology.py'), line=6, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_location.py'), line=1, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_performance.py'), line=12, column=8, ignored_rule_codes=())"
+  ],
+  "re": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cleaner.py'), line=12, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/normalizer.py'), line=12, column=8, ignored_rule_codes=())"
+  ],
+  "requests": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/config/scrap_fuel.py'), line=15, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/exchange_client.py'), line=16, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/open_meteo.py'), line=8, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/soilgrids.py'), line=28, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/wfp_client.py'), line=25, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/api_source.py'), line=20, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/data_ingestion.py'), line=24, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/logistics.py'), line=19, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_sources.py'), line=175, column=16, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_exchange_client.py'), line=144, column=16, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_exchange_client.py'), line=161, column=16, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_exchange_client.py'), line=174, column=16, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py'), line=156, column=16, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py'), line=169, column=16, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_scrap_fuel.py'), line=80, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_soilgrids.py'), line=22, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/05_api_source.ipynb'), line=129, column=8, ignored_rule_codes=())"
+  ],
+  "responses": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=15, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py'), line=11, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_scrap_fuel.py'), line=12, column=8, ignored_rule_codes=())"
+  ],
+  "rioxarray": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/chirps.py'), line=109, column=16, ignored_rule_codes=())"
+  ],
+  "scipy": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cleaner.py'), line=19, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/decision_support.py'), line=573, column=13, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/risk.py'), line=12, column=8, ignored_rule_codes=())"
+  ],
+  "shapely": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/normalizer.py'), line=564, column=13, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/08_data_normalizer.ipynb'), line=95, column=5, ignored_rule_codes=())"
+  ],
+  "sklearn": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/forecasting.py'), line=18, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/forecasting.py'), line=19, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/forecasting.py'), line=20, column=1, ignored_rule_codes=())"
+  ],
+  "sqlite3": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cache.py'), line=16, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/_cache.py'), line=14, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/cache.py'), line=10, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_cache.py'), line=10, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=93, column=16, ignored_rule_codes=())"
+  ],
+  "subprocess": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_optional_netcdf.py'), line=3, column=8, ignored_rule_codes=())"
+  ],
+  "sys": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_optional_netcdf.py'), line=4, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_advisor_prices.py'), line=3, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/scripts/setup_offline_data.py'), line=17, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/scripts/test_wfp_api.py'), line=1, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/market/01_pricing.ipynb'), line=1, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/market/04_decision_support.ipynb'), line=1, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/market/02_forecasting.ipynb'), line=1, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/market/03_logistics.ipynb'), line=1, column=8, ignored_rule_codes=())"
+  ],
+  "tempfile": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cache.py'), line=138, column=20, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/config.py'), line=19, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/config.py'), line=34, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/logistics.py'), line=212, column=24, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_sources.py'), line=7, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/conftest.py'), line=7, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_components.py'), line=831, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_soilgrids.py'), line=18, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/10_data_pipeline.ipynb'), line=8, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/00_index.ipynb'), line=10, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/00_index.ipynb'), line=29, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/02_excel_source.ipynb'), line=5, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/01_csv_source.ipynb'), line=6, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/03_json_source.ipynb'), line=6, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/09_data_cache.ipynb'), line=5, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/04_netcdf_source.ipynb'), line=5, column=8, ignored_rule_codes=())"
+  ],
+  "textwrap": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_optional_netcdf.py'), line=5, column=1, ignored_rule_codes=())"
+  ],
+  "time": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/exchange_client.py'), line=13, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/soilgrids.py'), line=25, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/wfp_client.py'), line=18, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/api_source.py'), line=15, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_utils/network.py'), line=8, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/data_ingestion.py'), line=22, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/logistics.py'), line=15, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_exchange_client.py'), line=11, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_performance.py'), line=9, column=8, ignored_rule_codes=())"
+  ],
+  "typing": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/config/scrap_fuel.py'), line=13, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/exchange_client.py'), line=14, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/open_meteo.py'), line=10, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/soilgrids.py'), line=26, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/chirps.py'), line=22, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/wfp_client.py'), line=21, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cleaner.py'), line=15, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/validator.py'), line=13, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/json_source.py'), line=17, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/csv_source.py'), line=17, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/api_source.py'), line=17, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/netcdf_source.py'), line=17, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/excel_source.py'), line=17, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/base.py'), line=18, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/pipeline.py'), line=15, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/normalizer.py'), line=15, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cache.py'), line=20, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_utils/network.py'), line=10, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_utils/coordinates.py'), line=9, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/decision_support.py'), line=16, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/data_ingestion.py'), line=26, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/logistics.py'), line=20, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/backtesting.py'), line=25, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/forecasting.py'), line=13, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/pricing.py'), line=7, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/__init__.py'), line=14, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/_cache.py'), line=18, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/io/__init__.py'), line=28, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/risk.py'), line=13, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/session.py'), line=10, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/data.py'), line=13, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/hydrology.py'), line=12, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/phenology.py'), line=10, column=1, ignored_rule_codes=())"
+  ],
+  "unicodedata": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cleaner.py'), line=13, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/normalizer.py'), line=13, column=8, ignored_rule_codes=())"
+  ],
+  "unittest": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_csv_source.py'), line=66, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_processing.py'), line=7, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_sources.py'), line=13, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=479, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=502, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_market_integration.py'), line=760, column=9, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_backtesting.py'), line=83, column=5, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_exchange_client.py'), line=12, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_wfp_client.py'), line=13, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_logistics_weather_api.py'), line=4, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_advisor_arbitrage_aliases.py'), line=3, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_data.py'), line=8, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_hydrology.py'), line=6, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=18, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=434, column=5, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=474, column=5, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=501, column=5, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=516, column=5, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=547, column=5, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=590, column=5, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=614, column=5, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_soilgrids.py'), line=19, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_session.py'), line=6, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_performance.py'), line=13, column=1, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/05_api_source.ipynb'), line=45, column=1, ignored_rule_codes=())"
+  ],
+  "urllib": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/chirps.py'), line=19, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/weather/test_chirps.py'), line=473, column=12, ignored_rule_codes=())"
+  ],
+  "warnings": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/soilgrids.py'), line=422, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/chirps.py'), line=374, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/__init__.py'), line=9, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/wfp_client.py'), line=19, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cleaner.py'), line=14, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cleaner.py'), line=702, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/validator.py'), line=12, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/validator.py'), line=614, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/json_source.py'), line=16, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/csv_source.py'), line=16, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/api_source.py'), line=16, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/netcdf_source.py'), line=16, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/excel_source.py'), line=16, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/__init__.py'), line=14, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/base.py'), line=15, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/pipeline.py'), line=14, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/pipeline.py'), line=853, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/__init__.py'), line=25, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/normalizer.py'), line=14, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/normalizer.py'), line=655, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cache.py'), line=17, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cache.py'), line=635, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/decision_support.py'), line=14, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/decision_support.py'), line=99, column=16, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/decision_support.py'), line=783, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/logistics.py'), line=18, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/logistics.py'), line=647, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/backtesting.py'), line=24, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/backtesting.py'), line=457, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/forecasting.py'), line=14, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/forecasting.py'), line=456, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/pricing.py'), line=6, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/pricing.py'), line=624, column=12, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/market/__init__.py'), line=15, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/__init__.py'), line=27, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/risk.py'), line=8, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/__init__.py'), line=11, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/location.py'), line=8, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/session.py'), line=9, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/data.py'), line=8, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/hydrology.py'), line=8, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/weather/phenology.py'), line=8, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/exceptions.py'), line=12, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_csv_source.py'), line=5, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_kidas/test_sources.py'), line=8, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_root_api.py'), line=10, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/tests/test_market/test_logistics_weather_api.py'), line=3, column=8, ignored_rule_codes=())"
+  ],
+  "xarray": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/chirps.py'), line=154, column=16, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/_sources/chirps.py'), line=194, column=16, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/sources/netcdf_source.py'), line=21, column=8, ignored_rule_codes=())",
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/examples/kidas/04_netcdf_source.ipynb'), line=8, column=8, ignored_rule_codes=())"
+  ],
+  "zlib": [
+    "Location(file=PosixPath('../kadipy-v1.2.2-baseline/kadi/kidas/cache.py'), line=18, column=8, ignored_rule_codes=())"
+  ]
+}
+--- MODULE ---
+name: abc
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: bs4
+standard_library: False
+local_module: False
+package: bs4
+top_levels: ['beautifulsoup4']
+dev_top_levels: []
+is_provided_by_dependency: True
+is_provided_by_dev_dependency: False
+
+--- MODULE ---
+name: chardet
+standard_library: False
+local_module: False
+package: chardet
+top_levels: ['chardet']
+dev_top_levels: []
+is_provided_by_dependency: True
+is_provided_by_dev_dependency: False
+
+--- MODULE ---
+name: config
+standard_library: False
+local_module: True
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: csv
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: datetime
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: gzip
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: hashlib
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: importlib
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: io
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: json
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: kadi
+standard_library: False
+local_module: True
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: logging
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: math
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: numpy
+standard_library: False
+local_module: False
+package: numpy
+top_levels: ['numpy']
+dev_top_levels: []
+is_provided_by_dependency: True
+is_provided_by_dev_dependency: False
+
+--- MODULE ---
+name: os
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: pandas
+standard_library: False
+local_module: False
+package: pandas
+top_levels: ['pandas']
+dev_top_levels: []
+is_provided_by_dependency: True
+is_provided_by_dev_dependency: False
+
+--- MODULE ---
+name: pathlib
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: pickle
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: pytest
+standard_library: False
+local_module: False
+package: pytest
+top_levels: ['pytest']
+dev_top_levels: []
+is_provided_by_dependency: True
+is_provided_by_dev_dependency: False
+
+--- MODULE ---
+name: re
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: requests
+standard_library: False
+local_module: False
+package: requests
+top_levels: ['requests']
+dev_top_levels: []
+is_provided_by_dependency: True
+is_provided_by_dev_dependency: False
+
+--- MODULE ---
+name: responses
+standard_library: False
+local_module: False
+package: responses
+top_levels: ['responses']
+dev_top_levels: []
+is_provided_by_dependency: True
+is_provided_by_dev_dependency: False
+
+--- MODULE ---
+name: rioxarray
+standard_library: False
+local_module: False
+package: rioxarray
+top_levels: ['rioxarray', 'rioxarray']
+dev_top_levels: []
+is_provided_by_dependency: True
+is_provided_by_dev_dependency: False
+
+--- MODULE ---
+name: scipy
+standard_library: False
+local_module: False
+package: scipy
+top_levels: ['scipy']
+dev_top_levels: []
+is_provided_by_dependency: True
+is_provided_by_dev_dependency: False
+
+--- MODULE ---
+name: shapely
+standard_library: False
+local_module: False
+package: shapely
+top_levels: ['shapely']
+dev_top_levels: []
+is_provided_by_dependency: True
+is_provided_by_dev_dependency: False
+
+--- MODULE ---
+name: sklearn
+standard_library: False
+local_module: False
+package: sklearn
+top_levels: ['scikit-learn']
+dev_top_levels: []
+is_provided_by_dependency: True
+is_provided_by_dev_dependency: False
+
+--- MODULE ---
+name: sqlite3
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: subprocess
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: sys
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: tempfile
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: textwrap
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: time
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: typing
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: unicodedata
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: unittest
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: urllib
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: warnings
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+--- MODULE ---
+name: xarray
+standard_library: False
+local_module: False
+package: xarray
+top_levels: ['xarray']
+dev_top_levels: []
+is_provided_by_dependency: True
+is_provided_by_dev_dependency: False
+
+--- MODULE ---
+name: zlib
+standard_library: True
+local_module: False
+package: None
+top_levels: None
+dev_top_levels: None
+is_provided_by_dependency: None
+is_provided_by_dev_dependency: None
+
+
+Scanning for missing dependencies...
+Scanning module bs4...
+Scanning module chardet...
+Scanning module config...
+Scanning module kadi...
+Scanning module numpy...
+Scanning module pandas...
+Scanning module pytest...
+Scanning module requests...
+Scanning module responses...
+Scanning module rioxarray...
+Scanning module scipy...
+Scanning module shapely...
+Scanning module sklearn...
+Scanning module xarray...
+
+Scanning for unused dependencies...
+Scanning module requests...
+Scanning module beautifulsoup4...
+Scanning module pandas...
+Scanning module numpy...
+Scanning module openpyxl...
+Dependency 'openpyxl' does not seem to be used.
+Scanning module geopy...
+Dependency 'geopy' does not seem to be used.
+Scanning module scikit-learn...
+Scanning module joblib...
+Dependency 'joblib' does not seem to be used.
+Scanning module xarray...
+Scanning module netCDF4...
+Dependency 'netCDF4' does not seem to be used.
+Scanning module chardet...
+Scanning module scipy...
+Scanning module shapely...
+Scanning module Unidecode...
+Dependency 'Unidecode' does not seem to be used.
+Scanning module pytest...
+Scanning module pytest-cov...
+Dependency 'pytest-cov' does not seem to be used.
+Scanning module pytest-mock...
+Dependency 'pytest-mock' does not seem to be used.
+Scanning module responses...
+Scanning module requests-mock...
+Dependency 'requests-mock' does not seem to be used.
+Scanning module pytest-timeout...
+Dependency 'pytest-timeout' does not seem to be used.
+Scanning module rioxarray...
+Scanning module rasterio...
+Dependency 'rasterio' does not seem to be used.
+Scanning module mkdocs...
+Dependency 'mkdocs' does not seem to be used.
+Scanning module mkdocs-material...
+Dependency 'mkdocs-material' does not seem to be used.
+Scanning module mkdocs-static-i18n...
+Dependency 'mkdocs-static-i18n' does not seem to be used.
+Scanning module mkdocstrings...
+Dependency 'mkdocstrings' does not seem to be used.
+Scanning module pymdown-extensions...
+Dependency 'pymdown-extensions' does not seem to be used.
+Scanning module rioxarray...
+Scanning module rasterio...
+Dependency 'rasterio' does not seem to be used.
+Scanning module xlrd...
+Dependency 'xlrd' does not seem to be used.
+
+Scanning for transitive dependencies...
+Scanning module bs4...
+Scanning module chardet...
+Scanning module config...
+Scanning module kadi...
+Scanning module numpy...
+Scanning module pandas...
+Scanning module pytest...
+Scanning module requests...
+Scanning module responses...
+Scanning module rioxarray...
+Scanning module scipy...
+Scanning module shapely...
+Scanning module sklearn...
+Scanning module xarray...
+
+Scanning for incorrect development dependencies...
+Scanning module bs4...
+Scanning module chardet...
+Scanning module config...
+Scanning module kadi...
+Scanning module numpy...
+Scanning module pandas...
+Scanning module pytest...
+Scanning module requests...
+Scanning module responses...
+Scanning module rioxarray...
+Scanning module scipy...
+Scanning module shapely...
+Scanning module sklearn...
+Scanning module xarray...
+
+Scanning for dependencies that are part of the standard library...
+Scanning module requests...
+Scanning module beautifulsoup4...
+Scanning module pandas...
+Scanning module numpy...
+Scanning module openpyxl...
+Scanning module geopy...
+Scanning module scikit-learn...
+Scanning module joblib...
+Scanning module xarray...
+Scanning module netCDF4...
+Scanning module chardet...
+Scanning module scipy...
+Scanning module shapely...
+Scanning module Unidecode...
+Scanning module pytest...
+Scanning module pytest-cov...
+Scanning module pytest-mock...
+Scanning module responses...
+Scanning module requests-mock...
+Scanning module pytest-timeout...
+Scanning module rioxarray...
+Scanning module rasterio...
+Scanning module mkdocs...
+Scanning module mkdocs-material...
+Scanning module mkdocs-static-i18n...
+Scanning module mkdocstrings...
+Scanning module pymdown-extensions...
+Scanning module rioxarray...
+Scanning module rasterio...
+Scanning module xlrd...
+
+[1m../kadipy-v1.2.2-baseline/pyproject.toml[m[36m:[m [1m[31mDEP002[m 'openpyxl' defined as a dependency but not used in the codebase
+[1m../kadipy-v1.2.2-baseline/pyproject.toml[m[36m:[m [1m[31mDEP002[m 'geopy' defined as a dependency but not used in the codebase
+[1m../kadipy-v1.2.2-baseline/pyproject.toml[m[36m:[m [1m[31mDEP002[m 'joblib' defined as a dependency but not used in the codebase
+[1m../kadipy-v1.2.2-baseline/pyproject.toml[m[36m:[m [1m[31mDEP002[m 'netCDF4' defined as a dependency but not used in the codebase
+[1m../kadipy-v1.2.2-baseline/pyproject.toml[m[36m:[m [1m[31mDEP002[m 'Unidecode' defined as a dependency but not used in the codebase
+[1m../kadipy-v1.2.2-baseline/pyproject.toml[m[36m:[m [1m[31mDEP002[m 'pytest-cov' defined as a dependency but not used in the codebase
+[1m../kadipy-v1.2.2-baseline/pyproject.toml[m[36m:[m [1m[31mDEP002[m 'pytest-mock' defined as a dependency but not used in the codebase
+[1m../kadipy-v1.2.2-baseline/pyproject.toml[m[36m:[m [1m[31mDEP002[m 'requests-mock' defined as a dependency but not used in the codebase
+[1m../kadipy-v1.2.2-baseline/pyproject.toml[m[36m:[m [1m[31mDEP002[m 'pytest-timeout' defined as a dependency but not used in the codebase
+[1m../kadipy-v1.2.2-baseline/pyproject.toml[m[36m:[m [1m[31mDEP002[m 'rasterio' defined as a dependency but not used in the codebase
+[1m../kadipy-v1.2.2-baseline/pyproject.toml[m[36m:[m [1m[31mDEP002[m 'mkdocs' defined as a dependency but not used in the codebase
+[1m../kadipy-v1.2.2-baseline/pyproject.toml[m[36m:[m [1m[31mDEP002[m 'mkdocs-material' defined as a dependency but not used in the codebase
+[1m../kadipy-v1.2.2-baseline/pyproject.toml[m[36m:[m [1m[31mDEP002[m 'mkdocs-static-i18n' defined as a dependency but not used in the codebase
+[1m../kadipy-v1.2.2-baseline/pyproject.toml[m[36m:[m [1m[31mDEP002[m 'mkdocstrings' defined as a dependency but not used in the codebase
+[1m../kadipy-v1.2.2-baseline/pyproject.toml[m[36m:[m [1m[31mDEP002[m 'pymdown-extensions' defined as a dependency but not used in the codebase
+[1m../kadipy-v1.2.2-baseline/pyproject.toml[m[36m:[m [1m[31mDEP002[m 'rasterio' defined as a dependency but not used in the codebase
+[1m../kadipy-v1.2.2-baseline/pyproject.toml[m[36m:[m [1m[31mDEP002[m 'xlrd' defined as a dependency but not used in the codebase
+[1m[31mFound 17 dependency issues.[m
+
+For more information, see the documentation: https://deptry.com/
+------------------------------------------------------------
+Exit code: 1

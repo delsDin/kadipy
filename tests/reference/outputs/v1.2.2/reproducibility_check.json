@@ -1,0 +1,97 @@
+{
+  "uc1": {
+    "reproduced": true,
+    "different_files": [],
+    "files": {
+      "cleaned_data.csv": {
+        "run1_sha256": "d36ae293eaf24519458f0b825c5902ccbc711c54b70472453f5032e5e926c2d1",
+        "run2_sha256": "d36ae293eaf24519458f0b825c5902ccbc711c54b70472453f5032e5e926c2d1",
+        "identical": true
+      },
+      "execution.log": {
+        "run1_sha256": "f27317475ddfd401e2e1b054d9782aa53a5a36f9f76d49f295a21dd3f29ba4b3",
+        "run2_sha256": "f27317475ddfd401e2e1b054d9782aa53a5a36f9f76d49f295a21dd3f29ba4b3",
+        "identical": true
+      },
+      "normalized_data.csv": {
+        "run1_sha256": "e07679619e0ed3396a3239e58af984cf223e6bae73c6ca18aa5906b238c60fc4",
+        "run2_sha256": "e07679619e0ed3396a3239e58af984cf223e6bae73c6ca18aa5906b238c60fc4",
+        "identical": true
+      },
+      "result.json": {
+        "run1_sha256": "54310e08511319c83465d07989afbafe7b1e703278e33f02760a0f36d2cdee0d",
+        "run2_sha256": "54310e08511319c83465d07989afbafe7b1e703278e33f02760a0f36d2cdee0d",
+        "identical": true
+      }
+    }
+  },
+  "uc5": {
+    "reproduced": true,
+    "different_files": [],
+    "files": {
+      "execution.log": {
+        "run1_sha256": "c772e67e8d22e9cf22d855a327a5cbcdc0cf664afdcc4bdc08af4730e4d592b9",
+        "run2_sha256": "c772e67e8d22e9cf22d855a327a5cbcdc0cf664afdcc4bdc08af4730e4d592b9",
+        "identical": true
+      },
+      "result.json": {
+        "run1_sha256": "8ea09e5b53bdb71725e1f67557dd1dc587b76d56d0daa632694d4be96801bd50",
+        "run2_sha256": "8ea09e5b53bdb71725e1f67557dd1dc587b76d56d0daa632694d4be96801bd50",
+        "identical": true
+      }
+    }
+  },
+  "uc4": {
+    "reproduced": true,
+    "different_files": [],
+    "files": {
+      "execution.log": {
+        "run1_sha256": "036b532490927bd480a3933c3eeb6d7fe1ca642824f865c552e7357006f62b60",
+        "run2_sha256": "036b532490927bd480a3933c3eeb6d7fe1ca642824f865c552e7357006f62b60",
+        "identical": true
+      },
+      "result.json": {
+        "run1_sha256": "92f5b54b5797f66de9a775b62c0448ed9cdae4e296332560dd854e7d8c5183a5",
+        "run2_sha256": "92f5b54b5797f66de9a775b62c0448ed9cdae4e296332560dd854e7d8c5183a5",
+        "identical": true
+      }
+    }
+  },
+  "uc3": {
+    "reproduced": true,
+    "different_files": [],
+    "files": {
+      "execution.log": {
+        "run1_sha256": "9d01fc6c27d5e02caf79354c4b5801381eabb17f7fca4ef950195f3dc6e1138e",
+        "run2_sha256": "9d01fc6c27d5e02caf79354c4b5801381eabb17f7fca4ef950195f3dc6e1138e",
+        "identical": true
+      },
+      "result.json": {
+        "run1_sha256": "1c611e5d34078a72d796f327f6fceaac22f67653553a8f1d631c487e9d082275",
+        "run2_sha256": "1c611e5d34078a72d796f327f6fceaac22f67653553a8f1d631c487e9d082275",
+        "identical": true
+      },
+      "water_balance_daily.csv": {
+        "run1_sha256": "c8ab9321eb640860e0e8a23f5492d90286d28540a274dd98a3e746b0e7988da5",
+        "run2_sha256": "c8ab9321eb640860e0e8a23f5492d90286d28540a274dd98a3e746b0e7988da5",
+        "identical": true
+      }
+    }
+  },
+  "uc2": {
+    "reproduced": true,
+    "different_files": [],
+    "files": {
+      "execution.log": {
+        "run1_sha256": "c772e67e8d22e9cf22d855a327a5cbcdc0cf664afdcc4bdc08af4730e4d592b9",
+        "run2_sha256": "c772e67e8d22e9cf22d855a327a5cbcdc0cf664afdcc4bdc08af4730e4d592b9",
+        "identical": true
+      },
+      "result.json": {
+        "run1_sha256": "a629c24766a30367b45a251dd5dacc662ad050d94d5848e2c2a03be103e85d8a",
+        "run2_sha256": "a629c24766a30367b45a251dd5dacc662ad050d94d5848e2c2a03be103e85d8a",
+        "identical": true
+      }
+    }
+  }
+}

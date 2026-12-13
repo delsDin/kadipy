@@ -1,0 +1,177 @@
+requirement_id,requirement_status,use_case_id,scenario_step,module,planned_test_id,test_level,decision_id,validation_owner,evidence,status,notes
+CC-01,clarification_required,UC-2;UC-3;UC-4;UC-6;UC-8,nominal/erreur,kadi.core,test_cc_01,unit,,mainteneur,"@pytest.mark.requirement(""CC-01"")",à clarifier,Exigence non atomique (SPEC-006)
+CC-02,clarification_required,UC-2;UC-3;UC-6;UC-10,nominal/erreur,kadi.core,test_cc_02,unit,,mainteneur,"@pytest.mark.requirement(""CC-02"")",à clarifier,Exigence non atomique (SPEC-006)
+CC-03,confirmed,UC-1;UC-10,nominal/erreur,kadi.core,test_cc_03,unit,,mainteneur,"@pytest.mark.requirement(""CC-03"")",test à concevoir,
+CC-04,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.core,test_cc_04,unit,,mainteneur,"@pytest.mark.requirement(""CC-04"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+CC-05,confirmed,UC-2;UC-4;UC-5;UC-6;UC-8,nominal/erreur,kadi.core,test_cc_05,unit,,mainteneur,"@pytest.mark.requirement(""CC-05"")",test à concevoir,
+CC-06,confirmed,UC-2;UC-3;UC-4;UC-6;UC-8,nominal/erreur,kadi.core,test_cc_06,unit,,mainteneur,"@pytest.mark.requirement(""CC-06"")",test à concevoir,
+CC-07,confirmed,UC-4;UC-9,nominal/erreur,kadi.core,test_cc_07,unit,,mainteneur,"@pytest.mark.requirement(""CC-07"")",test à concevoir,
+CC-08,confirmed,UC-5;UC-7;UC-9,nominal/erreur,kadi.core,test_cc_08,unit,,mainteneur,"@pytest.mark.requirement(""CC-08"")",test à concevoir,
+CC-09,confirmed,UC-5;UC-7,nominal/erreur,kadi.core,test_cc_09,unit,,mainteneur,"@pytest.mark.requirement(""CC-09"")",test à concevoir,
+CC-10,confirmed,UC-7,nominal/erreur,kadi.core,test_cc_10,unit,,mainteneur,"@pytest.mark.requirement(""CC-10"")",test à concevoir,
+CC-11,confirmed,UC-1;UC-9,nominal/erreur,kadi.core,test_cc_11,unit,D1;D8,mainteneur,"@pytest.mark.requirement(""CC-11"")",test à concevoir,
+CC-12,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.core,test_cc_12,unit,,mainteneur,"@pytest.mark.requirement(""CC-12"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+CC-13,confirmed,UC-1,nominal/erreur,kadi.core,test_cc_13,unit,,mainteneur,"@pytest.mark.requirement(""CC-13"")",test à concevoir,
+CC-14,confirmed,UC-1;UC-6;UC-7,nominal/erreur,kadi.core,test_cc_14,unit,,mainteneur,"@pytest.mark.requirement(""CC-14"")",test à concevoir,
+CC-15,confirmed,UC-7;UC-9,nominal/erreur,kadi.core,test_cc_15,unit,,mainteneur,"@pytest.mark.requirement(""CC-15"")",test à concevoir,
+FR-IO-01,confirmed,UC-1,nominal/erreur,kadi.io,test_fr_io_01,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-01"")",test à concevoir,
+FR-IO-02,confirmed,UC-1,nominal/erreur,kadi.io,test_fr_io_02,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-02"")",test à concevoir,
+FR-IO-03,confirmed,UC-1,nominal/erreur,kadi.io,test_fr_io_03,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-03"")",test à concevoir,
+FR-IO-04,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.io,test_fr_io_04,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-04"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-IO-05,confirmed,UC-1,nominal/erreur,kadi.io,test_fr_io_05,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-05"")",test à concevoir,
+FR-IO-06,confirmed,UC-1,nominal/erreur,kadi.io,test_fr_io_06,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-06"")",test à concevoir,
+FR-IO-07,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.io,test_fr_io_07,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-07"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-IO-08,confirmed,UC-6,nominal/erreur,kadi.io,test_fr_io_08,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-08"")",test à concevoir,
+FR-IO-10,confirmed,UC-1,nominal/erreur,kadi.io,test_fr_io_10,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-10"")",test à concevoir,
+FR-IO-11,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.io,test_fr_io_11,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-11"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-IO-12,confirmed,UC-1,nominal/erreur,kadi.io,test_fr_io_12,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-12"")",test à concevoir,
+FR-IO-13,confirmed,UC-1,nominal/erreur,kadi.io,test_fr_io_13,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-13"")",test à concevoir,
+FR-IO-14,confirmed,UC-1,nominal/erreur,kadi.io,test_fr_io_14,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-14"")",test à concevoir,
+FR-IO-15,confirmed,UC-1;UC-6,nominal/erreur,kadi.io,test_fr_io_15,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-15"")",test à concevoir,
+FR-IO-20,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.io,test_fr_io_20,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-20"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-IO-21,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.io,test_fr_io_21,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-21"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-IO-22,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.io,test_fr_io_22,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-22"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-IO-23,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.io,test_fr_io_23,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-23"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-IO-30,confirmed,UC-9,nominal/erreur,kadi.io,test_fr_io_30,unit,D6,mainteneur,"@pytest.mark.requirement(""FR-IO-30"")",test à concevoir,
+FR-IO-31,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.io,test_fr_io_31,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-31"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-IO-32,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.io,test_fr_io_32,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-32"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-IO-33,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.io,test_fr_io_33,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-33"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-IO-40,confirmed,UC-7,nominal/erreur,kadi.io,test_fr_io_40,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-40"")",test à concevoir,
+FR-IO-41,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.io,test_fr_io_41,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-41"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-IO-42,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.io,test_fr_io_42,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-42"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-IO-43,confirmed,UC-7,nominal/erreur,kadi.io,test_fr_io_43,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-43"")",test à concevoir,
+FR-IO-50,confirmed,UC-7;UC-10,nominal/erreur,kadi.io,test_fr_io_50,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-50"")",test à concevoir,
+FR-IO-51,confirmed,UC-7;UC-10,nominal/erreur,kadi.io,test_fr_io_51,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-51"")",test à concevoir,
+FR-IO-52,confirmed,UC-7;UC-10,nominal/erreur,kadi.io,test_fr_io_52,unit,,mainteneur,"@pytest.mark.requirement(""FR-IO-52"")",test à concevoir,
+FR-DA-01,confirmed,UC-1,nominal/erreur,kadi.processing,test_fr_da_01,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-01"")",test à concevoir,
+FR-DA-02,confirmed,UC-10,nominal/erreur,kadi.processing,test_fr_da_02,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-02"")",test à concevoir,
+FR-DA-03,confirmed,UC-1,nominal/erreur,kadi.processing,test_fr_da_03,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-03"")",test à concevoir,
+FR-DA-04,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.processing,test_fr_da_04,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-04"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-DA-05,confirmed,UC-1,nominal/erreur,kadi.processing,test_fr_da_05,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-05"")",test à concevoir,
+FR-DA-06,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.processing,test_fr_da_06,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-06"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-DA-07,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.processing,test_fr_da_07,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-07"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-DA-08,confirmed,UC-1,nominal/erreur,kadi.processing,test_fr_da_08,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-08"")",test à concevoir,
+FR-DA-09,confirmed,UC-1,nominal/erreur,kadi.processing,test_fr_da_09,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-09"")",test à concevoir,
+FR-DA-10,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.processing,test_fr_da_10,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-10"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-DA-11,confirmed,UC-1,nominal/erreur,kadi.processing,test_fr_da_11,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-11"")",test à concevoir,
+FR-DA-20,confirmed,UC-1;UC-10,nominal/erreur,kadi.processing,test_fr_da_20,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-20"")",test à concevoir,
+FR-DA-21,confirmed,UC-1,nominal/erreur,kadi.processing,test_fr_da_21,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-21"")",test à concevoir,
+FR-DA-22,confirmed,UC-10,nominal/erreur,kadi.processing,test_fr_da_22,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-22"")",test à concevoir,
+FR-DA-23,confirmed,UC-10,nominal/erreur,kadi.processing,test_fr_da_23,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-23"")",test à concevoir,
+FR-DA-24,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.processing,test_fr_da_24,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-24"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-DA-25,confirmed,UC-10,nominal/erreur,kadi.processing,test_fr_da_25,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-25"")",test à concevoir,
+FR-DA-26,confirmed,UC-1,nominal/erreur,kadi.processing,test_fr_da_26,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-26"")",test à concevoir,
+FR-DA-30,clarification_required,UC-1,nominal/erreur,kadi.processing,test_fr_da_30,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-30"")",à clarifier,Exigence non atomique (SPEC-006)
+FR-DA-31,confirmed,UC-1,nominal/erreur,kadi.processing,test_fr_da_31,unit,DE-3,expert_domaine,"@pytest.mark.requirement(""FR-DA-31"")",test à concevoir,
+FR-DA-32,confirmed,UC-1,nominal/erreur,kadi.processing,test_fr_da_32,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-32"")",test à concevoir,
+FR-DA-33,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.processing,test_fr_da_33,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-33"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-DA-34,confirmed,UC-1,nominal/erreur,kadi.processing,test_fr_da_34,unit,DE-3,expert_domaine,"@pytest.mark.requirement(""FR-DA-34"")",test à concevoir,
+FR-DA-35,confirmed,UC-1,nominal/erreur,kadi.processing,test_fr_da_35,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-35"")",test à concevoir,
+FR-DA-36,confirmed,UC-9,nominal/erreur,kadi.processing,test_fr_da_36,unit,D6,mainteneur,"@pytest.mark.requirement(""FR-DA-36"")",test à concevoir,
+FR-DA-40,confirmed,UC-7,nominal/erreur,kadi.processing,test_fr_da_40,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-40"")",test à concevoir,
+FR-DA-41,confirmed,UC-7;UC-10,nominal/erreur,kadi.processing,test_fr_da_41,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-41"")",test à concevoir,
+FR-DA-42,confirmed,UC-7,nominal/erreur,kadi.processing,test_fr_da_42,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-42"")",test à concevoir,
+FR-DA-43,confirmed,UC-7,nominal/erreur,kadi.processing,test_fr_da_43,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-43"")",test à concevoir,
+FR-DA-44,confirmed,UC-7,nominal/erreur,kadi.processing,test_fr_da_44,unit,,mainteneur,"@pytest.mark.requirement(""FR-DA-44"")",test à concevoir,
+FR-WE-01,confirmed,UC-2,nominal/erreur,kadi.weather,test_fr_we_01,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-01"")",test à concevoir,
+FR-WE-02,confirmed,UC-2,nominal/erreur,kadi.weather,test_fr_we_02,unit,DE-1,expert_domaine,"@pytest.mark.requirement(""FR-WE-02"")",test à concevoir,
+FR-WE-03,confirmed,UC-2,nominal/erreur,kadi.weather,test_fr_we_03,unit,DE-2,expert_domaine,"@pytest.mark.requirement(""FR-WE-03"")",test à concevoir,
+FR-WE-04,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.weather,test_fr_we_04,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-04"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-WE-10,confirmed,UC-2;UC-6,nominal/erreur,kadi.weather,test_fr_we_10,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-10"")",test à concevoir,
+FR-WE-11,confirmed,UC-6,nominal/erreur,kadi.weather,test_fr_we_11,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-11"")",test à concevoir,
+FR-WE-12,confirmed,UC-2,nominal/erreur,kadi.weather,test_fr_we_12,unit,D6,mainteneur,"@pytest.mark.requirement(""FR-WE-12"")",test à concevoir,
+FR-WE-13,confirmed,UC-9,nominal/erreur,kadi.weather,test_fr_we_13,unit,D6,mainteneur,"@pytest.mark.requirement(""FR-WE-13"")",test à concevoir,
+FR-WE-14,confirmed,UC-2,nominal/erreur,kadi.weather,test_fr_we_14,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-14"")",test à concevoir,
+FR-WE-15,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.weather,test_fr_we_15,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-15"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-WE-16,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.weather,test_fr_we_16,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-16"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-WE-20,confirmed,UC-2,nominal/erreur,kadi.weather,test_fr_we_20,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-20"")",test à concevoir,
+FR-WE-21,confirmed,UC-2,nominal/erreur,kadi.weather,test_fr_we_21,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-21"")",test à concevoir,
+FR-WE-22,confirmed,UC-2,nominal/erreur,kadi.weather,test_fr_we_22,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-22"")",test à concevoir,
+FR-WE-23,confirmed,UC-2,nominal/erreur,kadi.weather,test_fr_we_23,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-23"")",test à concevoir,
+FR-WE-24,confirmed,UC-2,nominal/erreur,kadi.weather,test_fr_we_24,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-24"")",test à concevoir,
+FR-WE-30,confirmed,UC-2;UC-6,nominal/erreur,kadi.weather,test_fr_we_30,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-30"")",test à concevoir,
+FR-WE-31,confirmed,UC-2,nominal/erreur,kadi.weather,test_fr_we_31,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-31"")",test à concevoir,
+FR-WE-32,confirmed,UC-2,nominal/erreur,kadi.weather,test_fr_we_32,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-32"")",test à concevoir,
+FR-WE-33,confirmed,UC-2,nominal/erreur,kadi.weather,test_fr_we_33,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-33"")",test à concevoir,
+FR-WE-34,confirmed,UC-2;UC-6,nominal/erreur,kadi.weather,test_fr_we_34,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-34"")",test à concevoir,
+FR-WE-35,confirmed,UC-2,nominal/erreur,kadi.weather,test_fr_we_35,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-35"")",test à concevoir,
+FR-WE-36,confirmed,UC-2,nominal/erreur,kadi.weather,test_fr_we_36,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-36"")",test à concevoir,
+FR-WE-40,confirmed,UC-2;UC-6,nominal/erreur,kadi.weather,test_fr_we_40,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-40"")",test à concevoir,
+FR-WE-41,confirmed,UC-2,nominal/erreur,kadi.weather,test_fr_we_41,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-41"")",test à concevoir,
+FR-WE-42,confirmed,UC-2,nominal/erreur,kadi.weather,test_fr_we_42,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-42"")",test à concevoir,
+FR-WE-43,confirmed,UC-2;UC-3,nominal/erreur,kadi.weather,test_fr_we_43,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-43"")",test à concevoir,
+FR-WE-44,confirmed,UC-2,nominal/erreur,kadi.weather,test_fr_we_44,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-44"")",test à concevoir,
+FR-WE-50,confirmed,UC-3,nominal/erreur,kadi.weather,test_fr_we_50,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-50"")",test à concevoir,
+FR-WE-51,confirmed,UC-3,nominal/erreur,kadi.weather,test_fr_we_51,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-51"")",test à concevoir,
+FR-WE-52,confirmed,UC-3,nominal/erreur,kadi.weather,test_fr_we_52,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-52"")",test à concevoir,
+FR-WE-53,confirmed,UC-3,nominal/erreur,kadi.weather,test_fr_we_53,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-53"")",test à concevoir,
+FR-WE-54,confirmed,UC-3,nominal/erreur,kadi.weather,test_fr_we_54,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-54"")",test à concevoir,
+FR-WE-55,confirmed,UC-3,nominal/erreur,kadi.weather,test_fr_we_55,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-55"")",test à concevoir,
+FR-WE-56,confirmed,UC-3,nominal/erreur,kadi.weather,test_fr_we_56,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-56"")",test à concevoir,
+FR-WE-57,confirmed,UC-3,nominal/erreur,kadi.weather,test_fr_we_57,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-57"")",test à concevoir,
+FR-WE-58,confirmed,UC-3,nominal/erreur,kadi.weather,test_fr_we_58,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-58"")",test à concevoir,
+FR-WE-60,confirmed,UC-2;UC-6,nominal/erreur,kadi.weather,test_fr_we_60,integration,,mainteneur,"@pytest.mark.requirement(""FR-WE-60"")",test à concevoir,
+FR-WE-61,confirmed,UC-2,nominal/erreur,kadi.weather,test_fr_we_61,integration,,mainteneur,"@pytest.mark.requirement(""FR-WE-61"")",test à concevoir,
+FR-WE-62,confirmed,UC-2,nominal/erreur,kadi.weather,test_fr_we_62,integration,DE-2,expert_domaine,"@pytest.mark.requirement(""FR-WE-62"")",test à concevoir,
+FR-WE-63,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.weather,test_fr_we_63,integration,,mainteneur,"@pytest.mark.requirement(""FR-WE-63"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-WE-64,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.weather,test_fr_we_64,integration,,mainteneur,"@pytest.mark.requirement(""FR-WE-64"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-WE-65,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.weather,test_fr_we_65,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-65"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-WE-66,confirmed,UC-6,nominal/erreur,kadi.weather,test_fr_we_66,unit,DE-6,expert_domaine,"@pytest.mark.requirement(""FR-WE-66"")",test à concevoir,
+FR-WE-67,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.weather,test_fr_we_67,unit,,mainteneur,"@pytest.mark.requirement(""FR-WE-67"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-WE-70,confirmed,UC-2;UC-9,nominal/erreur,kadi.weather,test_fr_we_70,integration,,mainteneur,"@pytest.mark.requirement(""FR-WE-70"")",test à concevoir,
+FR-WE-71,confirmed,UC-2,nominal/erreur,kadi.weather,test_fr_we_71,integration,,mainteneur,"@pytest.mark.requirement(""FR-WE-71"")",test à concevoir,
+FR-WE-72,confirmed,UC-2,nominal/erreur,kadi.weather,test_fr_we_72,integration,,mainteneur,"@pytest.mark.requirement(""FR-WE-72"")",test à concevoir,
+FR-WE-73,confirmed,UC-2;UC-8,nominal/erreur,kadi.weather,test_fr_we_73,integration,,mainteneur,"@pytest.mark.requirement(""FR-WE-73"")",test à concevoir,
+FR-WE-74,confirmed,UC-2;UC-8,nominal/erreur,kadi.weather,test_fr_we_74,integration,,mainteneur,"@pytest.mark.requirement(""FR-WE-74"")",test à concevoir,
+FR-MA-01,confirmed,UC-4,nominal/erreur,kadi.market,test_fr_ma_01,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-01"")",test à concevoir,
+FR-MA-02,confirmed,UC-4,nominal/erreur,kadi.market,test_fr_ma_02,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-02"")",test à concevoir,
+FR-MA-03,confirmed,UC-4,nominal/erreur,kadi.market,test_fr_ma_03,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-03"")",test à concevoir,
+FR-MA-04,confirmed,UC-4,nominal/erreur,kadi.market,test_fr_ma_04,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-04"")",test à concevoir,
+FR-MA-05,confirmed,UC-8,nominal/erreur,kadi.market,test_fr_ma_05,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-05"")",test à concevoir,
+FR-MA-06,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.market,test_fr_ma_06,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-06"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-MA-07,clarification_required,UC-4,nominal/erreur,kadi.market,test_fr_ma_07,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-07"")",à clarifier,Exigence non atomique (SPEC-006)
+FR-MA-08,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.market,test_fr_ma_08,unit,DE-3,expert_domaine,"@pytest.mark.requirement(""FR-MA-08"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-MA-09,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.market,test_fr_ma_09,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-09"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-MA-10,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.market,test_fr_ma_10,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-10"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-MA-11,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.market,test_fr_ma_11,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-11"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-MA-12,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.market,test_fr_ma_12,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-12"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-MA-13,confirmed,UC-4,nominal/erreur,kadi.market,test_fr_ma_13,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-13"")",test à concevoir,
+FR-MA-20,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.market,test_fr_ma_20,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-20"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-MA-21,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.market,test_fr_ma_21,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-21"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-MA-22,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.market,test_fr_ma_22,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-22"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-MA-30,confirmed,UC-4;UC-5,nominal/erreur,kadi.market,test_fr_ma_30,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-30"")",test à concevoir,
+FR-MA-31,confirmed,UC-4;UC-5,nominal/erreur,kadi.market,test_fr_ma_31,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-31"")",test à concevoir,
+FR-MA-32,confirmed,UC-5,nominal/erreur,kadi.market,test_fr_ma_32,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-32"")",test à concevoir,
+FR-MA-33,confirmed,UC-5,nominal/erreur,kadi.market,test_fr_ma_33,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-33"")",test à concevoir,
+FR-MA-34,confirmed,UC-4;UC-5,nominal/erreur,kadi.market,test_fr_ma_34,unit,DE-4,expert_domaine,"@pytest.mark.requirement(""FR-MA-34"")",test à concevoir,
+FR-MA-35,confirmed,UC-4;UC-5,nominal/erreur,kadi.market,test_fr_ma_35,unit,DE-4,expert_domaine,"@pytest.mark.requirement(""FR-MA-35"")",test à concevoir,
+FR-MA-36,confirmed,UC-4;UC-5,nominal/erreur,kadi.market,test_fr_ma_36,unit,DE-5,expert_domaine,"@pytest.mark.requirement(""FR-MA-36"")",test à concevoir,
+FR-MA-37,confirmed,UC-5,nominal/erreur,kadi.market,test_fr_ma_37,unit,QU-3,mainteneur,"@pytest.mark.requirement(""FR-MA-37"")",test à concevoir,
+FR-MA-38,confirmed,UC-5,nominal/erreur,kadi.market,test_fr_ma_38,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-38"")",test à concevoir,
+FR-MA-39,confirmed,UC-5,nominal/erreur,kadi.market,test_fr_ma_39,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-39"")",test à concevoir,
+FR-MA-40,confirmed,UC-4,nominal/erreur,kadi.market,test_fr_ma_40,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-40"")",test à concevoir,
+FR-MA-41,confirmed,UC-4,nominal/erreur,kadi.market,test_fr_ma_41,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-41"")",test à concevoir,
+FR-MA-42,confirmed,UC-4,nominal/erreur,kadi.market,test_fr_ma_42,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-42"")",test à concevoir,
+FR-MA-43,confirmed,UC-4,nominal/erreur,kadi.market,test_fr_ma_43,unit,DE-7,expert_domaine,"@pytest.mark.requirement(""FR-MA-43"")",test à concevoir,
+FR-MA-44,confirmed,UC-4,nominal/erreur,kadi.market,test_fr_ma_44,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-44"")",test à concevoir,
+FR-MA-45,confirmed,UC-4,nominal/erreur,kadi.market,test_fr_ma_45,unit,DE-7,expert_domaine,"@pytest.mark.requirement(""FR-MA-45"")",test à concevoir,
+FR-MA-46,confirmed,UC-4,nominal/erreur,kadi.market,test_fr_ma_46,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-46"")",test à concevoir,
+FR-MA-47,confirmed,UC-4,nominal/erreur,kadi.market,test_fr_ma_47,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-47"")",test à concevoir,
+FR-MA-48,confirmed,UC-4,nominal/erreur,kadi.market,test_fr_ma_48,unit,DE-7,expert_domaine,"@pytest.mark.requirement(""FR-MA-48"")",test à concevoir,
+FR-MA-50,confirmed,UC-4,nominal/erreur,kadi.market,test_fr_ma_50,unit,D7,mainteneur,"@pytest.mark.requirement(""FR-MA-50"")",test à concevoir,
+FR-MA-51,confirmed,UC-4,nominal/erreur,kadi.market,test_fr_ma_51,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-51"")",test à concevoir,
+FR-MA-52,confirmed,UC-4,nominal/erreur,kadi.market,test_fr_ma_52,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-52"")",test à concevoir,
+FR-MA-53,confirmed,UC-4,nominal/erreur,kadi.market,test_fr_ma_53,unit,D7,mainteneur,"@pytest.mark.requirement(""FR-MA-53"")",test à concevoir,
+FR-MA-54,confirmed,UNIT_INTEGRATION_ONLY,unit_only,kadi.market,test_fr_ma_54,unit,,mainteneur,"@pytest.mark.requirement(""FR-MA-54"")",test à concevoir,Couverture unitaire/intégration dédiée (EXIGENCE.md section 9)
+FR-MA-60,confirmed,UC-4;UC-9,nominal/erreur,kadi.market,test_fr_ma_60,integration,,mainteneur,"@pytest.mark.requirement(""FR-MA-60"")",test à concevoir,
+FR-MA-61,confirmed,UC-4,nominal/erreur,kadi.market,test_fr_ma_61,integration,,mainteneur,"@pytest.mark.requirement(""FR-MA-61"")",test à concevoir,
+FR-MA-62,confirmed,UC-5,nominal/erreur,kadi.market,test_fr_ma_62,integration,,mainteneur,"@pytest.mark.requirement(""FR-MA-62"")",test à concevoir,
+FR-MA-63,confirmed,UC-4;UC-8,nominal/erreur,kadi.market,test_fr_ma_63,integration,,mainteneur,"@pytest.mark.requirement(""FR-MA-63"")",test à concevoir,
+FR-MA-64,confirmed,UC-4;UC-8,nominal/erreur,kadi.market,test_fr_ma_64,integration,,mainteneur,"@pytest.mark.requirement(""FR-MA-64"")",test à concevoir,
+FR-X-01,confirmed,UC-6,nominal/erreur,kadi.cross_module,test_fr_x_01,system,,mainteneur,"@pytest.mark.requirement(""FR-X-01"")",test à concevoir,
+FR-X-02,confirmed,UC-3,nominal/erreur,kadi.cross_module,test_fr_x_02,system,,mainteneur,"@pytest.mark.requirement(""FR-X-02"")",test à concevoir,
+FR-X-03,confirmed,UC-1,nominal/erreur,kadi.cross_module,test_fr_x_03,system,,mainteneur,"@pytest.mark.requirement(""FR-X-03"")",test à concevoir,
+FR-X-04,confirmed,UC-4,nominal/erreur,kadi.cross_module,test_fr_x_04,system,,mainteneur,"@pytest.mark.requirement(""FR-X-04"")",test à concevoir,
+FR-X-05,confirmed,UC-6,nominal/erreur,kadi.cross_module,test_fr_x_05,system,QU-1,mainteneur,"@pytest.mark.requirement(""FR-X-05"")",test à concevoir,
+FR-X-06,confirmed,UC-6;UC-7;UC-8;UC-9,nominal/erreur,kadi.cross_module,test_fr_x_06,system,,mainteneur,"@pytest.mark.requirement(""FR-X-06"")",test à concevoir,
+FR-X-07,confirmed,UC-5,nominal/erreur,kadi.cross_module,test_fr_x_07,system,,mainteneur,"@pytest.mark.requirement(""FR-X-07"")",test à concevoir,

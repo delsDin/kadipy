@@ -1,0 +1,34 @@
+{
+  "nature": "frozen_documented_assumptions",
+  "scenario": "UC-5",
+  "origin": "Parakou",
+  "destination": "Cotonou",
+  "crop": "tomato",
+  "tonnes": 1.0,
+  "fuel_price_xof_per_liter": 680.0,
+  "gamma_route_base": 1.2,
+  "alpha_rain": 0.25,
+  "beta_rain": 0.5,
+  "corridors": [
+    [
+      "Parakou",
+      "Cotonou"
+    ],
+    [
+      "Abomey",
+      "Cotonou"
+    ],
+    [
+      "Bohicon",
+      "Parakou"
+    ],
+    [
+      "Natitingou",
+      "Parakou"
+    ],
+    [
+      "Natitingou",
+      "Cotonou"
+    ]
+  ]
+}

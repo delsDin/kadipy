@@ -1,0 +1,15 @@
+{
+  "case_id": "UC-5",
+  "oracle_type": "independent_arithmetic_check",
+  "status": "validated",
+  "reference": "Vérification arithmétique des équations de coût logistique (UC-5)",
+  "checks": {
+    "sum_components_xof": 25013.48,
+    "v1_2_2_total_cost_cfa": 25013.48,
+    "sum_matches_total_within_0_01": true,
+    "gamma_effectif_expected": 1.2,
+    "v1_2_2_gamma_effectif": 1.2,
+    "quality_loss_expected": 10389.0,
+    "v1_2_2_quality_loss": 10389.06
+  }
+}

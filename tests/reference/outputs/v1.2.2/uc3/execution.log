@@ -1,0 +1,2 @@
+=== WARNINGS PYTHON ===
+Pandas4Warning: DatetimeIndex.dayofyear is deprecated and will be removed in a future version. Use DatetimeIndex.day_of_year instead.

@@ -1,0 +1,49 @@
+{
+  "case_id": "UC-2",
+  "baseline_version": "1.2.2",
+  "baseline_commit": "5dc02827c2db989b551623ce1624c1959755841d",
+  "dataset_bundle": "kadipy-reference-datasets",
+  "dataset_version": "1.0.0",
+  "python_version": "3.14.4",
+  "package_version": "1.2.2",
+  "environment_lock": "docs/audit/performance/dependencies-v1.2.2.txt",
+  "network_mode": "disabled_or_mocked",
+  "random_seed": null,
+  "started_at_utc": "2026-12-13T15:00:20+00:00",
+  "parameters": {
+    "location": {
+      "name": "Abomey",
+      "lat": 9.3041,
+      "lon": 2.089
+    },
+    "dataset": "uc2/climate_daily_abomey_1991_2020.csv",
+    "gdd": {
+      "crop": "maize",
+      "start": "2020-05-01",
+      "end": "2020-08-28"
+    },
+    "drought": {
+      "method": "spi",
+      "window": 3
+    }
+  },
+  "inputs": [
+    {
+      "path": "uc2/climate_daily_abomey_1991_2020.csv",
+      "sha256": "67dc0f8eb9b691a5996257e0b278dbd81770aa3062b0b791923a30e7bbb1e236"
+    }
+  ],
+  "warnings_count": 0,
+  "outputs": [
+    {
+      "filename": "result.json",
+      "size_bytes": 930,
+      "sha256": "a629c24766a30367b45a251dd5dacc662ad050d94d5848e2c2a03be103e85d8a"
+    },
+    {
+      "filename": "execution.log",
+      "size_bytes": 29,
+      "sha256": "c772e67e8d22e9cf22d855a327a5cbcdc0cf664afdcc4bdc08af4730e4d592b9"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "case_id": "UC-5",
+  "status": "captured",
+  "origin": "Parakou",
+  "destination": "Cotonou",
+  "crop": "tomato",
+  "distance_km": 415.5622,
+  "transfer_cost_with_weather": {
+    "total_cost_cfa": 25013.48,
+    "prob_pluie": 0.0,
+    "gamma_effectif": 1.2,
+    "details": {
+      "distance_km": 415.56,
+      "search_costs": 5000.0,
+      "transport_costs": 9624.42,
+      "quality_loss": 10389.06,
+      "fuel_price_used": 680.0,
+      "gamma_route_base": 1.2,
+      "gamma_effectif": 1.2,
+      "prob_pluie": 0.0,
+      "crop": "tomato"
+    }
+  },
+  "transfer_cost_without_weather": {
+    "total_cost_cfa": 25013.48,
+    "prob_pluie": 0.0,
+    "gamma_effectif": 1.2,
+    "details": {
+      "distance_km": 415.56,
+      "search_costs": 5000.0,
+      "transport_costs": 9624.42,
+      "quality_loss": 10389.06,
+      "fuel_price_used": 680.0,
+      "gamma_route_base": 1.2,
+      "gamma_effectif": 1.2,
+      "prob_pluie": 0.0,
+      "crop": "tomato"
+    }
+  },
+  "not_available_in_v1.2.2": [
+    "Protocol RainForecast strict (FR-MA-62)",
+    "provenance structurée par composante de coût"
+  ]
+}

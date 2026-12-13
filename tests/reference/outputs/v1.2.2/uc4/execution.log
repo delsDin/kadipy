@@ -1,0 +1,4 @@
+=== LOGS KADI ===
+INFO - kadi.market.forecasting - Prévision maize/Parakou à 30j : 221 XOF/kg [0 - 555], RMSE=98.05, is_simulated=True, nb_pts=90
+INFO - kadi.market.forecasting - predict(maize/Parakou) : aucun historique fourni. Fallback simulé activé.
+WARNING - kadi.market.forecasting - predict() : historique insuffisant ou absent. Prévision simulée retournée (is_simulated=True, confidence_score=0.0). Cette prévision ne doit pas être utilisée pour des décisions commerciales.

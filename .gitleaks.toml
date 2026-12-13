@@ -1,0 +1,32 @@
+title = "KadiPy Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+# Exceptions étroites et justifiées issues de l'audit P0.5
+# (docs/audit/secrets-audit-v1.2.2.md). À réévaluer périodiquement.
+
+[[allowlists]]
+description = "Modèle d'environnement contenant uniquement des valeurs fictives explicites"
+paths = [
+    '''^\.env\.example$''',
+]
+
+[[allowlists]]
+description = "SEC-003 : faux positif sur le notebook 06_data_cleaner.ipynb (syntaxe threshold/métadonnées Jupyter)"
+paths = [
+    '''^(examples|docs|1\.0\.0|1\.1\.0)/kidas/06_data_cleaner\.ipynb$''',
+]
+regexes = [
+    '''threshold=1\.5''',
+]
+
+[[allowlists]]
+description = "SEC-004 : faux positif sur un commentaire de test dans test_market_integration.py"
+paths = [
+    '''^tests/test_market/test_market_integration\.py$''',
+]
+regexes = [
+    '''confidence_score''',
+]
+

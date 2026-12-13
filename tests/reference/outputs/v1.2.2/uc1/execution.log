@@ -1,0 +1,10 @@
+=== LOGS KADI ===
+INFO - kadi.kidas.sources.csv_source - Fichier CSV '/home/dels/Bureau/Projet-KADIPY/kadipy/tests/reference/datasets/v1.0.0/uc1/price_survey_dirty.csv' lu avec succès : 12435 lignes, 172 colonnes (encodage: utf-8, délimiteur: ',').
+INFO - kadi.kidas.cleaner - 5 doublon(s) supprimé(s) (subset=None, keep='first').
+INFO - kadi.kidas.cleaner - 0 valeur(s) manquante(s) traitée(s) avec la stratégie 'median'.
+INFO - kadi.kidas.cleaner - 368 outlier(s) détecté(s) et supprimé(s) (method='iqr', thresh=1.50).
+INFO - kadi.kidas.normalizer - Normalisation noms de colonnes : 1 colonne(s) renommée(s).
+INFO - kadi.kidas.normalizer - 1586/12062 marché(s) géolocalisé(s) dans 'mkt_name'.
+INFO - kadi.kidas.validator - Validation schéma : OK (0 erreur(s)).
+INFO - kadi.kidas.validator - Validation unicité sur ['mkt_name', 'price_date'] : ECHEC (4 doublon(s)).
+INFO - kadi.kidas.validator - Score qualité calculé : overall=0.96

@@ -1,0 +1,27 @@
+{
+  "nature": "frozen_documented_assumptions",
+  "location": {
+    "name": "Abomey",
+    "lat": 9.3041,
+    "lon": 2.089
+  },
+  "crop": {
+    "name": "maize",
+    "cycle_days": 120,
+    "sowing_date": "2020-05-01",
+    "kc_stages": {
+      "initial": 0.3,
+      "mid": 1.2,
+      "late": 0.6
+    },
+    "source": "FAO Irrigation and Drainage Paper No. 56 (Allen et al., 1998)"
+  },
+  "soil": {
+    "soil_type_v1": "limoneux",
+    "soil_type_v2": "loamy",
+    "available_water_capacity_mm": 120.0,
+    "curve_number_scs": 78,
+    "initial_reserve_ratio": 0.5,
+    "source": "Parametres de reference KadiPy / FAO-56 (hypotheses documentees, non mesurees localement)"
+  }
+}

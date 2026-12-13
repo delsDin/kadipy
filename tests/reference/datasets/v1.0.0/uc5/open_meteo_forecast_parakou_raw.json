@@ -1,0 +1,63 @@
+{
+  "latitude": 9.314587,
+  "longitude": 2.65625,
+  "generationtime_ms": 0.08273124694824219,
+  "utc_offset_seconds": 3600,
+  "timezone": "Africa/Porto-Novo",
+  "timezone_abbreviation": "GMT+1",
+  "elevation": 368.0,
+  "daily_units": {
+    "time": "iso8601",
+    "temperature_2m_max": "°C",
+    "temperature_2m_min": "°C",
+    "precipitation_sum": "mm",
+    "precipitation_probability_max": "%"
+  },
+  "daily": {
+    "time": [
+      "2026-12-13",
+      "2026-12-14",
+      "2026-12-15",
+      "2026-12-16",
+      "2026-12-17",
+      "2026-12-18",
+      "2026-12-19"
+    ],
+    "temperature_2m_max": [
+      35.3,
+      34.6,
+      34.4,
+      33.8,
+      32.9,
+      33.8,
+      33.2
+    ],
+    "temperature_2m_min": [
+      21.4,
+      21.6,
+      20.7,
+      20.8,
+      19.4,
+      19.2,
+      19.7
+    ],
+    "precipitation_sum": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "precipitation_probability_max": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  }
+}

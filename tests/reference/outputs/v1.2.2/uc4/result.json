@@ -1,0 +1,69 @@
+{
+  "case_id": "UC-4",
+  "status": "captured",
+  "price_summary": {
+    "origin": {
+      "market": "Parakou",
+      "days": 90,
+      "min_xof_kg": 205.47,
+      "median_xof_kg": 217.57,
+      "max_xof_kg": 231.45,
+      "anomalies_count": 90
+    },
+    "destination": {
+      "market": "Cotonou",
+      "days": 90,
+      "min_xof_kg": 279.39,
+      "median_xof_kg": 290.195,
+      "max_xof_kg": 302.84
+    }
+  },
+  "forecast_30d": {
+    "predicted_price": 220.84,
+    "low_90": 0.0,
+    "high_90": 554.75,
+    "confidence": 0.9,
+    "model_used": "linear_regression_fourier",
+    "rmse": 98.05,
+    "is_simulated": true,
+    "confidence_score": 0.095,
+    "nb_history_pts": 90,
+    "days_ahead": 30
+  },
+  "arbitrage": {
+    "recommandation": "TRANSPORTER",
+    "gain_net_total_cfa": 579827.7,
+    "gain_net_percent": 25.0,
+    "frais_logistiques_total": 167022.3,
+    "prix_origine_xof_kg": 215.26,
+    "prix_destination_xof_kg": 289.94,
+    "is_simulated": true,
+    "confidence_score": 0.167,
+    "prob_pluie": 0.0
+  },
+  "storage": {
+    "recommandation_binaire": "STOCKER",
+    "marge_nette_cfa": 312196.75,
+    "marge_nette_par_tonne": 62439.35,
+    "prix_futur_estime": 300000.0,
+    "horizon_mois": 3,
+    "is_simulated": true,
+    "confidence_score": 0.191
+  },
+  "portfolio": {
+    "repartition_hectares": {
+      "maize": 3.0,
+      "sorghum": 0.0,
+      "rice": 7.0,
+      "cowpea": 0.0
+    },
+    "revenu_attendu_cfa": 9967053.0,
+    "recommandation": "Optimisation linéaire (mild). Culture dominante recommandée : rice (7.0 ha).",
+    "methode": "scipy_linprog",
+    "confidence_score": 0.75
+  },
+  "not_available_in_v1.2.2": [
+    "Market.arbitrage / Market.storage / Market.portfolio sur la façade Market",
+    "champ input_provenance structuré (FR-MA-64)"
+  ]
+}

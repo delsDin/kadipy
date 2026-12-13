@@ -1,0 +1,10 @@
+Name: deptry
+Version: 0.25.1
+Summary: A command line utility to check for unused, missing and transitive dependencies in a Python project.
+Home-page: https://deptry.com
+Author: 
+Author-email: Florian Maas <fpgmaas@gmail.com>, Mathieu Kniewallner <mathieu.kniewallner@gmail.com>
+License-Expression: MIT
+Location: /home/dels/Bureau/Projet-KADIPY/kadipy-dependency-audit-env-v1.2.2/lib/python3.14/site-packages
+Requires: click, packaging, requirements-parser, tomli
+Required-by: 

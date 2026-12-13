@@ -1,0 +1,150 @@
+===== DATE =====
+2026-12-13T15:15:15+01:00
+===== SYSTEME =====
+Linux Dels 7.0.0-48-generic #48-Ubuntu SMP PREEMPT_DYNAMIC Wed Dec  2 13:12:37 UTC 2026 x86_64 GNU/Linux
+PRETTY_NAME="Ubuntu 26.04.1 LTS"
+NAME="Ubuntu"
+VERSION_ID="26.04"
+VERSION="26.04.1 LTS (Resolute Raccoon)"
+VERSION_CODENAME=resolute
+ID=ubuntu
+ID_LIKE=debian
+HOME_URL="https://www.ubuntu.com/"
+SUPPORT_URL="https://help.ubuntu.com/"
+BUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"
+PRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"
+UBUNTU_CODENAME=resolute
+LOGO=ubuntu-logo
+===== CPU =====
+Architecture :                            x86_64
+Mode(s) opératoire(s) des processeurs :   32-bit, 64-bit
+Tailles des adresses:                     39 bits physical, 48 bits virtual
+Boutisme :                                Little Endian
+Processeur(s) :                           8
+Liste de processeur(s) en ligne :         0-7
+Identifiant constructeur :                GenuineIntel
+Nom de modèle :                           11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz
+Famille de processeur :                   6
+Modèle :                                  140
+Thread(s) par cœur :                      2
+Cœur(s) par socket :                      4
+Socket(s) :                               1
+Révision :                                1
+multiplication des MHz du/des CPU(s) :    44%
+Vitesse maximale du processeur en MHz :   4200,0000
+Vitesse minimale du processeur en MHz :   400,0000
+BogoMIPS :                                4838,40
+Drapeaux :                                fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb cat_l2 cdp_l2 ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdt_a avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb intel_pt avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req vnmi avx512vbmi umip pku ospke avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq rdpid movdiri movdir64b fsrm avx512_vp2intersect md_clear ibt flush_l1d arch_capabilities
+Virtualisation :                          VT-x
+Cache L1d :                               192 KiB (4 instances)
+Cache L1i :                               128 KiB (4 instances)
+Cache L2 :                                5 MiB (4 instances)
+Cache L3 :                                8 MiB (1 instance)
+Nœud(s) NUMA :                            1
+Nœud NUMA 0 de processeur(s) :            0-7
+Vulnérabilité Gather data sampling :      Vulnerable
+Vulnérabilité Ghostwrite :                Not affected
+Vulnérabilité Indirect target selection : Mitigation; Aligned branch/return thunks
+Vulnérabilité Itlb multihit :             Not affected
+Vulnérabilité L1tf :                      Not affected
+Vulnérabilité Mds :                       Not affected
+Vulnérabilité Meltdown :                  Not affected
+Vulnérabilité Mmio stale data :           Not affected
+Vulnérabilité Old microcode :             Not affected
+Vulnérabilité Reg file data sampling :    Not affected
+Vulnérabilité Retbleed :                  Not affected
+Vulnérabilité Spec rstack overflow :      Not affected
+Vulnérabilité Spec store bypass :         Mitigation; Speculative Store Bypass disabled via prctl
+Vulnérabilité Spectre v1 :                Mitigation; usercopy/swapgs barriers and __user pointer sanitization
+Vulnérabilité Spectre v2 :                Mitigation; Enhanced / Automatic IBRS; IBPB conditional; PBRSB-eIBRS SW sequence; BHI SW loop, KVM SW loop
+Vulnérabilité Srbds :                     Not affected
+Vulnérabilité Tsa :                       Not affected
+Vulnérabilité Tsx async abort :           Not affected
+Vulnérabilité Vmscape :                   Not affected
+===== MEMOIRE =====
+               total       utilisé      libre     partagé tamp/cache   disponible
+Mem:            10Gi       8,2Gi       427Mi       814Mi       3,1Gi       2,4Gi
+Échange:        14Gi       5,1Gi       9,6Gi
+===== STOCKAGE =====
+NAME    ROTA TYPE   SIZE MODEL
+loop0      0 loop   301M 
+loop1      0 loop 294,1M 
+loop2      0 loop 313,6M 
+loop3      0 loop 294,1M 
+loop4      0 loop     4K 
+loop5      0 loop 425,8M 
+loop6      0 loop 425,8M 
+loop7      0 loop  14,9M 
+loop8      0 loop  14,9M 
+loop10     0 loop 188,9M 
+loop11     0 loop   604K 
+loop12     0 loop 105,1M 
+loop13     0 loop   464K 
+loop14     0 loop 105,2M 
+loop15     0 loop  55,5M 
+loop16     0 loop  55,5M 
+loop17     0 loop    74M 
+loop18     0 loop    74M 
+loop19     0 loop  66,8M 
+loop20     0 loop  60,7M 
+loop21     0 loop  66,8M 
+loop22     0 loop  60,7M 
+loop23     0 loop  50,7M 
+loop24     0 loop  14,2M 
+loop25     0 loop  24,3M 
+loop26     0 loop  50,7M 
+loop27     0 loop 262,3M 
+loop28     0 loop 261,4M 
+loop29     0 loop  14,4M 
+loop30     0 loop  12,7M 
+loop31     0 loop  12,8M 
+loop32     0 loop 164,8M 
+loop33     0 loop 531,4M 
+loop34     0 loop 531,5M 
+loop35     0 loop   616M 
+loop36     0 loop   616M 
+loop37     0 loop 473,1M 
+loop38     0 loop  91,7M 
+loop39     0 loop 473,1M 
+loop40     0 loop  32,1M 
+loop41     0 loop   1,6G 
+loop42     0 loop   1,6G 
+loop43     0 loop   4,3M 
+loop44     0 loop   4,2M 
+loop45     0 loop   395M 
+loop46     0 loop   402M 
+loop47     0 loop 205,2M 
+loop48     0 loop   9,5M 
+loop49     0 loop  14,5M 
+loop50     0 loop   9,5M 
+loop51     0 loop  11,7M 
+loop52     0 loop  18,4M 
+loop53     0 loop  11,9M 
+loop54     0 loop 222,6M 
+loop55     0 loop 222,3M 
+loop56     0 loop  32,5M 
+loop57     0 loop  44,7M 
+loop58     0 loop   828K 
+loop59     0 loop   828K 
+loop60     0 loop 133,3M 
+loop61     0 loop 134,6M 
+loop62     0 loop 143,8M 
+loop63     0 loop 228,9M 
+loop64     0 loop 346,7M 
+loop65     0 loop  25,3M 
+loop66     0 loop   120K 
+loop67     0 loop   230M 
+loop68     0 loop  25,3M 
+loop69     0 loop  99,5M 
+loop70     0 loop 190,7M 
+zram0      0 disk  10,7G 
+nvme0n1    0 disk 476,9G SAMSUNG MZVLQ512HALU-000H1
+===== VIRTUALISATION =====
+none
+===== PYTHON =====
+Python 3.14.4
+namespace(name='cpython', cache_tag='cpython-314', version=sys.version_info(major=3, minor=14, micro=4, releaselevel='final', serial=0), hexversion=51250416, _multiarch='x86_64-linux-gnu', supports_isolated_interpreters=True)
+===== GOUVERNEUR CPU =====
+powersave
+===== VARIABLES THREADS =====
+(aucune variable *_NUM_THREADS definie)

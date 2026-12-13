@@ -1,0 +1,512 @@
+{
+  "baseline": "v1.2.2",
+  "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+  "dataset_bundle": "kadipy-benchmark-datasets",
+  "dataset_version": "1.0.0",
+  "python_version": "3.14.4",
+  "records": [
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-4",
+      "operation": "price_anomalies_90d",
+      "scope": "unit",
+      "workload": "nominal_90d_maize",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc4/maize_daily_90d_synthetic.csv",
+          "sha256": "c15125d7a60e8c269d799d3f415ebd22c11634b26135ca92013c187c527d1241"
+        },
+        {
+          "path": "uc4/commercial_params.json",
+          "sha256": "01776a6964a3d4cf6f60762497c4b492b8bb2fe811c808caa3c01b0e951eb7e2"
+        },
+        {
+          "path": "uc5/logistics_cache_warm.json",
+          "sha256": "079e344fce3df3cf617f11a9ea74ceeb12d9df60da65716fcc588667ff6a37f1"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "warm",
+      "warmups": 5,
+      "repetitions": 30,
+      "executed_at_utc": "2026-12-13T14:36:03+00:00",
+      "samples_ms": [
+        0.984973,
+        0.833549,
+        0.824886,
+        0.903974,
+        0.80078,
+        0.955364,
+        0.819802,
+        0.809413,
+        0.761437,
+        1.020236,
+        0.86708,
+        0.836983,
+        0.747799,
+        0.754357,
+        1.279226,
+        0.960425,
+        0.828239,
+        0.775825,
+        0.786471,
+        0.857356,
+        0.779604,
+        1.18564,
+        0.77101,
+        0.780304,
+        1.040299,
+        0.799825,
+        0.756682,
+        0.765885,
+        0.812205,
+        0.804415
+      ],
+      "metrics": {
+        "min_ms": 0.747799,
+        "median_ms": 0.816003,
+        "mean_ms": 0.863468,
+        "p95_ms": 1.120237,
+        "stdev_ms": 0.129025,
+        "cv_pct": 14.943,
+        "peak_rss_mib": null,
+        "throughput_per_second": 110293.645,
+        "throughput_unit": "rows/s"
+      },
+      "notes": null
+    },
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-4",
+      "operation": "price_forecast_30d",
+      "scope": "unit",
+      "workload": "nominal_90d_maize",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc4/maize_daily_90d_synthetic.csv",
+          "sha256": "c15125d7a60e8c269d799d3f415ebd22c11634b26135ca92013c187c527d1241"
+        },
+        {
+          "path": "uc4/commercial_params.json",
+          "sha256": "01776a6964a3d4cf6f60762497c4b492b8bb2fe811c808caa3c01b0e951eb7e2"
+        },
+        {
+          "path": "uc5/logistics_cache_warm.json",
+          "sha256": "079e344fce3df3cf617f11a9ea74ceeb12d9df60da65716fcc588667ff6a37f1"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "warm",
+      "warmups": 5,
+      "repetitions": 30,
+      "executed_at_utc": "2026-12-13T14:36:05+00:00",
+      "samples_ms": [
+        6.3665,
+        6.214418,
+        6.091281,
+        6.649856,
+        5.937309,
+        6.124179,
+        6.084561,
+        5.882605,
+        6.066153,
+        8.031762,
+        5.869483,
+        5.727908,
+        6.041514,
+        7.748409,
+        5.768403,
+        5.726798,
+        5.807852,
+        6.628255,
+        6.033289,
+        6.609417,
+        5.908718,
+        6.090775,
+        6.111425,
+        6.193012,
+        5.744854,
+        7.204539,
+        7.521161,
+        6.155892,
+        5.762895,
+        6.076145
+      ],
+      "metrics": {
+        "min_ms": 5.726798,
+        "median_ms": 6.087668,
+        "mean_ms": 6.272646,
+        "p95_ms": 7.646147,
+        "stdev_ms": 0.6051,
+        "cv_pct": 9.647,
+        "peak_rss_mib": null,
+        "throughput_per_second": 14783.986,
+        "throughput_unit": "rows/s"
+      },
+      "notes": null
+    },
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-4",
+      "operation": "advisor_arbitrage",
+      "scope": "unit",
+      "workload": "parakou_cotonou_10t",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc4/maize_daily_90d_synthetic.csv",
+          "sha256": "c15125d7a60e8c269d799d3f415ebd22c11634b26135ca92013c187c527d1241"
+        },
+        {
+          "path": "uc4/commercial_params.json",
+          "sha256": "01776a6964a3d4cf6f60762497c4b492b8bb2fe811c808caa3c01b0e951eb7e2"
+        },
+        {
+          "path": "uc5/logistics_cache_warm.json",
+          "sha256": "079e344fce3df3cf617f11a9ea74ceeb12d9df60da65716fcc588667ff6a37f1"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "warm",
+      "warmups": 5,
+      "repetitions": 30,
+      "executed_at_utc": "2026-12-13T14:36:07+00:00",
+      "samples_ms": [
+        4.646739,
+        5.410563,
+        4.40342,
+        5.552052,
+        4.490224,
+        4.533986,
+        4.600592,
+        4.819226,
+        5.219421,
+        4.48124,
+        6.206812,
+        4.297701,
+        4.351385,
+        4.381873,
+        4.605107,
+        4.710463,
+        5.037227,
+        4.324896,
+        5.411458,
+        4.379091,
+        4.698386,
+        4.961822,
+        4.460614,
+        4.440577,
+        4.398985,
+        4.409291,
+        4.382197,
+        4.271594,
+        4.337964,
+        5.064276
+      ],
+      "metrics": {
+        "min_ms": 4.271594,
+        "median_ms": 4.512105,
+        "mean_ms": 4.709639,
+        "p95_ms": 5.488785,
+        "stdev_ms": 0.461503,
+        "cv_pct": 9.799,
+        "peak_rss_mib": null,
+        "throughput_per_second": 221.626,
+        "throughput_unit": "decisions/s"
+      },
+      "notes": null
+    },
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-4",
+      "operation": "advisor_storage",
+      "scope": "unit",
+      "workload": "parakou_5t_3m",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc4/maize_daily_90d_synthetic.csv",
+          "sha256": "c15125d7a60e8c269d799d3f415ebd22c11634b26135ca92013c187c527d1241"
+        },
+        {
+          "path": "uc4/commercial_params.json",
+          "sha256": "01776a6964a3d4cf6f60762497c4b492b8bb2fe811c808caa3c01b0e951eb7e2"
+        },
+        {
+          "path": "uc5/logistics_cache_warm.json",
+          "sha256": "079e344fce3df3cf617f11a9ea74ceeb12d9df60da65716fcc588667ff6a37f1"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "warm",
+      "warmups": 5,
+      "repetitions": 30,
+      "executed_at_utc": "2026-12-13T14:36:09+00:00",
+      "samples_ms": [
+        0.194887,
+        0.213072,
+        0.214308,
+        0.194932,
+        0.371204,
+        0.204149,
+        0.194067,
+        0.2053,
+        0.201943,
+        0.198506,
+        0.281837,
+        0.228004,
+        0.202178,
+        0.192812,
+        0.287902,
+        0.213957,
+        0.212469,
+        0.249294,
+        0.314767,
+        0.196383,
+        0.196132,
+        0.263125,
+        0.222958,
+        0.249805,
+        0.18983,
+        0.321881,
+        0.215053,
+        0.201225,
+        0.214606,
+        0.199838
+      ],
+      "metrics": {
+        "min_ms": 0.18983,
+        "median_ms": 0.212771,
+        "mean_ms": 0.228214,
+        "p95_ms": 0.31868,
+        "stdev_ms": 0.045326,
+        "cv_pct": 19.861,
+        "peak_rss_mib": null,
+        "throughput_per_second": 4699.9,
+        "throughput_unit": "decisions/s"
+      },
+      "notes": null
+    },
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-4",
+      "operation": "advisor_portfolio",
+      "scope": "unit",
+      "workload": "10ha_4_crops",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc4/maize_daily_90d_synthetic.csv",
+          "sha256": "c15125d7a60e8c269d799d3f415ebd22c11634b26135ca92013c187c527d1241"
+        },
+        {
+          "path": "uc4/commercial_params.json",
+          "sha256": "01776a6964a3d4cf6f60762497c4b492b8bb2fe811c808caa3c01b0e951eb7e2"
+        },
+        {
+          "path": "uc5/logistics_cache_warm.json",
+          "sha256": "079e344fce3df3cf617f11a9ea74ceeb12d9df60da65716fcc588667ff6a37f1"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "warm",
+      "warmups": 5,
+      "repetitions": 30,
+      "executed_at_utc": "2026-12-13T14:36:11+00:00",
+      "samples_ms": [
+        4.547601,
+        2.516922,
+        4.884351,
+        2.408721,
+        2.34375,
+        2.264592,
+        2.382263,
+        2.397443,
+        2.299289,
+        2.433812,
+        2.320596,
+        2.730802,
+        2.829036,
+        3.314168,
+        2.590102,
+        2.242852,
+        2.233231,
+        2.23963,
+        2.572563,
+        2.246159,
+        2.359215,
+        2.933148,
+        2.194482,
+        2.214218,
+        2.281603,
+        3.064405,
+        2.174512,
+        2.2992,
+        2.213204,
+        2.379572
+      ],
+      "metrics": {
+        "min_ms": 2.174512,
+        "median_ms": 2.369394,
+        "mean_ms": 2.597048,
+        "p95_ms": 3.992556,
+        "stdev_ms": 0.64015,
+        "cv_pct": 24.649,
+        "peak_rss_mib": null,
+        "throughput_per_second": 1688.196,
+        "throughput_unit": "crops/s"
+      },
+      "notes": null
+    },
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-4",
+      "operation": "commercial_decision_complete",
+      "scope": "end_to_end",
+      "workload": "nominal_90d_2_markets",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc4/maize_daily_90d_synthetic.csv",
+          "sha256": "c15125d7a60e8c269d799d3f415ebd22c11634b26135ca92013c187c527d1241"
+        },
+        {
+          "path": "uc4/commercial_params.json",
+          "sha256": "01776a6964a3d4cf6f60762497c4b492b8bb2fe811c808caa3c01b0e951eb7e2"
+        },
+        {
+          "path": "uc5/logistics_cache_warm.json",
+          "sha256": "079e344fce3df3cf617f11a9ea74ceeb12d9df60da65716fcc588667ff6a37f1"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "warm",
+      "warmups": 5,
+      "repetitions": 30,
+      "executed_at_utc": "2026-12-13T14:36:13+00:00",
+      "samples_ms": [
+        35.252175,
+        16.923792,
+        20.389294,
+        19.692579,
+        25.764128,
+        23.803246,
+        24.799915,
+        18.50366,
+        17.200426,
+        18.199328,
+        18.464906,
+        18.023292,
+        17.149274,
+        18.171605,
+        17.957291,
+        18.33017,
+        16.492911,
+        16.362406,
+        15.797285,
+        14.818431,
+        15.521612,
+        15.557857,
+        13.937851,
+        16.3807,
+        15.192055,
+        14.456506,
+        16.201637,
+        15.696082,
+        14.832994,
+        16.71302
+      ],
+      "metrics": {
+        "min_ms": 13.937851,
+        "median_ms": 17.036533,
+        "mean_ms": 18.219548,
+        "p95_ms": 25.330232,
+        "stdev_ms": 4.315015,
+        "cv_pct": 23.683,
+        "peak_rss_mib": 181.922,
+        "throughput_per_second": 58.697,
+        "throughput_unit": "scenarios/s"
+      },
+      "notes": null
+    },
+    {
+      "baseline": "v1.2.2",
+      "commit": "5dc02827c2db989b551623ce1624c1959755841d",
+      "case": "UC-4",
+      "operation": "multi_market_arbitrage_20x",
+      "scope": "end_to_end",
+      "workload": "5_corridors_x_4_crops_90d",
+      "dataset_bundle": "kadipy-benchmark-datasets",
+      "dataset_version": "1.0.0",
+      "dataset_files": [
+        {
+          "path": "uc4/market_multi_90d_synthetic.csv",
+          "sha256": "374759ad6dcccd28ba02279a09a6b8c1076eddaf2a4fb79c07ab10ac03620f7d"
+        },
+        {
+          "path": "uc4/commercial_params.json",
+          "sha256": "01776a6964a3d4cf6f60762497c4b492b8bb2fe811c808caa3c01b0e951eb7e2"
+        },
+        {
+          "path": "uc5/logistics_cache_warm.json",
+          "sha256": "079e344fce3df3cf617f11a9ea74ceeb12d9df60da65716fcc588667ff6a37f1"
+        }
+      ],
+      "hardware_profile": "hardware-profile.txt",
+      "python_version": "3.14.4",
+      "cache_mode": "warm",
+      "warmups": 3,
+      "repetitions": 15,
+      "executed_at_utc": "2026-12-13T14:36:16+00:00",
+      "samples_ms": [
+        112.259407,
+        112.162888,
+        100.572818,
+        107.505972,
+        98.227258,
+        96.63813,
+        92.880576,
+        93.212405,
+        89.733385,
+        88.122255,
+        89.197114,
+        93.243962,
+        84.81044,
+        89.877565,
+        93.560618
+      ],
+      "metrics": {
+        "min_ms": 84.81044,
+        "median_ms": 93.243962,
+        "mean_ms": 96.133653,
+        "p95_ms": 112.191844,
+        "stdev_ms": 8.558004,
+        "cv_pct": 8.902,
+        "peak_rss_mib": null,
+        "throughput_per_second": 214.491,
+        "throughput_unit": "decisions/s"
+      },
+      "notes": null
+    }
+  ]
+}

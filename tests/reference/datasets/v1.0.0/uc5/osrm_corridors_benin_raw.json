@@ -1,0 +1,202 @@
+{
+  "parakou->cotonou": {
+    "code": "Ok",
+    "routes": [
+      {
+        "legs": [
+          {
+            "steps": [],
+            "weight": 20828.9,
+            "summary": "",
+            "duration": 20810.3,
+            "distance": 415562.2
+          }
+        ],
+        "weight_name": "routability",
+        "weight": 20828.9,
+        "duration": 20810.3,
+        "distance": 415562.2
+      }
+    ],
+    "waypoints": [
+      {
+        "hint": "LYYRgm_uEYJMAAAAAAAAAAAAAAAAAAAA1WdTQgAAAAAAAAAAAAAAAEwAAAAAAAAAAAAAAAAAAAA3HwAAJhgoAGSDjgDyGCgAcISOAAAAbwYAAAAA",
+        "location": [
+          2.627622,
+          9.339748
+        ],
+        "name": "",
+        "distance": 37.16028244
+      },
+      {
+        "hint": "rPRHgv___38wAAAAtAAAAAAAAAAAAAAAHnEHQpFTtkIAAAAAAAAAADAAAAC0AAAAAAAAAAAAAAA3HwAAKAElAGgqYQCjASUAzylhAAAAPwMAAAAA",
+        "location": [
+          2.425128,
+          6.367848
+        ],
+        "name": "Avenue Codje Tovalou Quénum",
+        "distance": 21.71331159
+      }
+    ]
+  },
+  "abomey->cotonou": {
+    "code": "Ok",
+    "routes": [
+      {
+        "legs": [
+          {
+            "steps": [],
+            "weight": 6281.9,
+            "summary": "",
+            "duration": 6281.9,
+            "distance": 137114.6
+          }
+        ],
+        "weight_name": "routability",
+        "weight": 6281.9,
+        "duration": 6281.9,
+        "distance": 137114.6
+      }
+    ],
+    "waypoints": [
+      {
+        "hint": "WHT0gnl09IJcAAAATwAAAAAAAAAAAAAAj5mAQmV2WkIAAAAAAAAAAFwAAABPAAAAAAAAAAAAAAA3HwAA8WoeAOuUbQCgax4AsZZtAAAALxIAAAAA",
+        "location": [
+          1.993457,
+          7.181547
+        ],
+        "name": "",
+        "distance": 53.80080581
+      },
+      {
+        "hint": "rPRHgv___38wAAAAtAAAAAAAAAAAAAAAHnEHQpFTtkIAAAAAAAAAADAAAAC0AAAAAAAAAAAAAAA3HwAAKAElAGgqYQCjASUAzylhAAAAPwMAAAAA",
+        "location": [
+          2.425128,
+          6.367848
+        ],
+        "name": "Avenue Codje Tovalou Quénum",
+        "distance": 21.71331159
+      }
+    ]
+  },
+  "bohicon->parakou": {
+    "code": "Ok",
+    "routes": [
+      {
+        "legs": [
+          {
+            "steps": [],
+            "weight": 15176.5,
+            "summary": "",
+            "duration": 15157.9,
+            "distance": 287691.3
+          }
+        ],
+        "weight_name": "routability",
+        "weight": 15176.5,
+        "duration": 15157.9,
+        "distance": 287691.3
+      }
+    ],
+    "waypoints": [
+      {
+        "hint": "kf-OgS4Aj4GBAAAAjAAAAAAAAAAAAAAA7JWzQpBpwUIAAAAAAAAAAIEAAACMAAAAAAAAAAAAAAA3HwAAA5QfAEmVbQBAlB8AQZVtAAAAfwAAAAAA",
+        "location": [
+          2.069507,
+          7.181641
+        ],
+        "name": "",
+        "distance": 6.795505955
+      },
+      {
+        "hint": "LYYRgm_uEYJMAAAAAAAAAAAAAAAAAAAA1WdTQgAAAAAAAAAAAAAAAEwAAAAAAAAAAAAAAAAAAAA3HwAAJhgoAGSDjgDyGCgAcISOAAAAbwYAAAAA",
+        "location": [
+          2.627622,
+          9.339748
+        ],
+        "name": "",
+        "distance": 37.16028244
+      }
+    ]
+  },
+  "natitingou->parakou": {
+    "code": "Ok",
+    "routes": [
+      {
+        "legs": [
+          {
+            "steps": [],
+            "weight": 12003.9,
+            "summary": "",
+            "duration": 11608.8,
+            "distance": 215289
+          }
+        ],
+        "weight_name": "routability",
+        "weight": 12003.9,
+        "duration": 11608.8,
+        "distance": 215289
+      }
+    ],
+    "waypoints": [
+      {
+        "hint": "m9qUg-Lyz4QAAAAANgAAAAAAAAAAAAAAAAAAAOzoFUIAAAAAAAAAAAAAAAA2AAAAAAAAAAAAAAA3HwAA4BEVANI8nQD3ERUAfz6dAAAAnxAAAAAA",
+        "location": [
+          1.380832,
+          10.304722
+        ],
+        "name": "",
+        "distance": 47.51849292
+      },
+      {
+        "hint": "LYYRgm_uEYJMAAAAAAAAAAAAAAAAAAAA1WdTQgAAAAAAAAAAAAAAAEwAAAAAAAAAAAAAAAAAAAA3HwAAJhgoAGSDjgDyGCgAcISOAAAAbwYAAAAA",
+        "location": [
+          2.627622,
+          9.339748
+        ],
+        "name": "",
+        "distance": 37.16028244
+      }
+    ]
+  },
+  "natitingou->cotonou": {
+    "code": "Ok",
+    "routes": [
+      {
+        "legs": [
+          {
+            "steps": [],
+            "weight": 24208.5,
+            "summary": "",
+            "duration": 23813.4,
+            "distance": 539186.3
+          }
+        ],
+        "weight_name": "routability",
+        "weight": 24208.5,
+        "duration": 23813.4,
+        "distance": 539186.3
+      }
+    ],
+    "waypoints": [
+      {
+        "hint": "m9qUg-Lyz4QAAAAANgAAAAAAAAAAAAAAAAAAAOzoFUIAAAAAAAAAAAAAAAA2AAAAAAAAAAAAAAA3HwAA4BEVANI8nQD3ERUAfz6dAAAAnxAAAAAA",
+        "location": [
+          1.380832,
+          10.304722
+        ],
+        "name": "",
+        "distance": 47.51849292
+      },
+      {
+        "hint": "rPRHgv___38wAAAAtAAAAAAAAAAAAAAAHnEHQpFTtkIAAAAAAAAAADAAAAC0AAAAAAAAAAAAAAA3HwAAKAElAGgqYQCjASUAzylhAAAAPwMAAAAA",
+        "location": [
+          2.425128,
+          6.367848
+        ],
+        "name": "Avenue Codje Tovalou Quénum",
+        "distance": 21.71331159
+      }
+    ]
+  }
+}

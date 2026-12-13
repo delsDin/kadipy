@@ -1,0 +1,117 @@
+{
+  "parakou": [
+    {
+      "place_id": 41472329,
+      "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "relation",
+      "osm_id": 2859964,
+      "lat": "9.3400159",
+      "lon": "2.6278258",
+      "class": "boundary",
+      "type": "administrative",
+      "place_rank": 12,
+      "importance": 0.4756334263749301,
+      "addresstype": "city",
+      "name": "Parakou",
+      "display_name": "Parakou, Borgou, Bénin",
+      "boundingbox": [
+        "9.2328678",
+        "9.4419358",
+        "2.4808043",
+        "2.7717943"
+      ]
+    }
+  ],
+  "cotonou": [
+    {
+      "place_id": 40815432,
+      "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "relation",
+      "osm_id": 2851879,
+      "lat": "6.3676953",
+      "lon": "2.4252507",
+      "class": "boundary",
+      "type": "administrative",
+      "place_rank": 12,
+      "importance": 0.577284394407857,
+      "addresstype": "city",
+      "name": "Cotonou",
+      "display_name": "Cotonou, Littoral, Bénin",
+      "boundingbox": [
+        "6.3372760",
+        "6.3992392",
+        "2.3545745",
+        "2.4958483"
+      ]
+    }
+  ],
+  "abomey": [
+    {
+      "place_id": 41431224,
+      "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "node",
+      "osm_id": 313015845,
+      "lat": "7.1820012",
+      "lon": "1.9936320",
+      "class": "place",
+      "type": "city",
+      "place_rank": 16,
+      "importance": 0.4879857979937154,
+      "addresstype": "city",
+      "name": "Abomey",
+      "display_name": "Abomey, Zou, Bénin",
+      "boundingbox": [
+        "7.0220012",
+        "7.3420012",
+        "1.8336320",
+        "2.1536320"
+      ]
+    }
+  ],
+  "bohicon": [
+    {
+      "place_id": 41003900,
+      "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "relation",
+      "osm_id": 2946029,
+      "lat": "7.1816331",
+      "lon": "2.0695683",
+      "class": "boundary",
+      "type": "administrative",
+      "place_rank": 12,
+      "importance": 0.4385923500673802,
+      "addresstype": "city",
+      "name": "Bohicon",
+      "display_name": "Bohicon, Zou, Bénin",
+      "boundingbox": [
+        "7.1093298",
+        "7.2577862",
+        "2.0306909",
+        "2.2166910"
+      ]
+    }
+  ],
+  "natitingou": [
+    {
+      "place_id": 41325256,
+      "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+      "osm_type": "node",
+      "osm_id": 2071888096,
+      "lat": "10.3051511",
+      "lon": "1.3808554",
+      "class": "place",
+      "type": "city",
+      "place_rank": 16,
+      "importance": 0.4491022588632987,
+      "addresstype": "city",
+      "name": "Natitingou",
+      "display_name": "Natitingou, Atakora, Bénin",
+      "boundingbox": [
+        "10.1451511",
+        "10.4651511",
+        "1.2208554",
+        "1.5408554"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,206 @@
+[
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'openpyxl' defined as a dependency but not used in the codebase"
+        },
+        "module": "openpyxl",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'geopy' defined as a dependency but not used in the codebase"
+        },
+        "module": "geopy",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'joblib' defined as a dependency but not used in the codebase"
+        },
+        "module": "joblib",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'netCDF4' defined as a dependency but not used in the codebase"
+        },
+        "module": "netCDF4",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'Unidecode' defined as a dependency but not used in the codebase"
+        },
+        "module": "Unidecode",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'pytest-cov' defined as a dependency but not used in the codebase"
+        },
+        "module": "pytest-cov",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'pytest-mock' defined as a dependency but not used in the codebase"
+        },
+        "module": "pytest-mock",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'requests-mock' defined as a dependency but not used in the codebase"
+        },
+        "module": "requests-mock",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'pytest-timeout' defined as a dependency but not used in the codebase"
+        },
+        "module": "pytest-timeout",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'rasterio' defined as a dependency but not used in the codebase"
+        },
+        "module": "rasterio",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'mkdocs' defined as a dependency but not used in the codebase"
+        },
+        "module": "mkdocs",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'mkdocs-material' defined as a dependency but not used in the codebase"
+        },
+        "module": "mkdocs-material",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'mkdocs-static-i18n' defined as a dependency but not used in the codebase"
+        },
+        "module": "mkdocs-static-i18n",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'mkdocstrings' defined as a dependency but not used in the codebase"
+        },
+        "module": "mkdocstrings",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'pymdown-extensions' defined as a dependency but not used in the codebase"
+        },
+        "module": "pymdown-extensions",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'rasterio' defined as a dependency but not used in the codebase"
+        },
+        "module": "rasterio",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    },
+    {
+        "error": {
+            "code": "DEP002",
+            "message": "'xlrd' defined as a dependency but not used in the codebase"
+        },
+        "module": "xlrd",
+        "location": {
+            "file": "../kadipy-v1.2.2-baseline/pyproject.toml",
+            "line": null,
+            "column": null
+        }
+    }
+]

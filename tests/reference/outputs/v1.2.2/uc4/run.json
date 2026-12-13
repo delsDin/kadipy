@@ -1,0 +1,64 @@
+{
+  "case_id": "UC-4",
+  "baseline_version": "1.2.2",
+  "baseline_commit": "5dc02827c2db989b551623ce1624c1959755841d",
+  "dataset_bundle": "kadipy-reference-datasets",
+  "dataset_version": "1.0.0",
+  "python_version": "3.14.4",
+  "package_version": "1.2.2",
+  "environment_lock": "docs/audit/performance/dependencies-v1.2.2.txt",
+  "network_mode": "disabled_or_mocked",
+  "random_seed": 42,
+  "started_at_utc": "2026-12-13T15:00:14+00:00",
+  "parameters": {
+    "nature": "frozen_documented_assumptions",
+    "scenario": "UC-4",
+    "crop": "maize",
+    "origin": "Parakou",
+    "destination": "Cotonou",
+    "arbitrage_tonnes": 10.0,
+    "storage_tonnes": 5.0,
+    "storage_months": 3,
+    "history_days": 90,
+    "fuel_price_xof_per_liter": 680.0,
+    "storage_cost_xof_per_tonne_month": 4500.0,
+    "storage_loss_rate_per_month": 0.015,
+    "portfolio": {
+      "land_ha": 10.0,
+      "crops": [
+        "maize",
+        "sorghum",
+        "rice",
+        "cowpea"
+      ]
+    },
+    "synthetic_seed": 42
+  },
+  "inputs": [
+    {
+      "path": "uc4/maize_daily_90d_synthetic.csv",
+      "sha256": "c15125d7a60e8c269d799d3f415ebd22c11634b26135ca92013c187c527d1241"
+    },
+    {
+      "path": "uc4/commercial_params.json",
+      "sha256": "01776a6964a3d4cf6f60762497c4b492b8bb2fe811c808caa3c01b0e951eb7e2"
+    },
+    {
+      "path": "uc5/logistics_cache_warm.json",
+      "sha256": "079e344fce3df3cf617f11a9ea74ceeb12d9df60da65716fcc588667ff6a37f1"
+    }
+  ],
+  "warnings_count": 0,
+  "outputs": [
+    {
+      "filename": "result.json",
+      "size_bytes": 1785,
+      "sha256": "92f5b54b5797f66de9a775b62c0448ed9cdae4e296332560dd854e7d8c5183a5"
+    },
+    {
+      "filename": "execution.log",
+      "size_bytes": 492,
+      "sha256": "036b532490927bd480a3933c3eeb6d7fe1ca642824f865c552e7357006f62b60"
+    }
+  ]
+}

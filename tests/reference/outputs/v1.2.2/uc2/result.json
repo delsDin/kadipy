@@ -1,0 +1,43 @@
+{
+  "case_id": "UC-2",
+  "status": "captured",
+  "location": {
+    "name": "Abomey",
+    "lat": 9.3041,
+    "lon": 2.089,
+    "zone": "Nord",
+    "regime": "unimodal"
+  },
+  "series_days": 10958,
+  "onset": {
+    "onset_date": "2020-05-22",
+    "onset_1": "2020-05-22",
+    "onset_2": null,
+    "algorithm": "Sivakumar",
+    "zone": "Nord",
+    "confidence": 0.85
+  },
+  "cessation": {
+    "cessation_date": "2020-10-10",
+    "cessation_1": "2020-10-10",
+    "cessation_2": null,
+    "duration_days": 141,
+    "total_rainfall": 908.1999999999998,
+    "zone": "Nord"
+  },
+  "gdd_maize_2020": {
+    "gdd_accumulated": 2004.3,
+    "crop": "maize",
+    "gdd_total_cycle": 1300,
+    "pct_cycle": 100,
+    "phenology_stage": "maturity"
+  },
+  "drought_spi_3m": {
+    "spi_3month": -0.55,
+    "drought_severity": "mild"
+  },
+  "not_available_in_v1.2.2": [
+    "Weather(simulated=True)",
+    "typed named result objects (FR-WE-74)"
+  ]
+}
