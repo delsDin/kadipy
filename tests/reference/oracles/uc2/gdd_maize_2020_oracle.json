@@ -1,7 +1,9 @@
 {
   "case_id": "UC-2",
+  "scope": "gdd_maize_2020_only",
   "oracle_type": "independent_formula",
-  "status": "validated",
+  "status": "validated_for_gdd_only",
+  "uc2_overall_status": "partially_validated",
   "pending_validation": [
     "onset_synthetic_series_phase_4",
     "cessation_synthetic_series_phase_4"

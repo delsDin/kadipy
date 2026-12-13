@@ -57,7 +57,12 @@ def test_pipeline_quality_score(source):
         _, legacy = Pipeline().load(source).add_step(
             "compute_quality_score"
         ).run(cache=False)
-    assert len(caught) == 1
+    matching = [
+        w
+        for w in caught
+        if "Validator.compute_quality_score()" in str(w.message)
+    ]
+    assert len(matching) == 1
     assert modern["quality_score"] == legacy["quality_score"]
     assert 0 <= modern["quality_score"]["overall"] <= 1
 

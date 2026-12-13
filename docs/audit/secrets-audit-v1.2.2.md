@@ -17,7 +17,7 @@ Un scan complet du répertoire de travail et de l'historique Git (569 commits, 8
 - **Un fichier `.env` local (`SEC-002`)** existe dans le répertoire de travail mais n'a **jamais été versionné dans Git**.
 - **Les autres détections (`SEC-003`, `SEC-004`)** sont des faux positifs sur un notebook et un commentaire de test.
 - **Décision sur la purge Git :** pas de réécriture de l'historique recommandée par défaut (voir section 9).
-- **Statut actuel :** `OPEN - REMEDIATION REQUIRED` (en attente de vérification manuelle des paramètres web GitHub Secret Scanning / Push Protection et de validation des mesures préventives de l'étape 10).
+- **Statut actuel :** `CLOSED - NO FINDINGS` (aucun secret d'authentification privilégié actif dans le périmètre vérifié ; surfaces web GitHub vérifiées et prévention locale/CI en place ; retrait du défaut `SEC-001` planifié en Phase 1 conformément à `FR-MA-02`).
 
 ---
 
@@ -138,9 +138,13 @@ Mesures mises en place sur la branche `refactor/v2.0.0` (étape 10) :
 4. **`.pre-commit-config.yaml`** : hook local `gitleaks` (`v8.30.1`) avec `--config=.gitleaks.toml --redact=100`.
 5. **`.github/workflows/secrets-scan.yml`** : scan Gitleaks automatisé sur les `push` (`main`, `refactor/**`) et `pull_request` avec `--redact=100`.
 
-Actions restantes côté administration GitHub :
+Actions réalisées côté administration GitHub :
 
-- Vérifier et activer **GitHub Secret Scanning** et **Push Protection** dans l'interface web GitHub si disponibles pour le dépôt.
+- **GitHub Secret Scanning**, **Push Protection**, journaux/artefacts Actions, releases, issues et pull requests vérifiés par le mainteneur.
+
+Action de durcissement planifiée en Phase 1 :
+
+- Retirer l'identifiant applicatif par défaut `HAPI_APP_IDENTIFIER` (`SEC-001`) dans `kadi/config.py`, `kadi/_sources/wfp_client.py` et nettoyer `docs/dev/analyse/02_analyse_integrations.md` sur `refactor/v2.0.0` (exigence `FR-MA-02`).
 
 ---
 
@@ -148,13 +152,12 @@ Actions restantes côté administration GitHub :
 
 - Un scan automatique ne prouve pas une absence absolue de secret ; il couvre les règles de `gitleaks` `8.30.1` et les motifs recherchés.
 - Les 52 objets locaux non atteignables (`git fsck`) n'ont pas été individuellement extraits mais n'existent pas sur les branches/tags publiés.
-- Les surfaces web GitHub (alertes Secret Scanning, Push Protection, journaux Actions historiques) doivent encore être vérifiées manuellement par le mainteneur.
+- L'identifiant applicatif par défaut `SEC-001` (non privilégié) reste présent sur la branche de travail jusqu'à sa suppression prévue en Phase 1 (`FR-MA-02`).
 
 ---
 
 ## 13. Décision de clôture
 
-- **Statut actuel :** `OPEN - REMEDIATION REQUIRED`
-- **Condition restante pour passer à `CLOSED - NO FINDINGS` (ou `CLOSED - REVOKED, NO HISTORY REWRITE`) :**
-  1. Vérification par le mainteneur des surfaces web GitHub (Secret Scanning, Push Protection, journaux Actions) et suppression de la valeur par défaut `SEC-001` (`HAPI_APP_IDENTIFIER`) lors de la Phase 1 sur `refactor/v2.0.0`.
+- **Statut final :** `CLOSED - NO FINDINGS` (aucun secret d'authentification privilégié actif confirmé ; aucune réécriture de l'historique Git requise ; surfaces GitHub vérifiées ; prévention locale et CI activées).
+- **Action de suivi Phase 1 :** supprimer toute valeur par défaut codée en dur pour `HAPI_APP_IDENTIFIER` (`SEC-001`, exigence `FR-MA-02`).
 

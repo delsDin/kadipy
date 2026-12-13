@@ -67,7 +67,7 @@ Le bilan complet des empreintes comparées entre la première et la seconde exé
 
 ### UC-4 : Décision commerciale
 
-- **Oracle indépendant (`tests/reference/oracles/uc4/commercial_arithmetic_oracle.json`)** : accord exact sur les médianes de prix Parakou (`217.52 XOF/kg`) et Cotonou (`291.77 XOF/kg`), l'écart brut sur 10 t et le respect de la contrainte de surface du portefeuille (`<= 10.0 ha`).
+- **Oracle indépendant (`tests/reference/oracles/uc4/commercial_arithmetic_oracle.json`)** : accord exact sur les médianes de prix Parakou (`217.57 XOF/kg`) et Cotonou (`290.195 XOF/kg`), l'écart brut de `72.625 XOF/kg` (`726 250 XOF` sur 10 t) et le respect de la contrainte de surface du portefeuille (`<= 10.0 ha`).
 - **Anomalie historique documentée (sans modifier v1.2.2)** : lors de l'appel à `Advisor.store_sell()`, v1.2.2 appelle `Forecasting.predict()` sans lui transmettre d'historique, ce qui déclenche le repli simulé (`WARNING - kadi.market.forecasting - predict() : historique insuffisant ou absent. Prévision simulée retournée`). Ce comportement est conservé tel quel dans la référence historique et devra être corrigé en v2.0.0.
 - **Fréquence des données** : la série quotidienne de 90 jours (`uc4/maize_daily_90d_synthetic.csv`, graine `42`) est synthétique car la source réelle UC-1 est mensuelle (`uc4/maize_monthly_real_from_uc1.csv`).
 - **`not_available_in_v1.2.2`** : méthodes `arbitrage`, `storage`, `portfolio` directement sur `Market` et champ `input_provenance`.
