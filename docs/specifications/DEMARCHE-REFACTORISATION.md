@@ -6,7 +6,7 @@
 | Version source | v1.2.2 |
 | Version cible | v2.0.0 |
 | Type de démarche | Réécriture architecturale majeure |
-| Statut | Proposition de démarche, à approuver |
+| Statut | APPROUVÉ |
 | Documents de référence | `REACTORISATION.md`, `EXIGENCE.md`, `USE-CASE.md` |
 | Référentiel qualité | ISO/IEC 25010 |
 

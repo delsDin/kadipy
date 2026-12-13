@@ -2,7 +2,7 @@
 
 | Champ | Valeur |
 |---|---|
-| Statut | Brouillon, en attente d'approbation |
+| Statut | APPROUVÉ |
 | Périmètre | Cas d'utilisation de `kadi` v2.0.0, dérivés des exigences fonctionnelles (FR-, CC-) |
 | Référence | Plan de refactorisation (section 4) et exigences fonctionnelles |
 | Langue | Ce document est en français pour les équipes de pilotage. Les noms d'API, d'identifiants et de tests restent en anglais. |

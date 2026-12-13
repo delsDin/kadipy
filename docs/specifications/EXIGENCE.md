@@ -2,7 +2,7 @@
 
 | Champ | Valeur |
 |---|---|
-| Statut | Brouillon, en attente d'approbation |
+| Statut | APPROUVÉ |
 | Périmètre | Réécriture de `kadi` de la v1.2.2 vers la v2.0.0 |
 | Référence | Plan de refactorisation (sections 3, 4 et 8) |
 | Langue | Ce document est en français pour les équipes de pilotage. Les identifiants d'exigences, les noms d'API et les noms de tests restent en anglais. |

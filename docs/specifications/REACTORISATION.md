@@ -2,7 +2,7 @@
 
 | Champ | Valeur |
 |---|---|
-| Statut | Brouillon, en attente d'approbation |
+| Statut | APPROUVÉ |
 | Périmètre | Réécriture complète de `kadi`, de la v1.2.2 à la v2.0.0 |
 | Langue | Anglais uniquement pour le code, les identifiants, les docstrings, les commentaires et la documentation technique (ce document est en français pour les équipes de pilotage) |
 | Modèle qualité | Caractéristiques de qualité produit ISO/IEC 25010 |
