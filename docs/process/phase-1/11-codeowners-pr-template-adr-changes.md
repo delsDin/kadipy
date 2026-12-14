@@ -136,7 +136,7 @@ Creer un emplacement dedie et clair (par exemple `docs/changes/README.md` et `do
 - [x] `pre-commit` passe sur tous les fichiers crees ou modifies.
 - [x] `CONTRIBUTING.md` reference les nouveaux modeles et regles de gouvernance.
 - [x] La baseline `v1.2.2` reste intacte.
-- [ ] Le mainteneur a approuve l'ensemble des livrables et confirme le rendu dans GitHub (detection automatique du modele de PR et validation de `CODEOWNERS` dans l'interface GitHub apres le push sur `refactor/v2.0.0`).
+- [ ] Le mainteneur a approuvé l'ensemble des livrables : syntaxe de `.github/CODEOWNERS` validée dans GitHub ; chargement automatique de `.github/pull_request_template.md` différé jusqu'à la fusion dans `main` (branche par défaut).
 
 ## 12. Gestion des ecarts
 

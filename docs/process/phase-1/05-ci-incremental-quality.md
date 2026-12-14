@@ -409,7 +409,7 @@ Le passage au contrôle global bloquant doit être décidé lorsque :
 - [x] Les tests ciblés sont exécutés (`tests-targeted`).
 - [x] Le contrôle global reste visible pendant la transition (`quality-global-advisory`).
 - [x] Le statut agrégé `quality-gate` est stable et bloquant.
-- [ ] La protection de branche exige le statut agrégé (à vérifier et activer manuellement dans les paramètres GitHub sur `refactor/v2.0.0` après le premier push du workflow).
+- [x] La protection de branche exige le statut agrégé *(vérifié et activé dans les paramètres GitHub sur `refactor/v2.0.0` : `quality-gate`, `Gitleaks secret scan`, `Python 3.12`/`3.13`/`3.14` et CodeQL)*.
 - [x] Les règles de `continue-on-error` distinguent contrôles ciblés et contrôle global advisory.
 - [x] Les critères de passage à la CI globale bloquante sont documentés (`docs/audit/quality/module-migration-status.md`).
 - [ ] Le workflow a été testé sur des PR représentatives (les 12 scénarios sont validés par tests unitaires automatisés dans `tests/test_ci_quality_scope.py` ; validation en conditions réelles GitHub Actions à confirmer sur les premières PR de Phase 2).
