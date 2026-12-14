@@ -1,0 +1,9 @@
+name: kadipy-dev
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - -e ".[dev]"

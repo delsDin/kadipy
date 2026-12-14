@@ -1,0 +1,69 @@
+Date: 2026-12-14T09:18:51+01:00
+Python: Python 3.14.4
+Ruff: ruff 0.17.7
+Mypy: mypy 2.4.1 (compiled: yes)
+
+===== RUFF CHECK kadi/ --statistics =====
+238	D212 	[*] multiline-docstring-summary-on-separate-line
+ 90	UP045	[*] non-pep604-annotation-optional
+ 78	UP006	[*] non-pep585-annotation
+ 69	W293 	[-] blank-line-with-whitespace
+ 34	UP035	[-] deprecated-import
+ 31	I001 	[*] unsorted-imports
+ 21	D417 	[ ] undocumented-parameter
+ 19	UP007	[*] non-pep604-annotation-union
+ 17	UP009	[*] utf8-encoding-declaration
+ 16	D205 	[ ] incorrect-blank-line-after-docstring-summary
+ 13	UP017	[*] datetime-timezone-utc
+ 12	F401 	[-] unused-import
+  8	D415 	[ ] docstring-summary-without-terminal-punctuation
+  7	W291 	[-] trailing-whitespace
+  6	B904 	[ ] raise-without-from-inside-except
+  4	E402 	[ ] module-import-not-at-top-of-file
+  4	E701 	[ ] multiple-statements-on-one-line-colon
+  4	UP015	[*] redundant-open-modes
+  4	F841 	[ ] unused-variable
+  3	D202 	[*] blank-line-after-function-docstring
+  3	B905 	[ ] zip-without-explicit-strict
+  2	W292 	[*] missing-newline-at-end-of-file
+  2	D200 	[ ] unnecessary-multiline-docstring
+  1	D301 	[ ] escape-sequence-in-docstring
+  1	D410 	[*] missing-blank-line-after-docstring-section
+  1	D411 	[*] missing-blank-line-before-docstring-section
+  1	B007 	[ ] unused-loop-control-variable
+Found 689 errors.
+[*] 571 fixable with `--fix` (39 unsafe fixes available with `--fix --unsafe-fixes`).
+
+===== RUFF FORMAT --CHECK kadi/ (summary) =====
+419 +     ) -> dict:
+420 |         """
+    |
+
+42 files would be reformatted, 3 files already formatted
+
+===== MYPY --STRICT kadi/ (summary) =====
+kadi/weather/session.py:332: error: Item "None" of "Phenology | None" has no attribute "cessation"  [union-attr]
+kadi/weather/session.py:339: error: Missing type arguments for generic type "dict"  [type-arg]
+kadi/weather/session.py:352: error: Item "None" of "Risk | None" has no attribute "drought"  [union-attr]
+kadi/weather/session.py:354: error: Missing type arguments for generic type "dict"  [type-arg]
+kadi/weather/session.py:381: error: Missing type arguments for generic type "dict"  [type-arg]
+kadi/weather/session.py:413: error: Item "None" of "Risk | None" has no attribute "rain_prob"  [union-attr]
+kadi/weather/session.py:415: error: Missing type arguments for generic type "dict"  [type-arg]
+kadi/weather/session.py:454: error: Item "None" of "Hydrology | None" has no attribute "crop"  [union-attr]
+kadi/weather/session.py:456: error: Item "None" of "Hydrology | None" has no attribute "water_balance"  [union-attr]
+kadi/weather/session.py:459: error: Item "None" of "Hydrology | None" has no attribute "soil_type"  [union-attr]
+kadi/weather/session.py:460: error: Item "None" of "Hydrology | None" has no attribute "soil"  [union-attr]
+kadi/weather/session.py:461: error: Item "None" of "Hydrology | None" has no attribute "soil_params"  [union-attr]
+kadi/weather/session.py:462: error: Item "None" of "Hydrology | None" has no attribute "soil_type"  [union-attr]
+kadi/weather/session.py:463: error: Item "None" of "Hydrology | None" has no attribute "soil"  [union-attr]
+kadi/weather/session.py:465: error: Item "None" of "Hydrology | None" has no attribute "water_balance"  [union-attr]
+kadi/weather/session.py:467: error: Item "None" of "Hydrology | None" has no attribute "soil_type"  [union-attr]
+kadi/weather/session.py:468: error: Item "None" of "Hydrology | None" has no attribute "soil"  [union-attr]
+kadi/weather/session.py:488: error: Item "None" of "Hydrology | None" has no attribute "et0_hargreaves"  [union-attr]
+kadi/weather/session.py:534: error: Incompatible types in assignment (expression has type "str | None", variable has type "str")  [assignment]
+kadi/weather/session.py:590: error: Function is missing a return type annotation  [no-untyped-def]
+kadi/weather/__init__.py:41: error: Function is missing a return type annotation  [no-untyped-def]
+kadi/__init__.py:227: error: Function is missing a return type annotation  [no-untyped-def]
+kadi/__init__.py:253: error: Call to untyped function (unknown) in typed context  [no-untyped-call]
+pyproject.toml: note: unused section(s): module = ['bs4.*', 'openpyxl.*']
+Found 391 errors in 39 files (checked 42 source files)

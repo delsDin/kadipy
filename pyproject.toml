@@ -1,156 +1,294 @@
 [build-system]
-# Système de build standard pour les packages Python modernes
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=77.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-# Nom exact du package sur PyPI (installable via "pip install kadipy")
 name = "kadipy"
-
-# Version courante du package
-version = "1.2.2"
-
-# Description courte affichée sur la page PyPI
-description = "Le \"pandas\" de l'agriculture africaine. Interface Python pour les données météo, de marché et de récoltes au Bénin."
-
-# Lecture du README principal pour l'afficher en entier sur PyPI
+version = "2.0.0.dev0"
+description = "Python library for agricultural weather, market prices, and data processing in West Africa."
 readme = "README.md"
-
-# Version minimale de Python requise
 requires-python = ">=3.12"
-
-# Licence déclarée (doit correspondre au fichier LICENSE à la racine)
-license = { file = "LICENSE" }
-
-# Auteur principal du projet
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "Dels Dinla", email = "delsdenla.dev@gmail.com" },
 ]
-
-# Mots-clés pour la recherche sur PyPI
 keywords = [
     "agriculture",
-    "benin",
-    "afrique-ouest",
-    "meteo",
-    "marche-agricole",
-    "prix",
-    "prevision",
-    "pandas",
-    "pipeline-donnees",
-    "analyse-donnees",
-    "donnees-collectes",
     "agritech",
+    "benin",
+    "west-africa",
+    "weather",
+    "agroclimatology",
+    "agricultural-markets",
+    "food-prices",
+    "pandas",
+    "data-processing",
     "decision-support",
 ]
-
-# Classifieurs standardisés PyPI : décrivent le public cible et l'état du projet
 classifiers = [
-    "Development Status :: 5 - Production/Stable",
+    "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Atmospheric Science",
     "Topic :: Scientific/Engineering :: Information Analysis",
-    "Natural Language :: French",
+    "Natural Language :: English",
     "Operating System :: OS Independent",
 ]
 
-# Dépendances principales (installées automatiquement avec le package)
-# Fourchettes souples (>=) pour maximiser la compatibilité avec l'environnement
-# de l'utilisateur final sans créer de conflits
+# Core runtime dependencies.
+# Removed dead dependencies confirmed by P0.6 deptry audit: geopy, joblib, Unidecode.
+# D6 (CHIRPS / geo extra) and D7 (experimental forecasting) remain open until Phases 4 and 5.
 dependencies = [
-    # Requêtes HTTP vers les APIs météo (Open-Meteo, CHIRPS, WFP, OSRM)
     "requests>=2.25",
-
-    # Analyse du contenu HTML (scraping des prix des carburants)
     "beautifulsoup4>=4.11",
-
-    # Manipulation de données tabulaires (séries temporelles, jointures)
     "pandas>=1.3",
-
-    # Calculs numériques (GDD, régression, Z-Score)
     "numpy>=1.21",
-
-    # Lecture des fichiers Excel .xlsx (données des coopératives)
     "openpyxl>=3.0",
-
-    # Validation et calcul de distances GPS
-    "geopy>=2.2",
-
-    # Modèles de machine learning (régression linéaire, validation croisée)
     "scikit-learn>=1.0",
-
-    # Sauvegarde des modèles ML en cache local
-    "joblib>=1.1",
-
-    # Lecture des fichiers NetCDF (données CHIRPS)
     "xarray>=2023.1",
     "netCDF4>=1.6",
-
-    # Détection automatique de l'encodage des fichiers CSV
     "chardet>=5.0",
-
-    # Calculs statistiques avancés (Z-score, SPI, optimisation portfolio)
     "scipy>=1.9",
-
-    # Géométries GPS pour la normalisation des coordonnées
     "shapely>=2.0",
-
-    # Suppression des accents unicode pour la normalisation du texte
-    "Unidecode>=1.3",
 ]
 
-# Dépendances optionnelles : installées uniquement si l'utilisateur le demande
-# via "pip install kadipy[dev]" pour le développement
 [project.optional-dependencies]
+geospatial = [
+    "rioxarray>=0.14",
+    "rasterio>=1.3",
+]
+xls = [
+    "xlrd<2.0",
+]
 dev = [
-    # Exécution des tests unitaires
+    "kadipy[geospatial]",
+    "build>=1.2",
+    "ruff>=0.17",
+    "mypy>=2.4",
+    "types-requests>=2.32",
+    "import-linter>=2.0",
+    "pre-commit>=4.0",
     "pytest>=7.0",
-    # Rapport de couverture de code (utilisé dans la CI et en local)
     "pytest-cov>=4.0",
-    # Mocking des appels HTTP dans les tests
     "pytest-mock>=3.7",
     "responses>=0.21",
     "requests-mock>=1.9",
-    # Timeout par test pour eviter les blocages sur les appels reseau
     "pytest-timeout>=2.1",
-    # Traitement des rasters CHIRPS (connecteur geospatial)
-    "rioxarray>=0.14",
-    "rasterio>=1.3",
-    # Documentation
     "mkdocs>=1.3",
     "mkdocs-material>=8.0",
     "mkdocs-static-i18n>=1.2",
     "mkdocstrings[python]>=0.20",
 ]
-geospatial = [
-    # Découpage et manipulation des rasters GeoTIFF (CHIRPS)
-    "rioxarray>=0.14",
-    "rasterio>=1.3",
+
+[dependency-groups]
+test = [
+    "pytest>=7.0",
+    "pytest-cov>=4.0",
+    "pytest-mock>=3.7",
+    "responses>=0.21",
+    "requests-mock>=1.9",
+    "pytest-timeout>=2.1",
 ]
-xls = [
-    # Lecture des anciens fichiers .xls (format OLE, antérieurs à Excel 2003)
-    # xlrd >= 2.0 ne supporte plus ce format ; on verrouille la version à <2.0
-    # Installer avec : pip install 'kadipy[xls]'
-    "xlrd<2.0",
+docs = [
+    "mkdocs>=1.3",
+    "mkdocs-material>=8.0",
+    "mkdocs-static-i18n>=1.2",
+    "mkdocstrings[python]>=0.20",
+]
+dev = [
+    { include-group = "test" },
+    { include-group = "docs" },
+    "build>=1.2",
+    "ruff>=0.17",
+    "mypy>=2.4",
+    "types-requests>=2.32",
+    "import-linter>=2.0",
+    "pre-commit>=4.0",
 ]
 
-# URL officielles du projet, affichées sur la page PyPI
 [project.urls]
-Homepage       = "https://github.com/delsDin/kadipy"
-Documentation  = "https://delsDin.github.io/kadipy/"
-Repository     = "https://github.com/delsDin/kadipy"
-"Bug Tracker"  = "https://github.com/delsDin/kadipy/issues"
-Changelog      = "https://github.com/delsDin/kadipy/releases"
+Homepage = "https://github.com/delsDin/kadipy"
+Documentation = "https://delsDin.github.io/kadipy/"
+Repository = "https://github.com/delsDin/kadipy"
+"Bug Tracker" = "https://github.com/delsDin/kadipy/issues"
+Changelog = "https://github.com/delsDin/kadipy/releases"
 
-# Configuration de setuptools : détection automatique des packages Python
-# dans le répertoire source (le dossier "kadi/")
 [tool.setuptools.packages.find]
-where   = ["."]
+where = ["."]
 include = ["kadi*"]
-exclude = ["tests*", "docs*", "scripts*", "documents*"]
+exclude = ["tests*", "docs*", "scripts*", "documents*", "tools*", "benchmarks*", "config*", "examples*"]
+
+# ---------------------------------------------------------------------------
+# Tool configurations centralized in pyproject.toml
+# ---------------------------------------------------------------------------
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = '-ra --strict-markers -m "not integration"'
+timeout = 30
+markers = [
+    "unit: unit tests for isolated functions, classes, and components.",
+    "property: property-based tests (Hypothesis) checking mathematical or scientific invariants.",
+    "integration: tests interacting across modules or making real network calls (Open-Meteo, WFP, OSRM).",
+    "system: end-to-end system tests covering USE-CASE.md scenarios (UC-1 to UC-10).",
+    "security: security tests for I/O, networking, serialization, configuration, and secrets.",
+    "performance: execution time and memory budget tests.",
+    "slow: tests with longer execution time.",
+    "network: tests requiring external network connectivity.",
+    "requirement(id): traceability marker linking a test to an EXIGENCE.md requirement ID (FR-*, CC-*).",
+    "use_case(id): traceability marker linking a test to a USE-CASE.md scenario (UC-1 to UC-10).",
+]
+
+[tool.coverage.run]
+source = ["kadi"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "if __name__ == .__main__.:",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+src = ["kadi", "tests"]
+extend-exclude = [
+    ".kadi_venv",
+    ".venv",
+    "build",
+    "dist",
+    "site",
+    "benchmarks/results",
+    "tests/reference/datasets",
+    "tests/reference/outputs",
+    "tests/reference/oracles",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "D"]
+ignore = [
+    # Handled by ruff format (line length checked via formatter)
+    "E501",
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.isort]
+known-first-party = ["kadi"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+
+[tool.mypy]
+python_version = "3.12"
+# Transitional progressive mode: strictness is enforced per module via
+# [[tool.mypy.overrides]] below rather than globally via CLI --strict.
+# Switch to global strict = true once all modules reach quality_validated.
+strict = false
+warn_unused_configs = true
+files = ["kadi"]
+
+# Targeted overrides for third-party libraries without bundled type stubs.
+[[tool.mypy.overrides]]
+module = [
+    "chardet.*",
+    "netCDF4.*",
+    "pandas.*",
+    "rasterio.*",
+    "rioxarray.*",
+    "scipy.*",
+    "shapely.*",
+    "sklearn.*",
+]
+ignore_missing_imports = true
+
+# Strict typing enforced on migrated modules and CI tooling.
+# Starting in Phase 2, move each kadi.<module> from the legacy not_started
+# block below into this strict block as it enters migration.
+[[tool.mypy.overrides]]
+module = [
+    "ci_detect_quality_scope",
+    "validate_commit_msg",
+]
+strict = true
+
+# Transitional override for unmigrated v1.2.2 legacy modules (status: not_started
+# in docs/audit/quality/module-migration-registry.json). Keeps follow_imports=normal
+# while preventing unmigrated legacy errors from blocking targeted PR checks.
+# Remove each entry as soon as the module enters Phase 2+ migration.
+[[tool.mypy.overrides]]
+module = [
+    "kadi",
+    "kadi.cache",
+    "kadi.config",
+    "kadi.exceptions",
+    "kadi._sources",
+    "kadi._sources.*",
+    "kadi._utils",
+    "kadi._utils.*",
+    "kadi.io",
+    "kadi.io.*",
+    "kadi.kidas",
+    "kadi.kidas.*",
+    "kadi.market",
+    "kadi.market.*",
+    "kadi.weather",
+    "kadi.weather.*",
+]
+ignore_errors = true
+
+[tool.importlinter]
+root_packages = ["kadi"]
+
+[[tool.importlinter.contracts]]
+id = "no-circular-dependencies-between-top-level-packages"
+name = "Top-level kadi subpackages must be acyclic"
+type = "acyclic_siblings"
+ancestors = ["kadi"]
+depth = 1
+
+[[tool.importlinter.contracts]]
+id = "weather-and-market-independence"
+name = "kadi.weather and kadi.market must remain independent"
+type = "independence"
+modules = [
+    "kadi.weather",
+    "kadi.market",
+]
+
+[[tool.importlinter.contracts]]
+id = "io-must-not-import-domain-modules"
+name = "kadi.io must not import domain modules (weather, market)"
+type = "forbidden"
+source_modules = [
+    "kadi.io",
+]
+forbidden_modules = [
+    "kadi.weather",
+    "kadi.market",
+]
+
+[tool.interrogate]
+ignore-init-method = true
+ignore-init-module = false
+ignore-magic = true
+ignore-private = true
+ignore-semiprivate = true
+fail-under = 100
+exclude = ["tests", "docs", "tools", "benchmarks", "scripts", "examples"]

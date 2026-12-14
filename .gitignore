@@ -5,6 +5,10 @@
 !.gitleaks.toml
 !.pre-commit-config.yaml
 
+# Virtual environments
+.kadi_venv/
+.venv/
+
 # Secrets et fichiers d'environnement locaux
 .env
 .env.*
@@ -14,7 +18,7 @@
 *.p12
 *.pfx
 
-# Les documents de suivi du développement du package
+# Les documents locaux de suivi du développement du package
 documents
 
 # Le dossier généré par mkdocs.yml
@@ -22,9 +26,19 @@ site/
 
 __pycache__
 *.py[cod]
+# Build artifacts
+build/
+dist/
 *.egg-info/
 
 examples_local/*
 
 # Ignorer les fichiers temporaires
 _tmp_*
+
+# Tests and coverage reports
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/

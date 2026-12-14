@@ -1,0 +1,132 @@
+name: Bug Report
+description: Report an unexpected behavior or defect in KadiPy.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug in KadiPy.
+        Please fill in the fields below to help reproduce and diagnose the issue.
+        **Security notice:** Never include real API keys, tokens, passwords, or private credentials in your report.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Problem Summary
+      description: Concise description of the issue.
+      placeholder: Describe what went wrong.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: module
+    attributes:
+      label: Affected Module
+      description: Select the KadiPy module closest to the issue.
+      options:
+        - kadi.io
+        - kadi.processing (legacy kadi.kidas)
+        - kadi.weather
+        - kadi.market
+        - kadi (core / config / cache / exceptions)
+        - Documentation / CI / Packaging
+        - Unknown
+    validations:
+      required: true
+
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed Behavior
+      description: What actually happened?
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce and Minimal Example
+      description: Provide a minimal, reproducible code snippet or steps (using synthetic or public data only, never real secrets).
+      render: python
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error Output or Traceback
+      description: Paste relevant traceback, error message, or test output (redact any sensitive values).
+      render: shell
+    validations:
+      required: false
+
+  - type: input
+    id: kadipy_version
+    attributes:
+      label: KadiPy Version
+      description: Output of `python -c "import kadi; print(kadi.__version__)"`.
+      placeholder: e.g. 2.0.0.dev0 or 1.2.2
+    validations:
+      required: true
+
+  - type: input
+    id: python_version
+    attributes:
+      label: Python Version
+      description: Output of `python --version`.
+      placeholder: e.g. 3.12.16
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Linux
+        - macOS
+        - Windows
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install_method
+    attributes:
+      label: Installation Method
+      options:
+        - uv (uv sync / uv pip)
+        - pip
+        - conda
+        - Editable source install
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: traceability
+    attributes:
+      label: Related Requirement or Use Case (Optional)
+      description: If known, reference an EXIGENCE.md ID (FR-*, CC-*) or USE-CASE.md ID (UC-*).
+      placeholder: e.g. FR-IO-01, UC-1
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: security_check
+    attributes:
+      label: Pre-submission Checklist
+      options:
+        - label: I confirm this report contains no real secrets, API keys, tokens, or personal credentials.
+          required: true
+        - label: I checked existing open issues to avoid duplicates.
+          required: true

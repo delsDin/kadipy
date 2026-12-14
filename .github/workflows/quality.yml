@@ -1,0 +1,309 @@
+name: Quality
+
+on:
+  push:
+    branches: ["main", "refactor/v2.0.0"]
+  pull_request:
+    branches: ["main", "refactor/v2.0.0"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  UV_PROJECT_ENVIRONMENT: .kadi_venv
+  UV_VERSION: "0.11.16"
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  detect-scope:
+    name: "Detect quality scope"
+    runs-on: ubuntu-latest
+    outputs:
+      detected_modules: ${{ steps.scope.outputs.detected_modules }}
+      impacted_modules: ${{ steps.scope.outputs.impacted_modules }}
+      mypy_modules: ${{ steps.scope.outputs.mypy_modules }}
+      ruff_targets: ${{ steps.scope.outputs.ruff_targets }}
+      mypy_targets: ${{ steps.scope.outputs.mypy_targets }}
+      test_targets: ${{ steps.scope.outputs.test_targets }}
+      run_ruff: ${{ steps.scope.outputs.run_ruff }}
+      run_mypy: ${{ steps.scope.outputs.run_mypy }}
+      run_tests: ${{ steps.scope.outputs.run_tests }}
+      run_config_validation: ${{ steps.scope.outputs.run_config_validation }}
+      transversal_changed: ${{ steps.scope.outputs.transversal_changed }}
+      config_changed: ${{ steps.scope.outputs.config_changed }}
+
+    steps:
+      - name: Checkout repository with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Detect modified modules and required checks
+        id: scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE_REF="${{ github.event.pull_request.base.sha }}"
+            HEAD_REF="${{ github.event.pull_request.head.sha }}"
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            BASE_REF="HEAD~1"
+            HEAD_REF="HEAD"
+          else
+            BEFORE_SHA="${{ github.event.before }}"
+            if [ -z "$BEFORE_SHA" ] || [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ]; then
+              BASE_REF="HEAD~1"
+            else
+              BASE_REF="$BEFORE_SHA"
+            fi
+            HEAD_REF="${{ github.sha }}"
+          fi
+          python3 scripts/ci_detect_quality_scope.py \
+            --base "$BASE_REF" \
+            --head "$HEAD_REF" \
+            --github-output "$GITHUB_OUTPUT"
+
+  ruff-targeted:
+    name: "Ruff targeted (blocking)"
+    needs: [detect-scope]
+    if: ${{ needs.detect-scope.outputs.run_ruff == 'true' || needs.detect-scope.outputs.run_config_validation == 'true' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Verify lockfile and sync environment
+        run: |
+          uv lock --check
+          uv sync --locked --group dev --extra geospatial
+
+      - name: Validate configuration and scope detector (when config changed)
+        if: ${{ needs.detect-scope.outputs.run_config_validation == 'true' }}
+        run: |
+          uv run --locked pre-commit validate-config
+          uv run --locked python -c "import pathlib, yaml; [yaml.safe_load(p.read_text(encoding='utf-8')) for p in pathlib.Path('.github/ISSUE_TEMPLATE').glob('*.yml')]"
+          uv run --locked ruff check scripts/ci_detect_quality_scope.py tests/test_ci_quality_scope.py
+          uv run --locked ruff format --check scripts/ci_detect_quality_scope.py tests/test_ci_quality_scope.py
+          uv run --locked python -m pytest tests/test_ci_quality_scope.py -q
+
+      - name: Run targeted Ruff lint and format checks
+        if: ${{ needs.detect-scope.outputs.run_ruff == 'true' }}
+        env:
+          RUFF_TARGETS: ${{ needs.detect-scope.outputs.ruff_targets }}
+        run: |
+          set -euo pipefail
+          read -r -a TARGETS <<< "$RUFF_TARGETS"
+          uv run --locked ruff check "${TARGETS[@]}"
+          uv run --locked ruff format --check "${TARGETS[@]}"
+
+  mypy-targeted:
+    name: "Mypy targeted (blocking)"
+    needs: [detect-scope]
+    if: ${{ needs.detect-scope.outputs.run_mypy == 'true' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Verify lockfile and sync environment
+        run: |
+          uv lock --check
+          uv sync --locked --group dev --extra geospatial
+
+      # Do NOT pass global --strict here: per-module strictness is controlled
+      # by [[tool.mypy.overrides]] in pyproject.toml.
+      - name: Run targeted mypy check
+        env:
+          MYPY_TARGETS: ${{ needs.detect-scope.outputs.mypy_targets }}
+        run: |
+          set -euo pipefail
+          read -r -a TARGETS <<< "$MYPY_TARGETS"
+          uv run --locked mypy "${TARGETS[@]}"
+
+  tests-targeted:
+    name: "Tests targeted (blocking)"
+    needs: [detect-scope]
+    if: ${{ needs.detect-scope.outputs.run_tests == 'true' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Verify lockfile and sync environment
+        run: |
+          uv lock --check
+          uv sync --locked --group dev --extra geospatial
+
+      - name: Run targeted pytest suite
+        env:
+          TEST_TARGETS: ${{ needs.detect-scope.outputs.test_targets }}
+        run: |
+          set -euo pipefail
+          read -r -a TARGETS <<< "$TEST_TARGETS"
+          uv run --locked python -m pytest "${TARGETS[@]}"
+
+  import-linter:
+    name: "Import contracts (blocking)"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Verify lockfile and sync environment
+        run: |
+          uv lock --check
+          uv sync --locked --group dev --extra geospatial
+
+      - name: Check import contracts
+        run: uv run --locked lint-imports
+
+  quality-gate:
+    name: "quality-gate"
+    needs: [detect-scope, ruff-targeted, mypy-targeted, tests-targeted, import-linter]
+    if: always()
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Evaluate required quality jobs
+        env:
+          DETECT_RESULT: ${{ needs.detect-scope.result }}
+          RUFF_RESULT: ${{ needs.ruff-targeted.result }}
+          MYPY_RESULT: ${{ needs.mypy-targeted.result }}
+          TESTS_RESULT: ${{ needs.tests-targeted.result }}
+          IMPORT_LINTER_RESULT: ${{ needs.import-linter.result }}
+          RUN_RUFF: ${{ needs.detect-scope.outputs.run_ruff }}
+          RUN_CONFIG: ${{ needs.detect-scope.outputs.run_config_validation }}
+          RUN_MYPY: ${{ needs.detect-scope.outputs.run_mypy }}
+          RUN_TESTS: ${{ needs.detect-scope.outputs.run_tests }}
+        run: |
+          set -euo pipefail
+          echo "detect-scope: $DETECT_RESULT"
+          echo "ruff-targeted: $RUFF_RESULT (required: run_ruff=$RUN_RUFF, run_config=$RUN_CONFIG)"
+          echo "mypy-targeted: $MYPY_RESULT (required: run_mypy=$RUN_MYPY)"
+          echo "tests-targeted: $TESTS_RESULT (required: run_tests=$RUN_TESTS)"
+          echo "import-linter: $IMPORT_LINTER_RESULT (always required)"
+
+          if [ "$DETECT_RESULT" != "success" ]; then
+            echo "ERROR: detect-scope did not succeed ($DETECT_RESULT)."
+            exit 1
+          fi
+
+          if [ "$IMPORT_LINTER_RESULT" != "success" ]; then
+            echo "ERROR: import-linter did not succeed ($IMPORT_LINTER_RESULT)."
+            exit 1
+          fi
+
+          if [ "$RUN_RUFF" = "true" ] || [ "$RUN_CONFIG" = "true" ]; then
+            if [ "$RUFF_RESULT" != "success" ]; then
+              echo "ERROR: ruff-targeted was required but ended with '$RUFF_RESULT'."
+              exit 1
+            fi
+          fi
+
+          if [ "$RUN_MYPY" = "true" ]; then
+            if [ "$MYPY_RESULT" != "success" ]; then
+              echo "ERROR: mypy-targeted was required but ended with '$MYPY_RESULT'."
+              exit 1
+            fi
+          fi
+
+          if [ "$RUN_TESTS" = "true" ]; then
+            if [ "$TESTS_RESULT" != "success" ]; then
+              echo "ERROR: tests-targeted was required but ended with '$TESTS_RESULT'."
+              exit 1
+            fi
+          fi
+
+          echo "All required incremental quality checks passed."
+
+  quality-global-advisory:
+    name: "Global quality advisory (kadi/)"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Verify lockfile and sync environment
+        run: |
+          uv lock --check
+          uv sync --locked --group dev --extra geospatial
+
+      # Informative only during incremental migration (Phase 1 to Phase 5).
+      # Not part of quality-gate until all modules reach quality_validated.
+      - name: Global Ruff lint advisory (kadi/)
+        continue-on-error: true
+        run: uv run --locked ruff check kadi/
+
+      - name: Global Ruff format advisory (kadi/)
+        continue-on-error: true
+        run: uv run --locked ruff format --check kadi/
+
+      - name: Global mypy strict advisory (kadi/)
+        continue-on-error: true
+        run: uv run --locked mypy --config-file /dev/null --python-version 3.12 --strict --ignore-missing-imports kadi/

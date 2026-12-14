@@ -1,0 +1,76 @@
+name: Feature Request
+description: Propose a new capability or improvement for KadiPy.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for proposing an improvement to KadiPy.
+        Please describe the underlying need and use case clearly. Submitting a proposal starts a review discussion and does not imply automatic acceptance.
+        **Security notice:** Never include real API keys, tokens, or private credentials.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Need to Solve
+      description: Describe the concrete limitation, workflow gap, or agricultural/analytical need.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Capability or Behavior
+      description: Describe the behavior you would like to see (inputs, outputs, constraints).
+    validations:
+      required: true
+
+  - type: textarea
+    id: use_case
+    attributes:
+      label: Use Case and Target Users
+      description: Who would benefit from this feature and in what concrete scenario?
+    validations:
+      required: true
+
+  - type: textarea
+    id: justification
+    attributes:
+      label: Justification and Expected Benefit
+      description: Why is this valuable for KadiPy users? Mention alternatives considered if any.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: module
+    attributes:
+      label: Related Module
+      description: Select the KadiPy module most likely concerned, if known.
+      options:
+        - kadi.io
+        - kadi.processing (legacy kadi.kidas)
+        - kadi.weather
+        - kadi.market
+        - kadi (core / config / cache / exceptions)
+        - Documentation / CI / Packaging
+        - Not sure yet
+    validations:
+      required: true
+
+  - type: input
+    id: traceability
+    attributes:
+      label: Related Requirement or Use Case (Optional)
+      description: If known, reference an EXIGENCE.md ID (FR-*, CC-*) or USE-CASE.md ID (UC-*).
+      placeholder: e.g. FR-WE-10, UC-2
+    validations:
+      required: false
+
+  - type: textarea
+    id: api_impact
+    attributes:
+      label: Constraints and Potential API Impact (Optional)
+      description: Mention any backwards-compatibility, performance, dependency, or scientific-reference constraints.
+    validations:
+      required: false

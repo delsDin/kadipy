@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: KadiPy Documentation
+    url: https://delsDin.github.io/kadipy/
+    about: Read the official KadiPy documentation before opening an issue.
+  - name: Contributing Guide
+    url: https://github.com/delsDin/kadipy/blob/refactor/v2.0.0/CONTRIBUTING.md
+    about: Review KadiPy development, testing, and pull request guidelines.

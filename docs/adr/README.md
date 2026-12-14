@@ -41,3 +41,13 @@ Conformément au plan P0.8 (section 8), `D6` et `D7` restent volontairement au s
   - marquage explicite `experimental=True` et plafond de confiance `0.85` (`FR-MA-53`) ;
   - dépendance de `Market.storage` envers `forecast` (`FR-MA-44`) et politique de stabilité de l'API expérimentale.
 
+---
+
+## 3. Procédure de création et de remplacement d'un ADR
+
+1. Copier [ADR-template.md](./ADR-template.md) sous le nom `ADR-NNNN-titre-en-kebab-case.md` (en incrémentant le numéro séquentiel).
+2. Définir le statut initial à `Proposed` (un ADR `Proposed` ne vaut pas décision approuvée).
+3. Renseigner le contexte, les options comparées, les conséquences, les impacts et les références exactes (`FR-*`, `CC-*`, `UC-*`).
+4. Soumettre la proposition en Pull Request à la revue du mainteneur (`@delsDin`).
+5. Après approbation explicite du mainteneur, passer le statut à `Accepted`, dater la décision et mettre à jour le tableau du registre ci-dessus ainsi que [decision-register.md](../audit/specifications/decision-register.md).
+6. Pour faire évoluer une décision déjà `Accepted`, créer un nouvel ADR qui remplace l'ancien et indiquer `Superseded by ADR-XXXX` dans l'en-tête de l'ancien ADR sans réécrire son historique.

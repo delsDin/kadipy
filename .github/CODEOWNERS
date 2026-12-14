@@ -1,0 +1,36 @@
+# GitHub CODEOWNERS for KadiPy (delsDin/kadipy)
+#
+# Rules are evaluated from top to bottom; the last matching pattern takes precedence.
+# Only real GitHub accounts with write access to this repository may be listed here.
+
+# Default owner for all files in the repository
+* @delsDin
+
+# Governance, agent rules, and project configuration
+/AGENTS.md @delsDin
+/.agents/ @delsDin
+/pyproject.toml @delsDin
+/uv.lock @delsDin
+/environment.yml @delsDin
+/CONTRIBUTING.md @delsDin
+
+# GitHub Actions workflows, templates, and security controls
+/.github/ @delsDin
+/.pre-commit-config.yaml @delsDin
+/.gitleaks.toml @delsDin
+/scripts/ @delsDin
+
+# Normative specifications, ADRs, change requests, and audits
+/docs/adr/ @delsDin
+/docs/changes/ @delsDin
+/docs/specifications/ @delsDin
+/docs/audit/ @delsDin
+
+# Reference datasets, historical v1.2.2 outputs, and independent oracles
+/tests/reference/ @delsDin
+
+# Production source packages (ready for per-domain co-maintainers in future phases)
+/kadi/io/ @delsDin
+/kadi/kidas/ @delsDin
+/kadi/weather/ @delsDin
+/kadi/market/ @delsDin

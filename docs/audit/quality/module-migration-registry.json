@@ -1,0 +1,258 @@
+{
+  "schema_version": 1,
+  "valid_statuses": [
+    "not_started",
+    "in_progress",
+    "quality_validated",
+    "integrated"
+  ],
+  "mypy_enforced_statuses": [
+    "in_progress",
+    "quality_validated",
+    "integrated"
+  ],
+  "config_trigger_paths": [
+    "pyproject.toml",
+    "uv.lock",
+    ".pre-commit-config.yaml",
+    ".gitleaks.toml",
+    ".github/workflows/quality.yml",
+    ".github/workflows/tests.yml",
+    ".github/workflows/secrets-scan.yml",
+    ".github/ISSUE_TEMPLATE",
+    ".github/CODEOWNERS",
+    ".github/pull_request_template.md",
+    "scripts/ci_detect_quality_scope.py",
+    "scripts/validate_commit_msg.py",
+    "docs/audit/quality/module-migration-registry.json"
+  ],
+  "modules": {
+    "kadi.root": {
+      "qualified_name": "kadi",
+      "role": "Package root exports, configuration, caching, and exception hierarchy (transversal).",
+      "paths": [
+        "kadi/__init__.py",
+        "kadi/cache.py",
+        "kadi/config.py",
+        "kadi/exceptions.py"
+      ],
+      "mypy_modules": [
+        "kadi",
+        "kadi.cache",
+        "kadi.config",
+        "kadi.exceptions"
+      ],
+      "internal_dependencies": [
+        "kadi.io",
+        "kadi.kidas",
+        "kadi.market",
+        "kadi.weather"
+      ],
+      "consumers": [
+        "kadi._sources",
+        "kadi._utils",
+        "kadi.io",
+        "kadi.kidas",
+        "kadi.market",
+        "kadi.weather"
+      ],
+      "tests": [
+        "tests/test_cache.py",
+        "tests/test_config.py",
+        "tests/test_root_api.py",
+        "tests/test_issue_200.py",
+        "tests/test_issue_201.py",
+        "tests/test_scrap_fuel.py"
+      ],
+      "transversal": true,
+      "shared": true,
+      "status": "not_started",
+      "baseline": {
+        "ruff_errors": 51,
+        "ruff_format_files_to_reformat": 4,
+        "mypy_strict_status": "legacy_errors_present",
+        "functional_status": "v1.2.2_baseline_passing"
+      }
+    },
+    "kadi._sources": {
+      "qualified_name": "kadi._sources",
+      "role": "Shared internal data source clients (Open-Meteo, CHIRPS, SoilGrids, WFP, exchange rates).",
+      "paths": [
+        "kadi/_sources"
+      ],
+      "mypy_modules": [
+        "kadi._sources",
+        "kadi._sources.*"
+      ],
+      "internal_dependencies": [
+        "kadi.root"
+      ],
+      "consumers": [
+        "kadi.market",
+        "kadi.weather"
+      ],
+      "tests": [
+        "tests/weather",
+        "tests/test_market"
+      ],
+      "transversal": false,
+      "shared": true,
+      "status": "not_started",
+      "baseline": {
+        "ruff_errors": 85,
+        "ruff_format_files_to_reformat": 6,
+        "mypy_strict_status": "legacy_errors_present",
+        "functional_status": "v1.2.2_baseline_passing"
+      }
+    },
+    "kadi._utils": {
+      "qualified_name": "kadi._utils",
+      "role": "Shared internal utilities (coordinates and network helpers).",
+      "paths": [
+        "kadi/_utils"
+      ],
+      "mypy_modules": [
+        "kadi._utils",
+        "kadi._utils.*"
+      ],
+      "internal_dependencies": [
+        "kadi.root"
+      ],
+      "consumers": [
+        "kadi.weather"
+      ],
+      "tests": [
+        "tests/weather"
+      ],
+      "transversal": false,
+      "shared": true,
+      "status": "not_started",
+      "baseline": {
+        "ruff_errors": 21,
+        "ruff_format_files_to_reformat": 2,
+        "mypy_strict_status": "legacy_errors_present",
+        "functional_status": "v1.2.2_baseline_passing"
+      }
+    },
+    "kadi.io": {
+      "qualified_name": "kadi.io",
+      "role": "Input/output readers and writers (ADR-0002; decoupled from internal modules in v2.0.0).",
+      "paths": [
+        "kadi/io"
+      ],
+      "mypy_modules": [
+        "kadi.io",
+        "kadi.io.*"
+      ],
+      "internal_dependencies": [
+        "kadi.kidas"
+      ],
+      "consumers": [
+        "kadi.root"
+      ],
+      "tests": [
+        "tests/test_kidas"
+      ],
+      "transversal": false,
+      "shared": false,
+      "status": "not_started",
+      "baseline": {
+        "ruff_errors": 17,
+        "ruff_format_files_to_reformat": 1,
+        "mypy_strict_status": "legacy_errors_present",
+        "functional_status": "v1.2.2_baseline_passing"
+      }
+    },
+    "kadi.kidas": {
+      "qualified_name": "kadi.kidas",
+      "role": "Legacy v1.2.2 data ingestion and processing package (replaced by kadi.processing in v2.0.0 per ADR-0003).",
+      "paths": [
+        "kadi/kidas"
+      ],
+      "mypy_modules": [
+        "kadi.kidas",
+        "kadi.kidas.*"
+      ],
+      "internal_dependencies": [
+        "kadi.root"
+      ],
+      "consumers": [
+        "kadi.io",
+        "kadi.root"
+      ],
+      "tests": [
+        "tests/test_kidas"
+      ],
+      "transversal": false,
+      "shared": false,
+      "status": "not_started",
+      "baseline": {
+        "ruff_errors": 202,
+        "ruff_format_files_to_reformat": 13,
+        "mypy_strict_status": "legacy_errors_present",
+        "functional_status": "v1.2.2_baseline_passing"
+      }
+    },
+    "kadi.market": {
+      "qualified_name": "kadi.market",
+      "role": "Agricultural market prices, logistics, normalization, and decision support (D7 gate before Phase 5).",
+      "paths": [
+        "kadi/market"
+      ],
+      "mypy_modules": [
+        "kadi.market",
+        "kadi.market.*"
+      ],
+      "internal_dependencies": [
+        "kadi._sources",
+        "kadi.root"
+      ],
+      "consumers": [
+        "kadi.root"
+      ],
+      "tests": [
+        "tests/test_market"
+      ],
+      "transversal": false,
+      "shared": false,
+      "status": "not_started",
+      "baseline": {
+        "ruff_errors": 158,
+        "ruff_format_files_to_reformat": 9,
+        "mypy_strict_status": "legacy_errors_present",
+        "functional_status": "v1.2.2_baseline_passing"
+      }
+    },
+    "kadi.weather": {
+      "qualified_name": "kadi.weather",
+      "role": "Agroclimatology, phenology, hydrology, and risk indicators (D6 gate before Phase 4).",
+      "paths": [
+        "kadi/weather"
+      ],
+      "mypy_modules": [
+        "kadi.weather",
+        "kadi.weather.*"
+      ],
+      "internal_dependencies": [
+        "kadi._sources",
+        "kadi._utils",
+        "kadi.root"
+      ],
+      "consumers": [
+        "kadi.root"
+      ],
+      "tests": [
+        "tests/weather"
+      ],
+      "transversal": false,
+      "shared": false,
+      "status": "not_started",
+      "baseline": {
+        "ruff_errors": 155,
+        "ruff_format_files_to_reformat": 7,
+        "mypy_strict_status": "legacy_errors_present",
+        "functional_status": "v1.2.2_baseline_passing"
+      }
+    }
+  }
+}

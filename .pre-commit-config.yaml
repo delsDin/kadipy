@@ -5,3 +5,47 @@ repos:
       - id: gitleaks
         args: ["--config=.gitleaks.toml", "--redact=100"]
 
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: ^tests/reference/(datasets|outputs)/
+      - id: end-of-file-fixer
+        exclude: ^tests/reference/(datasets|outputs)/
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+      - id: check-added-large-files
+        args: ["--maxkb=1024"]
+        exclude: ^tests/reference/(datasets|outputs)/
+
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: Ruff lint check (pyproject.toml)
+        entry: ruff check
+        language: system
+        types: [python]
+        exclude: ^tests/reference/(datasets|outputs)/
+
+      - id: ruff-format-check
+        name: Ruff format check (pyproject.toml)
+        entry: ruff format --check
+        language: system
+        types: [python]
+        exclude: ^tests/reference/(datasets|outputs)/
+
+      - id: mypy-targeted
+        name: Mypy progressive check (migrated modules)
+        entry: python scripts/ci_detect_quality_scope.py --run-mypy-files
+        language: system
+        types: [python]
+        exclude: ^tests/reference/(datasets|outputs)/
+
+      - id: validate-commit-msg
+        name: Conventional Commits message check
+        entry: python scripts/validate_commit_msg.py
+        language: system
+        stages: [commit-msg]
+        always_run: true
