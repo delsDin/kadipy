@@ -31,7 +31,7 @@ import warnings
 # Version du package
 # ------------------------------------------------------------------
 
-__version__ = "1.2.2"
+__version__ = "2.0.0.dev0"
 
 # ------------------------------------------------------------------
 # Configuration du logger racine de KadiPy
@@ -57,24 +57,24 @@ if not _logger_kadi.handlers:
     _logger_kadi.addHandler(_handler)
 
 # ------------------------------------------------------------------
-# Résolution paresseuse (PEP 562) des exports publics de premier niveau
+# Lazy resolution (PEP 562) of top-level public exports
 #
-# Aucun module métier ou legacy n'est importé au chargement de ``kadi``
-# ni lors de l'import d'un sous-module technique indépendant (CC-07).
+# No domain or legacy module is imported when loading ``kadi`` or
+# when importing an independent technical submodule (CC-07).
 # ------------------------------------------------------------------
 
 _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
-    # Façade météo principale
+    # Main weather facade
     "Weather": ("kadi.weather.session", "Weather"),
-    # Façade marché principale
+    # Main market facade
     "Market": ("kadi.market", "Market"),
-    # Classes de traitement de données (KIDAS)
+    # Data processing classes (KIDAS)
     "Cleaner": ("kadi.kidas", "Cleaner"),
     "Validator": ("kadi.kidas", "Validator"),
     "Normalizer": ("kadi.kidas", "Normalizer"),
     "Cache": ("kadi.kidas", "Cache"),
     "Pipeline": ("kadi.kidas", "Pipeline"),
-    # Classes sources d'ingestion et fonctions d'E/S (module kadi.io)
+    # Ingestion source classes and I/O helpers (kadi.io)
     "Source": ("kadi.io", "Source"),
     "CSVSource": ("kadi.io", "CSVSource"),
     "ExcelSource": ("kadi.io", "ExcelSource"),
@@ -195,19 +195,15 @@ def set_verbosity(level: str = "WARNING") -> None:
 # (uniquement ici, pas dans kadi.io ni kadi.kidas.sources)
 # ------------------------------------------------------------------
 
-# Table des anciens symboles -> nouveau nom
+# Mapping of legacy symbol names to their replacement name
 _DEPRECATED: dict[str, str] = {
-    # Module market (Phase 6)
     "MarketSession": "Market",
-    # Module weather (Phase 5)
     "WeatherSession": "Weather",
-    # Module kidas - classes de traitement (Phase 3)
     "DataCleaner": "Cleaner",
     "DataValidator": "Validator",
     "DataNormalizer": "Normalizer",
     "DataCache": "Cache",
     "DataPipeline": "Pipeline",
-    # Module kidas - sources de données (Phase 2)
     "DataSource": "Source",
     "CSVDataSource": "CSVSource",
     "ExcelDataSource": "ExcelSource",
@@ -218,22 +214,20 @@ _DEPRECATED: dict[str, str] = {
 
 
 def __getattr__(name: str):
-    """
-    Résout paresseusement les exports publics et les anciens noms dépréciés.
+    """Lazily resolve top-level public exports and deprecated legacy aliases.
 
-    Permet d'éviter tout import empressé des modules métier ou legacy lors de
-    ``import kadi`` ou ``import kadi.<sous_module>`` (CC-07), tout en
-    préservant la compatibilité des symboles historiques jusqu'à la fin de la
-    migration.
+    Avoids eager imports of domain or legacy modules during ``import kadi``
+    or ``import kadi.<submodule>`` (CC-07) while preserving legacy root
+    symbols until their scheduled removal.
 
     Args:
-        name (str): Nom du symbole demandé dans ce package.
+        name: Attribute name requested on the ``kadi`` package.
 
     Returns:
-        object: La classe, fonction ou valeur correspondant au symbole.
+        The resolved class, function, or object.
 
     Raises:
-        AttributeError: Si le nom n'existe ni dans l'API officielle ni dans _DEPRECATED.
+        AttributeError: If ``name`` is neither a public export nor a deprecated alias.
     """
     if name in _LAZY_EXPORTS:
         module_path, attr_name = _LAZY_EXPORTS[name]
@@ -249,7 +243,6 @@ def __getattr__(name: str):
         globals()[name] = value
         return value
 
-    # Contrôle de la présence du symbole dans la table des déprécations
     if name in _DEPRECATED:
         new_name = _DEPRECATED[name]
         warnings.warn(
@@ -260,12 +253,11 @@ def __getattr__(name: str):
         )
         return globals()[new_name] if new_name in globals() else __getattr__(new_name)
 
-    # Erreur standard si le symbole est inexistant
     raise AttributeError(
-        f"Le module 'kadi' n'a pas d'attribut '{name}'."
+        f"module 'kadi' has no attribute '{name}'"
     )
 
 
 def __dir__() -> list[str]:
-    """Retourne les attributs publics de premier niveau pour l'introspection."""
+    """Return sorted top-level public attributes for interactive introspection."""
     return sorted(set(globals()) | set(__all__))

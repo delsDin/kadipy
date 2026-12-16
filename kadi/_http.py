@@ -124,6 +124,23 @@ def _strip_sensitive_headers(
     return {k: v for k, v in headers.items() if k.lower() not in REDACT_HEADERS}
 
 
+def _matches_content_type(actual: str | None, expected: str) -> bool:
+    """Return True if ``actual`` MIME media type matches ``expected`` strictly."""
+    if not actual:
+        return False
+    actual_media = actual.split(";", 1)[0].strip().lower()
+    expected_media = expected.split(";", 1)[0].strip().lower()
+    if actual_media == expected_media:
+        return True
+    if expected_media == "application/json":
+        return (
+            actual_media.startswith("application/")
+            and actual_media.endswith("+json")
+            and len(actual_media) > len("application/+json")
+        )
+    return False
+
+
 def _redact_headers(headers: Mapping[str, str] | None) -> dict[str, str]:
     """Return a copy of ``headers`` with sensitive values masked (CC-15)."""
     if not headers:
@@ -373,6 +390,15 @@ class HttpClient:
             next_url = _validate_https_url(urljoin(current_url, location))
             next_origin = _url_origin(next_url)
             if next_origin != current_origin:
+                if method != "GET":
+                    src_host = _safe_host(current_url)
+                    dst_host = _safe_host(next_url)
+                    raise SourceUnavailableError(
+                        f"Cross-origin redirect refused for HTTP {method} request "
+                        f"from '{src_host}' to '{dst_host}'.",
+                        source=src_host,
+                        status_code=response.status_code,
+                    )
                 current_headers = _strip_sensitive_headers(current_headers)
                 current_origin = next_origin
             current_url = next_url
@@ -493,8 +519,9 @@ class HttpClient:
                 )
 
             if expected_content_type is not None:
-                actual_ct = (response.content_type or "").lower()
-                if expected_content_type.lower() not in actual_ct:
+                if not _matches_content_type(
+                    response.content_type, expected_content_type
+                ):
                     raise SourceUnavailableError(
                         f"Unexpected Content-Type '{response.content_type}' from '{host}' "
                         f"(expected '{expected_content_type}').",

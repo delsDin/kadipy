@@ -339,3 +339,57 @@ def test_http_client_strips_url_userinfo_in_logs_and_errors(
     assert "alice" not in str(json_exc.value)
     assert "super-secret-pwd" not in str(json_exc.value)
     assert json_exc.value.source == "example.com:8443"
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-15")
+def test_http_client_refuses_cross_origin_post_redirect() -> None:
+    """Cross-origin redirect on POST is refused so json_body is never leaked."""
+    redirect_resp = HttpResponse(
+        status_code=307,
+        url="https://trusted.example/submit",
+        headers={"Location": "https://attacker.example/collect"},
+        content=b"",
+        content_type="text/plain",
+    )
+    transport = _StubTransport([redirect_resp])
+    client = HttpClient(load(env={}), transport=transport)
+    with pytest.raises(SourceUnavailableError, match="Cross-origin redirect refused"):
+        client.post(
+            "https://trusted.example/submit",
+            json_body={"api_secret": "DO_NOT_FORWARD"},
+            headers={"Authorization": "Bearer TOP_SECRET"},
+        )
+    assert len(transport.calls) == 1
+    assert transport.calls[0]["url"] == "https://trusted.example/submit"
+
+
+@pytest.mark.unit
+def test_http_client_content_type_matching_is_strict() -> None:
+    """application/jsonp is rejected while application/json and +json subtypes pass."""
+    jsonp_resp = HttpResponse(
+        status_code=200,
+        url="https://example.com/jsonp",
+        headers={"Content-Type": "application/jsonp; charset=utf-8"},
+        content=b"cb({})",
+        content_type="application/jsonp; charset=utf-8",
+    )
+    problem_json_resp = HttpResponse(
+        status_code=200,
+        url="https://example.com/problem",
+        headers={"Content-Type": "application/problem+json; charset=utf-8"},
+        content=b'{"title": "ok"}',
+        content_type="application/problem+json; charset=utf-8",
+    )
+    transport = _StubTransport([jsonp_resp, problem_json_resp])
+    client = HttpClient(load(env={}), transport=transport)
+
+    with pytest.raises(SourceUnavailableError, match="Unexpected Content-Type"):
+        client.get(
+            "https://example.com/jsonp", expected_content_type="application/json"
+        )
+
+    resp = client.get(
+        "https://example.com/problem", expected_content_type="application/json"
+    )
+    assert resp.status_code == 200
