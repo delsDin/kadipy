@@ -23,6 +23,7 @@ Accès aux sous-modules :
     >>> from kadi.io import CSVSource, ExcelSource
 """
 
+import importlib
 import logging
 import warnings
 
@@ -56,52 +57,44 @@ if not _logger_kadi.handlers:
     _logger_kadi.addHandler(_handler)
 
 # ------------------------------------------------------------------
-# Imports publics de premier niveau
+# Résolution paresseuse (PEP 562) des exports publics de premier niveau
+#
+# Aucun module métier ou legacy n'est importé au chargement de ``kadi``
+# ni lors de l'import d'un sous-module technique indépendant (CC-07).
 # ------------------------------------------------------------------
 
-# Façade météo principale
-from kadi.weather.session import Weather
-
-# Façade marché principale
-from kadi.market import Market
-
-# Classes de traitement de données (KIDAS)
-from kadi.kidas import (
-    Cleaner,
-    Validator,
-    Normalizer,
-    Cache,
-    Pipeline,
-)
-
-# Classes sources d'ingestion et fonctions d'E/S (module kadi.io)
-from kadi.io import (
-    Source,
-    CSVSource,
-    ExcelSource,
-    JSONSource,
-    APISource,
-    read_csv,
-    read_excel,
-    read_json,
-    read_netcdf,
-    read_api,
-    write_csv,
-    write_excel,
-    write_json,
-    write_netcdf,
-    write_api,
-    write,
-    info,
-    ping,
-)
-
-# Import conditionnel : xarray requis pour NetCDF
-try:
-    from kadi.io import NetCDFSource
-except ImportError:
-    # Pas d'erreur : l'utilisateur sera informé à l'usage
-    NetCDFSource = None  # type: ignore[assignment,misc]
+_LAZY_EXPORTS: dict[str, tuple[str, str]] = {
+    # Façade météo principale
+    "Weather": ("kadi.weather.session", "Weather"),
+    # Façade marché principale
+    "Market": ("kadi.market", "Market"),
+    # Classes de traitement de données (KIDAS)
+    "Cleaner": ("kadi.kidas", "Cleaner"),
+    "Validator": ("kadi.kidas", "Validator"),
+    "Normalizer": ("kadi.kidas", "Normalizer"),
+    "Cache": ("kadi.kidas", "Cache"),
+    "Pipeline": ("kadi.kidas", "Pipeline"),
+    # Classes sources d'ingestion et fonctions d'E/S (module kadi.io)
+    "Source": ("kadi.io", "Source"),
+    "CSVSource": ("kadi.io", "CSVSource"),
+    "ExcelSource": ("kadi.io", "ExcelSource"),
+    "JSONSource": ("kadi.io", "JSONSource"),
+    "NetCDFSource": ("kadi.io", "NetCDFSource"),
+    "APISource": ("kadi.io", "APISource"),
+    "read_csv": ("kadi.io", "read_csv"),
+    "read_excel": ("kadi.io", "read_excel"),
+    "read_json": ("kadi.io", "read_json"),
+    "read_netcdf": ("kadi.io", "read_netcdf"),
+    "read_api": ("kadi.io", "read_api"),
+    "write_csv": ("kadi.io", "write_csv"),
+    "write_excel": ("kadi.io", "write_excel"),
+    "write_json": ("kadi.io", "write_json"),
+    "write_netcdf": ("kadi.io", "write_netcdf"),
+    "write_api": ("kadi.io", "write_api"),
+    "write": ("kadi.io", "write"),
+    "info": ("kadi.io", "info"),
+    "ping": ("kadi.io", "ping"),
+}
 
 # ------------------------------------------------------------------
 # API publique officielle
@@ -202,57 +195,77 @@ def set_verbosity(level: str = "WARNING") -> None:
 # (uniquement ici, pas dans kadi.io ni kadi.kidas.sources)
 # ------------------------------------------------------------------
 
-# Table des anciens symboles -> (nouveau nom, objet cible)
-_DEPRECATED = {
+# Table des anciens symboles -> nouveau nom
+_DEPRECATED: dict[str, str] = {
     # Module market (Phase 6)
-    "MarketSession":  ("Market",    lambda: Market),
+    "MarketSession": "Market",
     # Module weather (Phase 5)
-    "WeatherSession": ("Weather",   lambda: Weather),
+    "WeatherSession": "Weather",
     # Module kidas - classes de traitement (Phase 3)
-    "DataCleaner":    ("Cleaner",   lambda: Cleaner),
-    "DataValidator":  ("Validator", lambda: Validator),
-    "DataNormalizer": ("Normalizer", lambda: Normalizer),
-    "DataCache":      ("Cache",     lambda: Cache),
-    "DataPipeline":   ("Pipeline",  lambda: Pipeline),
+    "DataCleaner": "Cleaner",
+    "DataValidator": "Validator",
+    "DataNormalizer": "Normalizer",
+    "DataCache": "Cache",
+    "DataPipeline": "Pipeline",
     # Module kidas - sources de données (Phase 2)
-    "DataSource":       ("Source",       lambda: Source),
-    "CSVDataSource":    ("CSVSource",    lambda: CSVSource),
-    "ExcelDataSource":  ("ExcelSource",  lambda: ExcelSource),
-    "JSONDataSource":   ("JSONSource",   lambda: JSONSource),
-    "NetCDFDataSource": ("NetCDFSource", lambda: NetCDFSource),
-    "APIDataSource":    ("APISource",    lambda: APISource),
+    "DataSource": "Source",
+    "CSVDataSource": "CSVSource",
+    "ExcelDataSource": "ExcelSource",
+    "JSONDataSource": "JSONSource",
+    "NetCDFDataSource": "NetCDFSource",
+    "APIDataSource": "APISource",
 }
 
 
 def __getattr__(name: str):
     """
-    Intercepte les anciens noms importés depuis le package kadi.
+    Résout paresseusement les exports publics et les anciens noms dépréciés.
 
-    Permet la rétrocompatibilité complète pour les anciens noms de classes.
-    Les anciens noms émettent un DeprecationWarning lors de l'accès.
+    Permet d'éviter tout import empressé des modules métier ou legacy lors de
+    ``import kadi`` ou ``import kadi.<sous_module>`` (CC-07), tout en
+    préservant la compatibilité des symboles historiques jusqu'à la fin de la
+    migration.
 
     Args:
         name (str): Nom du symbole demandé dans ce package.
 
     Returns:
-        object: La classe ou l'objet correspondant au nouveau nom.
+        object: La classe, fonction ou valeur correspondant au symbole.
 
     Raises:
         AttributeError: Si le nom n'existe ni dans l'API officielle ni dans _DEPRECATED.
     """
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        if name == "NetCDFSource":
+            try:
+                module = importlib.import_module(module_path)
+                value = getattr(module, attr_name)
+            except (ImportError, AttributeError):
+                value = None
+        else:
+            module = importlib.import_module(module_path)
+            value = getattr(module, attr_name)
+        globals()[name] = value
+        return value
+
     # Contrôle de la présence du symbole dans la table des déprécations
     if name in _DEPRECATED:
-        # Récupération du nouveau nom et du constructeur associé
-        new_name, factory = _DEPRECATED[name]
+        new_name = _DEPRECATED[name]
         warnings.warn(
             f"kadi.{name} est obsolète et sera supprimé dans KadiPy v2.0. "
             f"Utilisez kadi.{new_name} à la place.",
             category=DeprecationWarning,
             stacklevel=2,
         )
-        return factory()
+        return globals()[new_name] if new_name in globals() else __getattr__(new_name)
 
     # Erreur standard si le symbole est inexistant
     raise AttributeError(
         f"Le module 'kadi' n'a pas d'attribut '{name}'."
     )
+
+
+def __dir__() -> list[str]:
+    """Retourne les attributs publics de premier niveau pour l'introspection."""
+    return sorted(set(globals()) | set(__all__))

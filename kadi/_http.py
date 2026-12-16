@@ -67,7 +67,7 @@ def _validate_https_url(url: str) -> str:
         raise ValidationError("must be a non-empty URL string", argument="url")
     cleaned = url.strip()
     parsed = urlsplit(cleaned)
-    if parsed.scheme.lower() != "https" or not parsed.netloc:
+    if parsed.scheme.lower() != "https" or not parsed.hostname:
         raise ConfigurationError(
             f"Only HTTPS URLs with a valid host are allowed (got scheme '{parsed.scheme or 'none'}').",
             key="url",
@@ -75,16 +75,33 @@ def _validate_https_url(url: str) -> str:
     return cleaned
 
 
-def _sanitize_url_for_log(url: str) -> str:
-    """Return ``url`` with sensitive query parameter values masked (CC-15)."""
+def _safe_host(url: str) -> str:
+    """Return ``host`` or ``host:port`` without embedded URL credentials (CC-15)."""
     parsed = urlsplit(url)
-    if not parsed.query:
-        return url
-    pairs = parse_qsl(parsed.query, keep_blank_values=True)
-    masked = [(k, "***" if k.lower() in _REDACT_QUERY_PARAMS else v) for k, v in pairs]
-    return urlunsplit(
-        (parsed.scheme, parsed.netloc, parsed.path, urlencode(masked), "")
-    )
+    hostname = parsed.hostname
+    if not hostname:
+        return "<unknown-host>"
+    host_display = f"[{hostname}]" if ":" in hostname else hostname
+    try:
+        port = parsed.port
+    except ValueError:
+        return host_display
+    return f"{host_display}:{port}" if port is not None else host_display
+
+
+def _sanitize_url_for_log(url: str) -> str:
+    """Return ``url`` with embedded credentials removed and sensitive query params masked (CC-15)."""
+    parsed = urlsplit(url)
+    safe_netloc = _safe_host(url) if parsed.hostname else ""
+    if parsed.query:
+        pairs = parse_qsl(parsed.query, keep_blank_values=True)
+        masked = [
+            (k, "***" if k.lower() in _REDACT_QUERY_PARAMS else v) for k, v in pairs
+        ]
+        safe_query = urlencode(masked)
+    else:
+        safe_query = ""
+    return urlunsplit((parsed.scheme, safe_netloc, parsed.path, safe_query, ""))
 
 
 def _url_origin(url: str) -> tuple[str, str, int]:
@@ -135,7 +152,7 @@ class HttpResponse:
         try:
             return json.loads(self.content.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            host = urlsplit(self.url).netloc or self.url
+            host = _safe_host(self.url)
             raise SourceUnavailableError(
                 f"Malformed JSON response from '{host}'.",
                 source=host,
@@ -361,7 +378,7 @@ class HttpClient:
             current_url = next_url
             current_params = None
 
-        host = urlsplit(current_url).netloc or current_url
+        host = _safe_host(current_url)
         raise SourceUnavailableError(
             f"Too many redirects (>{_MAX_REDIRECTS}) from '{host}'.",
             source=host,
@@ -390,7 +407,7 @@ class HttpClient:
         ):
             raise ValidationError("must be a finite number > 0", argument="timeout_s")
 
-        host = urlsplit(validated_url).netloc
+        host = _safe_host(validated_url)
         safe_url = _sanitize_url_for_log(validated_url)
         safe_headers = _redact_headers(headers)
         max_retries = self._settings.http_max_retries if method == "GET" else 0

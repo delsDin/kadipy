@@ -300,3 +300,42 @@ def test_http_client_redacts_secrets_in_logs(caplog: pytest.LogCaptureFixture) -
     assert "SECRET_HAPI_123" not in combined
     assert "TOP_SECRET_JWT" not in combined
     assert "***" in combined
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-15")
+def test_http_client_strips_url_userinfo_in_logs_and_errors(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Embedded URL credentials (userinfo) never leak into logs or SourceUnavailableError."""
+    err_resp = HttpResponse(
+        status_code=500,
+        url="https://alice:super-secret-pwd@example.com:8443/api",
+        headers={"Content-Type": "application/json"},
+        content=b"not-json",
+        content_type="application/json",
+    )
+    transport = _StubTransport([err_resp])
+    client = HttpClient(
+        load(env={}, overrides={"http_max_retries": 0}),
+        transport=transport,
+    )
+    with (
+        caplog.at_level(logging.DEBUG, logger="kadi"),
+        pytest.raises(SourceUnavailableError) as exc_info,
+    ):
+        client.get("https://alice:super-secret-pwd@example.com:8443/api")
+
+    combined = "\n".join(rec.getMessage() for rec in caplog.records)
+    assert "alice" not in combined
+    assert "super-secret-pwd" not in combined
+    assert "example.com:8443/api" in combined
+    assert "alice" not in str(exc_info.value)
+    assert "super-secret-pwd" not in str(exc_info.value)
+    assert exc_info.value.source == "example.com:8443"
+
+    with pytest.raises(SourceUnavailableError) as json_exc:
+        err_resp.json()
+    assert "alice" not in str(json_exc.value)
+    assert "super-secret-pwd" not in str(json_exc.value)
+    assert json_exc.value.source == "example.com:8443"

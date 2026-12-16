@@ -115,9 +115,11 @@ Le registre de migration identifie encore des éléments historiques tels que `k
 Pour éviter de casser les modules non encore migrés :
 
 - inventorier les imports existants avant toute modification ;
-- ne pas remplacer massivement les imports des modules métier ;
+- ne pas remplacer massivement les imports des modules métier sans autorisation explicite du mainteneur ;
 - ne pas supprimer `kadi.exceptions` ou d'autres éléments historiques dans cette tâche sans décision explicite ;
 - ne pas ajouter de shim de compatibilité non prévu par les décisions acceptées ;
+
+> **Décision transitoire approuvée par le mainteneur (2026-12-16) :** afin de garantir un découplage strict et sans shim entre les 5 modules du socle (`kadi.errors`, `kadi.config`, `kadi.cache`, `kadi._http`, `kadi._types`) et les anciens composants v1.2.2 déplacés dans `kadi._legacy`, le mainteneur a explicitement autorisé la redirection mécanique des imports de `kadi._sources/*`, `kadi/weather/*`, `kadi/market/*` et de leurs tests historiques vers `kadi._legacy.config` et `kadi._legacy.cache`, sans aucune modification de logique métier. Cette isolation est verrouillée par le contrat `import-linter` `core-foundation-must-not-import-domain-modules`.
 - documenter les éventuelles coexistences temporaires entre composants historiques et nouveaux composants ;
 - ne pas laisser les nouveaux composants dépendre des modules historiques si le contrat cible ne l'autorise pas.
 

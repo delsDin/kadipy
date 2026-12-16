@@ -72,10 +72,10 @@ def test_importing_core_modules_creates_no_files_or_dirs(tmp_path: Path) -> None
 @pytest.mark.security
 @pytest.mark.requirement("CC-07")
 def test_importing_core_modules_does_not_read_env_vars() -> None:
-    """Importing or reloading the 5 core modules must not read os.environ (CC-07)."""
+    """Cold-importing kadi and the 5 core modules must not read os.environ or load legacy modules (CC-07)."""
     code = (
-        "import importlib, os\n"
-        "import kadi.errors, kadi.config, kadi.cache, kadi._http, kadi._types\n"
+        "import os, sys\n"
+        "import pandas, requests  # pre-import third-party dependencies\n"
         "reads = []\n"
         "orig_get = os.environ.get\n"
         "orig_getitem = os.environ.__class__.__getitem__\n"
@@ -87,9 +87,11 @@ def test_importing_core_modules_does_not_read_env_vars() -> None:
         "    return orig_getitem(self, key)\n"
         "os.environ.get = spy_get\n"
         "os.environ.__class__.__getitem__ = spy_getitem\n"
-        "for mod in (kadi.errors, kadi._types, kadi.config, kadi._http, kadi.cache):\n"
-        "    importlib.reload(mod)\n"
-        "assert not reads, f'Unexpected env reads during core module load: {reads}'\n"
+        "import kadi\n"
+        "import kadi.errors, kadi._types, kadi.config, kadi._http, kadi.cache\n"
+        "assert not reads, f'Unexpected env reads during cold core import: {reads}'\n"
+        "forbidden = [m for m in sys.modules if m.startswith(('kadi._legacy', 'kadi.weather', 'kadi.market', 'kadi.io', 'kadi.kidas'))]\n"
+        "assert not forbidden, f'Eager legacy/domain modules loaded on cold import: {forbidden}'\n"
         "print('NO_ENV_READS_OK')\n"
     )
     proc = subprocess.run(
