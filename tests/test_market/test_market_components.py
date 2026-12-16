@@ -341,7 +341,7 @@ def test_market_coordonnees_valides_extremes():
 
 def test_market_bornes_gps_issues_de_config():
     """Vérifie que les constantes GPS du module market correspondent à CONFIG."""
-    from kadi.config import CONFIG
+    from kadi._legacy.config import CONFIG
     from kadi.market import _LAT_MIN, _LAT_MAX, _LON_MIN, _LON_MAX
 
     # Lecture de la source de vérité
@@ -571,7 +571,7 @@ def test_erreur_401_pas_de_retry():
 
 def test_coefficients_depuis_config():
     """Teste que le module logistique utilise bien les coefficients de config.py."""
-    from kadi.config import CONFIG
+    from kadi._legacy.config import CONFIG
 
     logistique_cfg = CONFIG.get("logistics", {})
     # Vérification que les clés essentielles sont présentes dans la config
@@ -1224,4 +1224,3 @@ def test_forecasting_predict_respecte_jours_calendaires(spacing):
         "maize", "cotonou", ahead=7, hist=history
     )
     assert result["predicted_price"] == pytest.approx(100.0 + offsets[-1] + 7.0)
-

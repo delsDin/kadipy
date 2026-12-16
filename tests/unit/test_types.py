@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import FrozenInstanceError
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
@@ -32,6 +32,15 @@ def test_provenance_entry_valid_and_invariants() -> None:
             simulated=False,
             fetched_at_utc=datetime(2026, 5, 15, 12, 0),
         )
+
+    # Non-UTC timezone-aware timestamp must be normalized to UTC (CC-12).
+    wat_tz = timezone(timedelta(hours=1))
+    wat_ts = datetime(2026, 5, 15, 13, 0, tzinfo=wat_tz)
+    normalized = ProvenanceEntry(
+        source="open-meteo", simulated=False, fetched_at_utc=wat_ts
+    )
+    assert normalized.fetched_at_utc.tzinfo == UTC
+    assert normalized.fetched_at_utc == datetime(2026, 5, 15, 12, 0, tzinfo=UTC)
 
 
 @pytest.mark.unit

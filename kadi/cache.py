@@ -21,15 +21,10 @@ from typing import Literal, cast
 
 import pandas as pd
 
-# Transitional legacy re-exports from kadi._legacy.cache for unmigrated v1.2.2
-# modules (weather/data.py, tests/test_cache.py). Remove before v2.0.0 (ADR-0004).
-from kadi._legacy import cache as _legacy_cache
-from kadi._legacy.config import CACHE_DB
 from kadi._types import ProvenanceEntry
-from kadi.errors import SourceUnavailableError, ValidationError
+from kadi.errors import ConfigurationError, SourceUnavailableError, ValidationError
 
 __all__ = [
-    "CACHE_DB",
     "CacheEntry",
     "CachePayload",
     "CacheStats",
@@ -38,8 +33,6 @@ __all__ = [
     "JsonValue",
     "PayloadKind",
     "build_cache_key",
-    "get_connection",
-    "init_db",
 ]
 
 logger = logging.getLogger("kadi")
@@ -50,16 +43,6 @@ type JsonValue = JsonScalar | list[JsonValue] | dict[str, JsonValue]
 type CachePayload = pd.DataFrame | JsonValue
 
 _BUSY_TIMEOUT_MS = 5000
-
-
-def get_connection() -> sqlite3.Connection:
-    """Transitional v1.2.2 helper delegating to ``kadi._legacy.cache``."""
-    return _legacy_cache.get_connection(db_path=CACHE_DB)
-
-
-def init_db() -> None:
-    """Transitional v1.2.2 helper delegating to ``kadi._legacy.cache``."""
-    _legacy_cache.init_db(db_path=CACHE_DB)
 
 
 @dataclass(frozen=True, slots=True)
@@ -286,19 +269,21 @@ class CacheStore:
             return None
 
         now = self._now_utc()
-        expires_raw: str | None = row["expires_at_utc"]
-        expires_at = (
-            datetime.fromisoformat(expires_raw) if expires_raw is not None else None
-        )
-        if expires_at is not None and now >= expires_at:
-            self.delete(clean_ns, clean_key)
-            return None
-
-        if row["schema_version"] != clean_schema:
-            self.delete(clean_ns, clean_key)
-            return None
-
         try:
+            expires_raw: str | None = row["expires_at_utc"]
+            expires_at = (
+                datetime.fromisoformat(expires_raw) if expires_raw is not None else None
+            )
+            if expires_at is not None and expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=UTC)
+            if expires_at is not None and now >= expires_at:
+                self.delete(clean_ns, clean_key)
+                return None
+
+            if row["schema_version"] != clean_schema:
+                self.delete(clean_ns, clean_key)
+                return None
+
             payload = _deserialize_payload(
                 row["payload_kind"],
                 row["serialization_format"],
@@ -312,8 +297,17 @@ class CacheStore:
                 ),
             )
             created_at = datetime.fromisoformat(str(row["created_at_utc"]))
+        except ImportError as exc:
+            # Missing optional dependency (e.g. pyarrow for an Arrow IPC entry)
+            # is NOT data corruption: keep the entry intact and raise explicitly.
+            raise ConfigurationError(
+                "Unable to deserialize Arrow IPC cache entry because 'pyarrow' "
+                "is not installed.",
+                key="pyarrow",
+                extra="cache",
+            ) from exc
         except Exception as exc:
-            # D-CACHE-02: corrupted individual entry -> warn, remove, return None.
+            # D-CACHE-02: corrupted entry (payload or metadata) -> warn, remove, return None.
             logger.warning(
                 "Corrupted cache entry (%s/%s) removed: %s",
                 clean_ns,

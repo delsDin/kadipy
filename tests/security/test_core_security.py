@@ -71,6 +71,39 @@ def test_importing_core_modules_creates_no_files_or_dirs(tmp_path: Path) -> None
 
 @pytest.mark.security
 @pytest.mark.requirement("CC-07")
+def test_importing_core_modules_does_not_read_env_vars() -> None:
+    """Importing or reloading the 5 core modules must not read os.environ (CC-07)."""
+    code = (
+        "import importlib, os\n"
+        "import kadi.errors, kadi.config, kadi.cache, kadi._http, kadi._types\n"
+        "reads = []\n"
+        "orig_get = os.environ.get\n"
+        "orig_getitem = os.environ.__class__.__getitem__\n"
+        "def spy_get(key, default=None):\n"
+        "    reads.append(key)\n"
+        "    return orig_get(key, default)\n"
+        "def spy_getitem(self, key):\n"
+        "    reads.append(key)\n"
+        "    return orig_getitem(self, key)\n"
+        "os.environ.get = spy_get\n"
+        "os.environ.__class__.__getitem__ = spy_getitem\n"
+        "for mod in (kadi.errors, kadi._types, kadi.config, kadi._http, kadi.cache):\n"
+        "    importlib.reload(mod)\n"
+        "assert not reads, f'Unexpected env reads during core module load: {reads}'\n"
+        "print('NO_ENV_READS_OK')\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "NO_ENV_READS_OK" in proc.stdout
+
+
+@pytest.mark.security
+@pytest.mark.requirement("CC-07")
 def test_importing_kadi_root_creates_no_kadi_dir(tmp_path: Path) -> None:
     """Importing top-level kadi in an isolated HOME must not create ~/.kadi."""
     fake_home = tmp_path / "isolated_home_root"

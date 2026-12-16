@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import builtins
 import logging
 import sqlite3
 from datetime import UTC, datetime, timedelta
@@ -12,7 +13,7 @@ import pytest
 
 from kadi._types import ProvenanceEntry
 from kadi.cache import CacheStore, build_cache_key
-from kadi.errors import ValidationError
+from kadi.errors import ConfigurationError, ValidationError
 
 
 @pytest.mark.unit
@@ -127,6 +128,76 @@ def test_cache_store_corrupted_entry_recovers_as_miss(
             "Corrupted cache entry" in rec.getMessage() for rec in caplog.records
         )
         assert store.stats().total_entries == 0
+
+
+@pytest.mark.unit
+def test_cache_store_corrupted_expires_at_recovers_as_miss(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A corrupted expires_at_utc timestamp logs WARNING, removes row, and returns None."""
+    ts = datetime(2026, 6, 1, 10, 0, tzinfo=UTC)
+    db_path = tmp_path / "cache.db"
+    prov = ProvenanceEntry(source="test", simulated=False, fetched_at_utc=ts)
+
+    with CacheStore(db_path, clock=lambda: ts) as store:
+        store.set(
+            "ns", "bad_exp", {"ok": 1}, schema_version="v1", provenance=prov, ttl_s=300
+        )
+        with sqlite3.connect(db_path) as raw_conn:
+            raw_conn.execute(
+                "UPDATE kadi_cache_entries SET expires_at_utc = 'not-an-iso-date' "
+                "WHERE cache_key = 'bad_exp'"
+            )
+            raw_conn.commit()
+
+        with caplog.at_level(logging.WARNING, logger="kadi"):
+            result = store.get("ns", "bad_exp", expected_schema_version="v1")
+        assert result is None
+        assert any(
+            "Corrupted cache entry" in rec.getMessage() for rec in caplog.records
+        )
+        assert store.stats().total_entries == 0
+
+
+@pytest.mark.unit
+def test_cache_store_arrow_ipc_without_pyarrow_preserves_entry_and_raises_config_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Reading an arrow_ipc entry without pyarrow raises ConfigurationError without deleting it."""
+    ts = datetime(2026, 6, 1, 10, 0, tzinfo=UTC)
+    db_path = tmp_path / "cache.db"
+    prov = ProvenanceEntry(source="test", simulated=False, fetched_at_utc=ts)
+
+    with CacheStore(db_path, clock=lambda: ts) as store:
+        store.set(
+            "ns",
+            "arrow_entry",
+            pd.DataFrame({"a": [1, 2]}),
+            schema_version="v1",
+            provenance=prov,
+            ttl_s=300,
+        )
+        with sqlite3.connect(db_path) as raw_conn:
+            raw_conn.execute(
+                "UPDATE kadi_cache_entries SET serialization_format = 'arrow_ipc' "
+                "WHERE cache_key = 'arrow_entry'"
+            )
+            raw_conn.commit()
+
+        real_import = builtins.__import__
+
+        def block_pyarrow(name: str, *args: object, **kwargs: object) -> object:
+            if name == "pyarrow" or name.startswith("pyarrow."):
+                raise ImportError("No module named 'pyarrow'")
+            return real_import(name, *args, **kwargs)
+
+        monkeypatch.setattr(builtins, "__import__", block_pyarrow)
+
+        with pytest.raises(ConfigurationError) as exc_info:
+            store.get("ns", "arrow_entry", expected_schema_version="v1")
+        assert exc_info.value.key == "pyarrow"
+        assert exc_info.value.extra == "cache"
+        assert store.stats().total_entries == 1
 
 
 @pytest.mark.unit

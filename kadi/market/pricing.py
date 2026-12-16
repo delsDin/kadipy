@@ -15,7 +15,7 @@ from kadi.market._normalization import (
     _normalize_unit,
     get_container_weight_kg,
 )
-from kadi.config import EXCHANGE_RATES as _EXCHANGE_RATES_FALLBACK
+from kadi._legacy.config import EXCHANGE_RATES as _EXCHANGE_RATES_FALLBACK
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +99,7 @@ class Pricing:
             exchange = kwargs.pop("exchange_client")
         if "simulated" in kwargs:
             sim = kwargs.pop("simulated")
-        
+
         # Instance du client WFP DataBridges
         self.client = wfp
 
@@ -149,7 +149,7 @@ class Pricing:
                 stacklevel=2,
             )
             return getattr(self, new_name)
-        raise AttributeError(f"'Pricing' n'a pas d'attribut '{name}'.") 
+        raise AttributeError(f"'Pricing' n'a pas d'attribut '{name}'.")
 
     def fetch(
         self,

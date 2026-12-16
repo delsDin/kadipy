@@ -11,7 +11,7 @@ from typing import Optional, Union
 
 import pandas as pd
 
-from kadi.config import CONFIG
+from kadi._legacy.config import CONFIG
 from .location import Location
 from .data import WeatherLoader
 from .phenology import Phenology

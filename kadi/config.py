@@ -6,7 +6,6 @@ Call :func:`load` explicitly to resolve and validate a :class:`Settings` instanc
 
 from __future__ import annotations
 
-import importlib
 import math
 import os
 import tomllib
@@ -15,42 +14,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, cast
 
-# Transitional re-exports from kadi._legacy.config for unmigrated v1.2.2 modules
-# (weather, market, _sources). Remove completely before v2.0.0 release (ADR-0004).
-import kadi._legacy.config as _legacy_config_mod
 from kadi.errors import ConfigurationError
 
-_legacy_config_mod = importlib.reload(_legacy_config_mod)
-CACHE_DB = _legacy_config_mod.CACHE_DB
-CACHE_DB_BACKUP = _legacy_config_mod.CACHE_DB_BACKUP
-CACHE_DIR = _legacy_config_mod.CACHE_DIR
-CHIRPS_BASE_URL = _legacy_config_mod.CHIRPS_BASE_URL
-CONFIG = _legacy_config_mod.CONFIG
-EXCHANGE_RATES = _legacy_config_mod.EXCHANGE_RATES
-FRANKFURTER_API_URL = _legacy_config_mod.FRANKFURTER_API_URL
-HAPI_API_URL = _legacy_config_mod.HAPI_API_URL
-HAPI_APP_IDENTIFIER = _legacy_config_mod.HAPI_APP_IDENTIFIER
-LOG_DIR = _legacy_config_mod.LOG_DIR
-LOG_FILE = _legacy_config_mod.LOG_FILE
-MODELS_DIR = _legacy_config_mod.MODELS_DIR
-OPENMETEO_API_URL = _legacy_config_mod.OPENMETEO_API_URL
-WFP_VAM_API_URL = _legacy_config_mod.WFP_VAM_API_URL
-
 __all__ = [
-    "CACHE_DB",
-    "CACHE_DB_BACKUP",
-    "CACHE_DIR",
-    "CHIRPS_BASE_URL",
-    "CONFIG",
-    "EXCHANGE_RATES",
-    "FRANKFURTER_API_URL",
-    "HAPI_API_URL",
-    "HAPI_APP_IDENTIFIER",
-    "LOG_DIR",
-    "LOG_FILE",
-    "MODELS_DIR",
-    "OPENMETEO_API_URL",
-    "WFP_VAM_API_URL",
     "LogLevel",
     "Settings",
     "load",

@@ -7,7 +7,7 @@ Module-specific structures stay in their owning module.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Protocol, runtime_checkable
 
 __all__ = [
@@ -39,11 +39,12 @@ class ProvenanceEntry:
     fetched_at_utc: datetime
 
     def __post_init__(self) -> None:
-        """Validate provenance invariants."""
+        """Validate provenance invariants and normalize timestamp to UTC (CC-12)."""
         if not self.source.strip():
             raise ValueError("ProvenanceEntry.source must be a non-empty string.")
         if self.fetched_at_utc.tzinfo is None:
             raise ValueError("ProvenanceEntry.fetched_at_utc must be timezone-aware.")
+        object.__setattr__(self, "fetched_at_utc", self.fetched_at_utc.astimezone(UTC))
 
 
 @dataclass(frozen=True, slots=True)

@@ -81,6 +81,75 @@ def test_http_client_blocks_https_to_http_redirect() -> None:
 
 
 @pytest.mark.unit
+@pytest.mark.security
+@pytest.mark.requirement("CC-15")
+def test_http_client_strips_sensitive_headers_on_cross_origin_redirect() -> None:
+    """Cross-origin HTTPS redirect strips Authorization/Cookie/X-API-Key headers."""
+    redirect_resp = HttpResponse(
+        status_code=302,
+        url="https://trusted.example/start",
+        headers={"Location": "https://other-host.example/final"},
+        content=b"",
+        content_type="text/plain",
+    )
+    final_resp = HttpResponse(
+        status_code=200,
+        url="https://other-host.example/final",
+        headers={"Content-Type": "application/json"},
+        content=b"{}",
+        content_type="application/json",
+    )
+    transport = _StubTransport([redirect_resp, final_resp])
+    client = HttpClient(load(env={}), transport=transport)
+    client.get(
+        "https://trusted.example/start",
+        headers={
+            "Authorization": "Bearer TOP_SECRET",
+            "Cookie": "session=abc",
+            "X-API-Key": "secret-key",
+            "Accept": "application/json",
+        },
+    )
+    assert len(transport.calls) == 2
+    second_headers = transport.calls[1]["headers"]
+    assert isinstance(second_headers, dict)
+    assert "Authorization" not in second_headers
+    assert "Cookie" not in second_headers
+    assert "X-API-Key" not in second_headers
+    assert second_headers.get("Accept") == "application/json"
+
+
+@pytest.mark.unit
+@pytest.mark.security
+def test_http_client_preserves_headers_on_same_origin_redirect() -> None:
+    """Same-origin HTTPS redirect keeps Authorization header."""
+    redirect_resp = HttpResponse(
+        status_code=301,
+        url="https://trusted.example/old",
+        headers={"Location": "/new"},
+        content=b"",
+        content_type="text/plain",
+    )
+    final_resp = HttpResponse(
+        status_code=200,
+        url="https://trusted.example/new",
+        headers={"Content-Type": "application/json"},
+        content=b"{}",
+        content_type="application/json",
+    )
+    transport = _StubTransport([redirect_resp, final_resp])
+    client = HttpClient(load(env={}), transport=transport)
+    client.get(
+        "https://trusted.example/old",
+        headers={"Authorization": "Bearer SAME_ORIGIN_TOKEN"},
+    )
+    assert len(transport.calls) == 2
+    second_headers = transport.calls[1]["headers"]
+    assert isinstance(second_headers, dict)
+    assert second_headers.get("Authorization") == "Bearer SAME_ORIGIN_TOKEN"
+
+
+@pytest.mark.unit
 @pytest.mark.requirement("CC-09")
 def test_http_client_uses_default_and_override_timeout() -> None:
     """Timeout defaults to Settings.http_timeout_s and can be overridden per call."""

@@ -14,7 +14,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from kadi._sources.exchange_client import ExchangeRateClient
-from kadi.config import EXCHANGE_RATES
+from kadi._legacy.config import EXCHANGE_RATES
 
 
 # Réponse JSON simulée de l'API Frankfurter pour XOF/USD

@@ -16,7 +16,7 @@ from typing import Optional
 import requests
 
 # Import des URLs et taux de repli depuis la configuration centrale
-from kadi.config import EXCHANGE_RATES, FRANKFURTER_API_URL
+from kadi._legacy.config import EXCHANGE_RATES, FRANKFURTER_API_URL
 
 # Durée de vie du cache en mémoire : 24 heures par défaut
 _TTL_SECONDES_DEFAULT = 24 * 3600

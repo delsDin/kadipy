@@ -7,8 +7,8 @@ surchargent correctement les valeurs au moment de l'import.
 
 import importlib
 
-import kadi.config as config_module
-from kadi.config import (
+import kadi._legacy.config as config_module
+from kadi._legacy.config import (
     CACHE_DB,
     CACHE_DIR,
     CONFIG,

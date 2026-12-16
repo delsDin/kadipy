@@ -87,6 +87,26 @@ def _sanitize_url_for_log(url: str) -> str:
     )
 
 
+def _url_origin(url: str) -> tuple[str, str, int]:
+    """Return normalized ``(scheme, hostname, port)`` for redirect origin checks."""
+    parsed = urlsplit(url)
+    scheme = parsed.scheme.lower()
+    host = (parsed.hostname or "").lower()
+    port = (
+        parsed.port if parsed.port is not None else (443 if scheme == "https" else 80)
+    )
+    return (scheme, host, port)
+
+
+def _strip_sensitive_headers(
+    headers: Mapping[str, str] | None,
+) -> dict[str, str] | None:
+    """Drop authentication and cookie headers before cross-origin redirects."""
+    if headers is None:
+        return None
+    return {k: v for k, v in headers.items() if k.lower() not in REDACT_HEADERS}
+
+
 def _redact_headers(headers: Mapping[str, str] | None) -> dict[str, str]:
     """Return a copy of ``headers`` with sensitive values masked (CC-15)."""
     if not headers:
@@ -305,9 +325,11 @@ class HttpClient:
         json_body: JsonValue,
         timeout_s: float,
     ) -> HttpResponse:
-        """Send a request while enforcing HTTPS on every redirect hop (CC-08)."""
+        """Send a request enforcing HTTPS and stripping secrets on cross-origin redirects."""
         current_url = _validate_https_url(url)
+        current_origin = _url_origin(current_url)
         current_params = params
+        current_headers = headers
         for _hop in range(_MAX_REDIRECTS + 1):
             if self._rate_limiter is not None:
                 self._rate_limiter.acquire()
@@ -315,7 +337,7 @@ class HttpClient:
                 method,
                 current_url,
                 params=current_params,
-                headers=headers,
+                headers=current_headers,
                 json_body=json_body,
                 timeout_s=timeout_s,
                 allow_redirects=False,
@@ -331,8 +353,12 @@ class HttpClient:
             if not location:
                 return response
 
-            next_url = urljoin(current_url, location)
-            current_url = _validate_https_url(next_url)
+            next_url = _validate_https_url(urljoin(current_url, location))
+            next_origin = _url_origin(next_url)
+            if next_origin != current_origin:
+                current_headers = _strip_sensitive_headers(current_headers)
+                current_origin = next_origin
+            current_url = next_url
             current_params = None
 
         host = urlsplit(current_url).netloc or current_url

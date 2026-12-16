@@ -292,7 +292,7 @@ forbidden_modules = [
 
 [[tool.importlinter.contracts]]
 id = "core-foundation-must-not-import-domain-modules"
-name = "Core foundation modules must not import domain modules"
+name = "Core foundation modules must not import domain or legacy modules"
 type = "forbidden"
 source_modules = [
     "kadi.errors",
@@ -302,6 +302,7 @@ source_modules = [
     "kadi._types",
 ]
 forbidden_modules = [
+    "kadi._legacy",
     "kadi.io",
     "kadi.kidas",
     "kadi.weather",

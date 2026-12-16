@@ -59,9 +59,7 @@
         "tests/unit/test_types.py",
         "tests/unit/test_http.py",
         "tests/unit/test_cache_v2.py",
-        "tests/security/test_core_security.py",
-        "tests/test_config.py",
-        "tests/test_cache.py"
+        "tests/security/test_core_security.py"
       ],
       "transversal": false,
       "shared": true,
@@ -87,7 +85,9 @@
         "kadi.root"
       ],
       "consumers": [
-        "kadi.core"
+        "kadi._sources",
+        "kadi.market",
+        "kadi.weather"
       ],
       "tests": [
         "tests/test_config.py",
