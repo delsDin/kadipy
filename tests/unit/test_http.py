@@ -1,0 +1,233 @@
+"""Unit tests for kadi._http HTTPS enforcement, retries, backoff, and rate limiting."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Mapping
+
+import pytest
+import requests
+
+from kadi._http import HttpClient, HttpResponse, JsonValue, RateLimiter
+from kadi.config import load
+from kadi.errors import ConfigurationError, SourceUnavailableError, ValidationError
+
+
+class _StubTransport:
+    """Deterministic injectable HttpTransport for unit testing."""
+
+    def __init__(self, responses: list[HttpResponse | Exception]) -> None:
+        self._responses = list(responses)
+        self.calls: list[dict[str, object]] = []
+
+    def send(
+        self,
+        method: str,
+        url: str,
+        *,
+        params: Mapping[str, str] | None = None,
+        headers: Mapping[str, str] | None = None,
+        json_body: JsonValue = None,
+        timeout_s: float,
+        allow_redirects: bool = False,
+    ) -> HttpResponse:
+        self.calls.append(
+            {
+                "method": method,
+                "url": url,
+                "params": params,
+                "headers": headers,
+                "json_body": json_body,
+                "timeout_s": timeout_s,
+                "allow_redirects": allow_redirects,
+            }
+        )
+        outcome = self._responses.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-08")
+@pytest.mark.parametrize(
+    "bad_url", ["http://example.com/api", "ftp://example.com/a", "example.com"]
+)
+def test_http_client_refuses_non_https_urls(bad_url: str) -> None:
+    """Non-HTTPS URLs are rejected with ConfigurationError before any network call."""
+    transport = _StubTransport([])
+    client = HttpClient(load(env={}), transport=transport)
+    with pytest.raises(ConfigurationError):
+        client.get(bad_url)
+    assert transport.calls == []
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-08")
+def test_http_client_blocks_https_to_http_redirect() -> None:
+    """A redirect from HTTPS to HTTP raises ConfigurationError."""
+    redirect_resp = HttpResponse(
+        status_code=302,
+        url="https://example.com/start",
+        headers={"Location": "http://insecure.example.com/next"},
+        content=b"",
+        content_type="text/plain",
+    )
+    transport = _StubTransport([redirect_resp])
+    client = HttpClient(load(env={}), transport=transport)
+    with pytest.raises(ConfigurationError):
+        client.get("https://example.com/start")
+    assert len(transport.calls) == 1
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-09")
+def test_http_client_uses_default_and_override_timeout() -> None:
+    """Timeout defaults to Settings.http_timeout_s and can be overridden per call."""
+    ok_resp = HttpResponse(
+        status_code=200,
+        url="https://example.com/data",
+        headers={"Content-Type": "application/json"},
+        content=b'{"ok": true}',
+        content_type="application/json",
+    )
+    transport = _StubTransport([ok_resp, ok_resp])
+    client = HttpClient(load(env={"KADI_HTTP_TIMEOUT_S": "15.0"}), transport=transport)
+
+    r1 = client.get(
+        "https://example.com/data", expected_content_type="application/json"
+    )
+    assert r1.json() == {"ok": True}
+    assert transport.calls[0]["timeout_s"] == 15.0
+
+    client.get("https://example.com/data", timeout_s=4.5)
+    assert transport.calls[1]["timeout_s"] == 4.5
+
+    with pytest.raises(ValidationError, match="timeout_s"):
+        client.get("https://example.com/data", timeout_s=0.0)
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-10")
+def test_http_client_retries_get_with_exponential_backoff() -> None:
+    """GET retries up to http_max_retries times with exponential backoff (1s, 2s, 4s)."""
+    slept: list[float] = []
+    err_503 = HttpResponse(
+        status_code=503,
+        url="https://example.com/flaky",
+        headers={},
+        content=b"unavailable",
+        content_type="text/plain",
+    )
+    transport = _StubTransport([err_503, err_503, err_503, err_503])
+    client = HttpClient(
+        load(env={"KADI_HTTP_MAX_RETRIES": "3", "KADI_HTTP_BACKOFF_BASE_S": "1.0"}),
+        transport=transport,
+        sleep=slept.append,
+    )
+
+    with pytest.raises(SourceUnavailableError) as exc_info:
+        client.get("https://example.com/flaky")
+
+    assert exc_info.value.status_code == 503
+    assert len(transport.calls) == 4
+    assert slept == [1.0, 2.0, 4.0]
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-01")
+def test_http_client_does_not_retry_post_or_404() -> None:
+    """POST and 404 responses do not trigger automatic retries (D-HTTP-02)."""
+    slept: list[float] = []
+    resp_503 = HttpResponse(
+        status_code=503,
+        url="https://example.com/submit",
+        headers={},
+        content=b"err",
+        content_type="text/plain",
+    )
+    resp_404 = HttpResponse(
+        status_code=404,
+        url="https://example.com/missing",
+        headers={},
+        content=b"not found",
+        content_type="text/plain",
+    )
+    transport = _StubTransport([resp_503, resp_404])
+    client = HttpClient(load(env={}), transport=transport, sleep=slept.append)
+
+    with pytest.raises(SourceUnavailableError):
+        client.post("https://example.com/submit", json_body={"a": 1})
+    with pytest.raises(SourceUnavailableError):
+        client.get("https://example.com/missing")
+
+    assert len(transport.calls) == 2
+    assert slept == []
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-01")
+def test_http_client_retries_network_timeout_and_rejects_bad_content_type() -> None:
+    """Transient Timeout triggers retry; mismatched Content-Type raises SourceUnavailableError."""
+    slept: list[float] = []
+    html_resp = HttpResponse(
+        status_code=200,
+        url="https://example.com/api",
+        headers={"Content-Type": "text/html"},
+        content=b"<html>oops</html>",
+        content_type="text/html",
+    )
+    transport = _StubTransport([requests.Timeout("timed out"), html_resp])
+    client = HttpClient(
+        load(env={"KADI_HTTP_MAX_RETRIES": "1"}),
+        transport=transport,
+        sleep=slept.append,
+    )
+    with pytest.raises(SourceUnavailableError, match="Content-Type"):
+        client.get("https://example.com/api", expected_content_type="application/json")
+    assert len(transport.calls) == 2
+    assert slept == [1.0]
+
+
+@pytest.mark.unit
+def test_rate_limiter_is_isolated_per_instance() -> None:
+    """Two RateLimiter instances maintain completely independent state."""
+    clock_a = [100.0]
+    slept_a: list[float] = []
+
+    def sleep_a(dt: float) -> None:
+        slept_a.append(dt)
+        clock_a[0] += dt
+
+    limiter_a = RateLimiter(2.0, monotonic=lambda: clock_a[0], sleep=sleep_a)
+    limiter_b = RateLimiter(2.0, monotonic=lambda: 100.0, sleep=lambda _: None)
+
+    assert limiter_a.acquire() == 0.0
+    assert limiter_a.acquire() == pytest.approx(0.5)
+    assert slept_a == [pytest.approx(0.5)]
+    # Second independent instance is unaffected by limiter_a's prior calls.
+    assert limiter_b.acquire() == 0.0
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-15")
+def test_http_client_redacts_secrets_in_logs(caplog: pytest.LogCaptureFixture) -> None:
+    """Sensitive headers and query params never appear in kadi logger output."""
+    ok_resp = HttpResponse(
+        status_code=200,
+        url="https://example.com/data",
+        headers={"Content-Type": "application/json"},
+        content=b"{}",
+        content_type="application/json",
+    )
+    transport = _StubTransport([ok_resp])
+    client = HttpClient(load(env={}), transport=transport)
+    with caplog.at_level(logging.DEBUG, logger="kadi"):
+        client.get(
+            "https://example.com/data?app_identifier=SECRET_HAPI_123&crop=maize",
+            headers={"Authorization": "Bearer TOP_SECRET_JWT"},
+        )
+    combined = "\n".join(rec.getMessage() for rec in caplog.records)
+    assert "SECRET_HAPI_123" not in combined
+    assert "TOP_SECRET_JWT" not in combined
+    assert "***" in combined

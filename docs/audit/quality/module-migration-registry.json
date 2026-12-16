@@ -27,19 +27,91 @@
     "docs/audit/quality/module-migration-registry.json"
   ],
   "modules": {
+    "kadi.core": {
+      "qualified_name": "kadi.core",
+      "role": "Technical foundation (errors, immutable config, SQLite cache, HTTPS transport, shared types).",
+      "paths": [
+        "kadi/errors.py",
+        "kadi/config.py",
+        "kadi/cache.py",
+        "kadi/_http.py",
+        "kadi/_types.py"
+      ],
+      "mypy_modules": [
+        "kadi.errors",
+        "kadi.config",
+        "kadi.cache",
+        "kadi._http",
+        "kadi._types"
+      ],
+      "internal_dependencies": [],
+      "consumers": [
+        "kadi._sources",
+        "kadi._utils",
+        "kadi.io",
+        "kadi.kidas",
+        "kadi.market",
+        "kadi.weather"
+      ],
+      "tests": [
+        "tests/unit/test_errors.py",
+        "tests/unit/test_config_v2.py",
+        "tests/unit/test_types.py",
+        "tests/unit/test_http.py",
+        "tests/unit/test_cache_v2.py",
+        "tests/security/test_core_security.py",
+        "tests/test_config.py",
+        "tests/test_cache.py"
+      ],
+      "transversal": false,
+      "shared": true,
+      "status": "quality_validated",
+      "baseline": {
+        "ruff_errors": 0,
+        "ruff_format_files_to_reformat": 0,
+        "mypy_strict_status": "passing",
+        "functional_status": "v2.0.0_core_foundation_passing"
+      }
+    },
+    "kadi._legacy": {
+      "qualified_name": "kadi._legacy",
+      "role": "Temporary transitional isolation for v1.2.2 config/cache helpers (to remove before v2.0.0 per ADR-0004).",
+      "paths": [
+        "kadi/_legacy"
+      ],
+      "mypy_modules": [
+        "kadi._legacy",
+        "kadi._legacy.*"
+      ],
+      "internal_dependencies": [
+        "kadi.root"
+      ],
+      "consumers": [
+        "kadi.core"
+      ],
+      "tests": [
+        "tests/test_config.py",
+        "tests/test_cache.py"
+      ],
+      "transversal": false,
+      "shared": true,
+      "status": "not_started",
+      "baseline": {
+        "ruff_errors": 0,
+        "ruff_format_files_to_reformat": 0,
+        "mypy_strict_status": "transitional_legacy",
+        "functional_status": "v1.2.2_baseline_passing"
+      }
+    },
     "kadi.root": {
       "qualified_name": "kadi",
-      "role": "Package root exports, configuration, caching, and exception hierarchy (transversal).",
+      "role": "Package root exports and legacy exception hierarchy (transversal).",
       "paths": [
         "kadi/__init__.py",
-        "kadi/cache.py",
-        "kadi/config.py",
         "kadi/exceptions.py"
       ],
       "mypy_modules": [
         "kadi",
-        "kadi.cache",
-        "kadi.config",
         "kadi.exceptions"
       ],
       "internal_dependencies": [

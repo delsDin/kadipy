@@ -140,9 +140,11 @@ def test_scenario_06_pyproject_and_config_change() -> None:
     assert result.config_changed is True
     assert result.run_config_validation is True
     assert result.run_ruff is True
-    assert result.ruff_targets == ("kadi/io",)
+    assert "kadi/io" in result.ruff_targets
+    assert "kadi/errors.py" in result.ruff_targets
     assert result.run_mypy is True
-    assert result.mypy_targets == ("kadi/io",)
+    assert "kadi/io" in result.mypy_targets
+    assert "kadi/errors.py" in result.mypy_targets
     assert result.run_tests is True
     assert result.test_targets == ("tests",)
 

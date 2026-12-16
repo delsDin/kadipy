@@ -13,11 +13,13 @@ La source de verite lue par la CI incrémentale est [module-migration-registry.j
 
 Un module ne peut jamais passer a `quality_validated` si ses controles ont ete ignores ou executes avec `continue-on-error: true`.
 
-## 2. Inventaire initial (Phase 1, baseline v1.2.2)
+## 2. Inventaire et suivi de migration (Phase 2)
 
 | Module | Chemin | Role | Dependances internes directes | Tests associes | Ruff lint | Ruff format | Mypy strict | Validation fonctionnelle | Statut |
 |---|---|---|---|---|---|---|---|---|---|
-| `kadi` (`kadi.root`) | `kadi/__init__.py`, `cache.py`, `config.py`, `exceptions.py` | Exports racine, configuration, cache, exceptions (transversal) | `kadi.io`, `kadi.kidas`, `kadi.market`, `kadi.weather` | `tests/test_cache.py`, `test_config.py`, `test_root_api.py`, `test_issue_200.py`, `test_issue_201.py`, `test_scrap_fuel.py` | 51 erreurs | 4/4 a reformater | Legacy (override `not_started`) | Baseline v1.2.2 verte | `not_started` |
+| `kadi.core` (socle v2.0.0) | `kadi/errors.py`, `config.py`, `cache.py`, `_http.py`, `_types.py` | Socle technique v2.0.0 (exceptions, `Settings`, `CacheStore`, `_http`, `_types`) | Aucune (hors `kadi._legacy` transitoire) | `tests/unit/test_{errors,config_v2,types,http,cache_v2}.py`, `tests/security/test_core_security.py` | 0 erreur | 5/5 conformes | `strict = true` (0 erreur) | 49 tests + doctests verts | `quality_validated` |
+| `kadi._legacy` | `kadi/_legacy/` (3 fichiers) | Isolement transitoire des aides v1.2.2 (`config`, `cache`), a supprimer avant v2.0.0 | `kadi.root` | `tests/test_config.py`, `tests/test_cache.py` | 0 erreur | 3/3 conformes | Transitoire (`ignore_errors`) | Baseline v1.2.2 verte | `not_started` |
+| `kadi` (`kadi.root`) | `kadi/__init__.py`, `exceptions.py` | Exports racine et exceptions legacy | `kadi.io`, `kadi.kidas`, `kadi.market`, `kadi.weather` | `tests/test_root_api.py`, `test_issue_200.py`, `test_issue_201.py`, `test_scrap_fuel.py` | Legacy | Legacy | Legacy (override `not_started`) | Baseline v1.2.2 verte | `not_started` |
 | `kadi._sources` | `kadi/_sources/` (6 fichiers) | Clients de sources partagees (Open-Meteo, CHIRPS, SoilGrids, WFP, change) | `kadi.root` | `tests/weather/`, `tests/test_market/` | 85 erreurs | 6/6 a reformater | Legacy (override `not_started`) | Baseline v1.2.2 verte | `not_started` |
 | `kadi._utils` | `kadi/_utils/` (2 fichiers) | Utilitaires partages (coordonnees, reseau) | `kadi.root` | `tests/weather/` | 21 erreurs | 2/2 a reformater | Legacy (override `not_started`) | Baseline v1.2.2 verte | `not_started` |
 | `kadi.io` | `kadi/io/` (1 fichier) | Entrees-sorties (ADR-0002) | `kadi.kidas` (legacy ; sera decouple en Phase 2) | `tests/test_kidas/` | 17 erreurs | 1/1 a reformater | Legacy (override `not_started`) | Baseline v1.2.2 verte | `not_started` |

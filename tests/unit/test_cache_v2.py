@@ -1,0 +1,144 @@
+"""Unit tests for kadi.cache CacheStore, TTL, provenance, schema version, and codec."""
+
+from __future__ import annotations
+
+import logging
+import sqlite3
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from kadi._types import ProvenanceEntry
+from kadi.cache import CacheStore, build_cache_key
+from kadi.errors import ValidationError
+
+
+@pytest.mark.unit
+def test_build_cache_key_is_deterministic_and_order_independent() -> None:
+    """build_cache_key produces identical SHA-256 digests regardless of dict order."""
+    k1 = build_cache_key("weather.open_meteo", {"lat": 9.3, "lon": 2.6, "days": 7})
+    k2 = build_cache_key("weather.open_meteo", {"days": 7, "lon": 2.6, "lat": 9.3})
+    k3 = build_cache_key("market.wfp", {"lat": 9.3, "lon": 2.6, "days": 7})
+    assert k1 == k2
+    assert k1 != k3
+    assert len(k1) == 64
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-07")
+def test_cache_store_does_not_create_db_on_init(tmp_path: Path) -> None:
+    """Instantiating CacheStore does not touch the filesystem until first operation."""
+    db_path = tmp_path / "nested" / "cache.db"
+    store = CacheStore(db_path)
+    assert not db_path.exists()
+    assert not db_path.parent.exists()
+    store.close()
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-05")
+def test_cache_store_json_and_dataframe_roundtrip_with_ttl(tmp_path: Path) -> None:
+    """CacheStore stores and restores JSON and DataFrames with TTL and provenance."""
+    now = [datetime(2026, 6, 1, 10, 0, tzinfo=UTC)]
+    db_path = tmp_path / "cache.db"
+    prov = ProvenanceEntry(source="open-meteo", simulated=False, fetched_at_utc=now[0])
+
+    with CacheStore(db_path, clock=lambda: now[0]) as store:
+        store.set(
+            "weather",
+            "k_json",
+            {"temp_c": [28.5, 29.1], "ok": True},
+            schema_version="v1",
+            provenance=prov,
+            ttl_s=60.0,
+        )
+        df = pd.DataFrame({"crop": ["maize", "rice"], "price_xof_kg": [217.5, 450.0]})
+        store.set(
+            "market",
+            "k_df",
+            df,
+            schema_version="v1",
+            provenance=ProvenanceEntry(
+                source="wfp-hapi", simulated=True, fetched_at_utc=now[0]
+            ),
+            ttl_s=None,
+        )
+
+        hit_json = store.get("weather", "k_json", expected_schema_version="v1")
+        assert hit_json is not None
+        assert hit_json.payload == {"temp_c": [28.5, 29.1], "ok": True}
+        assert hit_json.provenance == prov
+
+        hit_df = store.get("market", "k_df", expected_schema_version="v1")
+        assert hit_df is not None
+        assert isinstance(hit_df.payload, pd.DataFrame)
+        assert hit_df.provenance.simulated is True
+        pd.testing.assert_frame_equal(hit_df.payload, df)
+
+        # Advance clock past TTL -> JSON entry expires, persistent DF remains valid.
+        now[0] = now[0] + timedelta(seconds=61)
+        assert store.get("weather", "k_json", expected_schema_version="v1") is None
+        assert store.get("market", "k_df", expected_schema_version="v1") is not None
+
+
+@pytest.mark.unit
+def test_cache_store_schema_mismatch_and_invalidation(tmp_path: Path) -> None:
+    """Schema version mismatch returns None and invalidates stale entry."""
+    ts = datetime(2026, 6, 1, 10, 0, tzinfo=UTC)
+    prov = ProvenanceEntry(source="test", simulated=False, fetched_at_utc=ts)
+    with CacheStore(tmp_path / "cache.db", clock=lambda: ts) as store:
+        store.set("ns", "k1", {"a": 1}, schema_version="v1", provenance=prov, ttl_s=300)
+        assert store.get("ns", "k1", expected_schema_version="v2") is None
+        assert store.get("ns", "k1", expected_schema_version="v1") is None
+
+        store.set("ns", "k2", {"a": 2}, schema_version="v2", provenance=prov, ttl_s=300)
+        store.set("ns", "k3", {"a": 3}, schema_version="v2", provenance=prov, ttl_s=300)
+        assert store.stats().total_entries == 2
+        assert store.invalidate_namespace("ns") == 2
+        assert store.stats().total_entries == 0
+
+
+@pytest.mark.unit
+def test_cache_store_corrupted_entry_recovers_as_miss(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A corrupted payload blob logs WARNING, removes the row, and returns None (D-CACHE-02)."""
+    ts = datetime(2026, 6, 1, 10, 0, tzinfo=UTC)
+    db_path = tmp_path / "cache.db"
+    prov = ProvenanceEntry(source="test", simulated=False, fetched_at_utc=ts)
+
+    with CacheStore(db_path, clock=lambda: ts) as store:
+        store.set(
+            "ns", "corrupt", {"ok": 1}, schema_version="v1", provenance=prov, ttl_s=300
+        )
+        with sqlite3.connect(db_path) as raw_conn:
+            raw_conn.execute(
+                "UPDATE kadi_cache_entries SET payload_blob = ? WHERE cache_key = 'corrupt'",
+                (sqlite3.Binary(b"\xff\xfenot-valid-json"),),
+            )
+            raw_conn.commit()
+
+        with caplog.at_level(logging.WARNING, logger="kadi"):
+            result = store.get("ns", "corrupt", expected_schema_version="v1")
+        assert result is None
+        assert any(
+            "Corrupted cache entry" in rec.getMessage() for rec in caplog.records
+        )
+        assert store.stats().total_entries == 0
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-03")
+def test_cache_store_rejects_invalid_ttl_and_blank_keys(tmp_path: Path) -> None:
+    """Non-positive TTL or blank namespace/key raises ValidationError."""
+    ts = datetime(2026, 6, 1, 10, 0, tzinfo=UTC)
+    prov = ProvenanceEntry(source="test", simulated=False, fetched_at_utc=ts)
+    with CacheStore(tmp_path / "cache.db", clock=lambda: ts) as store:
+        with pytest.raises(ValidationError, match="ttl_s"):
+            store.set(
+                "ns", "k", {"a": 1}, schema_version="v1", provenance=prov, ttl_s=0
+            )
+        with pytest.raises(ValidationError, match="namespace"):
+            store.get("  ", "k", expected_schema_version="v1")
