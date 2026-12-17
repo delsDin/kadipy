@@ -15,6 +15,7 @@ import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from http.cookiejar import DefaultCookiePolicy
 from typing import Protocol
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 
@@ -207,7 +208,11 @@ class _RequestsTransport:
 
     def _get_session(self) -> requests.Session:
         if self._session is None:
-            self._session = requests.Session()
+            session = requests.Session()
+            # Disable automatic cookie storage/replay so Set-Cookie from one
+            # origin can never leak across redirects or subsequent requests (CC-15).
+            session.cookies.set_policy(DefaultCookiePolicy(allowed_domains=[]))
+            self._session = session
         return self._session
 
     def send(

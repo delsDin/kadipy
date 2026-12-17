@@ -4,11 +4,20 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
+from email.message import Message
+from types import SimpleNamespace
 
 import pytest
 import requests
+from requests.adapters import BaseAdapter
 
-from kadi._http import HttpClient, HttpResponse, JsonValue, RateLimiter
+from kadi._http import (
+    HttpClient,
+    HttpResponse,
+    JsonValue,
+    RateLimiter,
+    _RequestsTransport,
+)
 from kadi.config import load
 from kadi.errors import ConfigurationError, SourceUnavailableError, ValidationError
 
@@ -393,3 +402,69 @@ def test_http_client_content_type_matching_is_strict() -> None:
         "https://example.com/problem", expected_content_type="application/json"
     )
     assert resp.status_code == 200
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-15")
+def test_requests_transport_does_not_persist_or_replay_cookies_across_redirect() -> (
+    None
+):
+    """Real requests.Session must not store Set-Cookie or replay it across subdomain redirects."""
+
+    class _CookieRedirectAdapter(BaseAdapter):
+        def __init__(self) -> None:
+            super().__init__()
+            self.sent_requests: list[requests.PreparedRequest] = []
+
+        def send(
+            self,
+            request: requests.PreparedRequest,
+            stream: bool = False,
+            timeout: float | tuple[float, float] | tuple[float, None] | None = None,
+            verify: bool | str = True,
+            cert: bytes | str | tuple[bytes | str, bytes | str] | None = None,
+            proxies: Mapping[str, str] | None = None,
+        ) -> requests.Response:
+            self.sent_requests.append(request)
+            resp = requests.Response()
+            resp.request = request
+            resp.url = request.url or ""
+            msg = Message()
+            if len(self.sent_requests) == 1:
+                resp.status_code = 302
+                resp.headers["Location"] = "https://other.example.com/target"
+                cookie_val = "session_id=SECRET_COOKIE; Domain=example.com; Path=/"
+                resp.headers["Set-Cookie"] = cookie_val
+                msg["Set-Cookie"] = cookie_val
+                resp._content = b""
+            else:
+                resp.status_code = 200
+                resp.headers["Content-Type"] = "application/json"
+                resp._content = b'{"ok": true}'
+            resp.raw = SimpleNamespace(_original_response=SimpleNamespace(msg=msg))
+            return resp
+
+        def close(self) -> None:
+            pass
+
+    transport = _RequestsTransport()
+    adapter = _CookieRedirectAdapter()
+    session = transport._get_session()
+    session.mount("https://", adapter)
+
+    client = HttpClient(load(env={}), transport=transport)
+    try:
+        response = client.get(
+            "https://api.example.com/start",
+            headers={"Cookie": "explicit=INITIAL_ONLY"},
+        )
+    finally:
+        client.close()
+
+    assert response.status_code == 200
+    assert len(adapter.sent_requests) == 2
+    assert adapter.sent_requests[0].headers.get("Cookie") == "explicit=INITIAL_ONLY"
+    second_headers = {k.lower(): v for k, v in adapter.sent_requests[1].headers.items()}
+    assert "cookie" not in second_headers
+    assert "SECRET_COOKIE" not in str(second_headers)
+    assert len(session.cookies) == 0
