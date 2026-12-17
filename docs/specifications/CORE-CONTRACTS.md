@@ -508,6 +508,7 @@ def post(
 1. **HTTPS strict (`CC-08`) :**
    - Toute URL dont le schéma n'est pas `https` (ex. `http://`, `file://`, `ftp://`, schéma absent) est refusée **avant tout appel réseau** avec `ConfigurationError(key="url")`.
    - **Redirections :** les redirections (`301`, `302`, `303`, `307`, `308`) sont gérées explicitement (maximum 5 sauts) ; toute redirection vers une cible non HTTPS (`HTTPS -> HTTP`) est immédiatement bloquée avec `ConfigurationError`.
+   - **Sémantique des redirections `POST` (RFC 9110) :** toute redirection inter-origines d'une requête non `GET` (notamment `POST`) est refusée (`SourceUnavailableError`). Sur même origine, `301`, `302` et `303` basculent `POST` vers `GET` en abandonnant le corps JSON et les en-têtes de corps (`Content-Type`, `Content-Length`, `Content-Encoding`, `Transfer-Encoding`), tandis que `307` et `308` conservent la méthode `POST` et le corps JSON.
 2. **Timeout obligatoire (`CC-09`) :**
    - Chaque appel applique `effective_timeout_s = timeout_s if timeout_s is not None else settings.http_timeout_s`.
    - Si `timeout_s is not None and timeout_s <= 0`, `ValidationError(argument="timeout_s")` est levée.
@@ -524,7 +525,10 @@ def post(
 6. **Limitation de débit sans état global :**
    - `RateLimiter` détient son propre verrou (`threading.Lock`) et son horodatage d'instance. Aucune variable globale mutable (remplace définitivement `_derniere_requete_nominatim`).
 7. **Masquage des secrets (`CC-15`) :**
-   - Les journaux sur le logger `kadi` et les messages d'erreur masquent systématiquement tous les en-têtes de `REDACT_HEADERS` et les paramètres de requête sensibles (`app_identifier`, `api_key`, `token`, `key`, `secret`, `password`).
+   - Les journaux sur le logger `kadi` et les messages d'erreur masquent systématiquement tous les en-têtes de `REDACT_HEADERS`, les identifiants intégrés dans les URL (`userinfo`) et les paramètres de requête sensibles (`app_identifier`, `api_key`, `token`, `key`, `secret`, `password`).
+8. **Cookie Policy (`CC-15`) :**
+   - The default HTTP client does not persist or automatically replay cookies received through `Set-Cookie` headers. Each request is independent of previous responses regarding cookie state.
+   - Explicit caller-provided `Cookie` headers are permitted for the initial request but must follow the client's redirect security policy. Sensitive headers must not be forwarded across origins.
 
 ---
 

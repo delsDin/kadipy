@@ -56,6 +56,10 @@ _REDACT_QUERY_PARAMS: frozenset[str] = frozenset(
     {"app_identifier", "api_key", "apikey", "token", "key", "secret", "password"}
 )
 
+_BODY_HEADERS: frozenset[str] = frozenset(
+    {"content-type", "content-length", "content-encoding", "transfer-encoding"}
+)
+_POST_TO_GET_REDIRECT_CODES: frozenset[int] = frozenset({301, 302, 303})
 _RETRYABLE_STATUS_CODES: frozenset[int] = frozenset({429, 500, 502, 503, 504})
 _REDIRECT_STATUS_CODES: frozenset[int] = frozenset({301, 302, 303, 307, 308})
 _MAX_REDIRECTS = 5
@@ -123,6 +127,15 @@ def _strip_sensitive_headers(
     if headers is None:
         return None
     return {k: v for k, v in headers.items() if k.lower() not in REDACT_HEADERS}
+
+
+def _strip_body_headers(
+    headers: Mapping[str, str] | None,
+) -> dict[str, str] | None:
+    """Drop entity body headers when converting a POST redirect to GET."""
+    if headers is None:
+        return None
+    return {k: v for k, v in headers.items() if k.lower() not in _BODY_HEADERS}
 
 
 def _matches_content_type(actual: str | None, expected: str) -> bool:
@@ -364,20 +377,22 @@ class HttpClient:
         json_body: JsonValue,
         timeout_s: float,
     ) -> HttpResponse:
-        """Send a request enforcing HTTPS and stripping secrets on cross-origin redirects."""
+        """Send a request enforcing HTTPS, RFC 9110 redirect semantics, and secret stripping."""
+        current_method = method
         current_url = _validate_https_url(url)
         current_origin = _url_origin(current_url)
         current_params = params
         current_headers = headers
+        current_json_body = json_body
         for _hop in range(_MAX_REDIRECTS + 1):
             if self._rate_limiter is not None:
                 self._rate_limiter.acquire()
             response = self._transport.send(
-                method,
+                current_method,
                 current_url,
                 params=current_params,
                 headers=current_headers,
-                json_body=json_body,
+                json_body=current_json_body,
                 timeout_s=timeout_s,
                 allow_redirects=False,
             )
@@ -395,17 +410,24 @@ class HttpClient:
             next_url = _validate_https_url(urljoin(current_url, location))
             next_origin = _url_origin(next_url)
             if next_origin != current_origin:
-                if method != "GET":
+                if current_method != "GET":
                     src_host = _safe_host(current_url)
                     dst_host = _safe_host(next_url)
                     raise SourceUnavailableError(
-                        f"Cross-origin redirect refused for HTTP {method} request "
+                        f"Cross-origin redirect refused for HTTP {current_method} request "
                         f"from '{src_host}' to '{dst_host}'.",
                         source=src_host,
                         status_code=response.status_code,
                     )
                 current_headers = _strip_sensitive_headers(current_headers)
                 current_origin = next_origin
+            elif (
+                current_method == "POST"
+                and response.status_code in _POST_TO_GET_REDIRECT_CODES
+            ):
+                current_method = "GET"
+                current_json_body = None
+                current_headers = _strip_body_headers(current_headers)
             current_url = next_url
             current_params = None
 

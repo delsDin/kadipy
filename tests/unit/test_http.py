@@ -468,3 +468,71 @@ def test_requests_transport_does_not_persist_or_replay_cookies_across_redirect()
     assert "cookie" not in second_headers
     assert "SECRET_COOKIE" not in str(second_headers)
     assert len(session.cookies) == 0
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("status_code", [301, 302, 303])
+def test_http_client_same_origin_post_redirect_301_302_303_switches_to_get(
+    status_code: int,
+) -> None:
+    """Same-origin 301/302/303 redirects on POST switch to GET and drop json_body."""
+    redirect_resp = HttpResponse(
+        status_code=status_code,
+        url="https://api.example.com/jobs",
+        headers={"Location": "https://api.example.com/jobs/42"},
+        content=b"",
+        content_type="text/plain",
+    )
+    ok_resp = HttpResponse(
+        status_code=200,
+        url="https://api.example.com/jobs/42",
+        headers={"Content-Type": "application/json"},
+        content=b'{"id": 42}',
+        content_type="application/json",
+    )
+    transport = _StubTransport([redirect_resp, ok_resp])
+    client = HttpClient(load(env={}), transport=transport)
+    resp = client.post(
+        "https://api.example.com/jobs",
+        json_body={"crop": "maize"},
+        headers={"Content-Type": "application/json", "X-Trace": "t1"},
+    )
+    assert resp.status_code == 200
+    assert len(transport.calls) == 2
+    assert transport.calls[0]["method"] == "POST"
+    assert transport.calls[0]["json_body"] == {"crop": "maize"}
+    assert transport.calls[1]["method"] == "GET"
+    assert transport.calls[1]["json_body"] is None
+    assert transport.calls[1]["headers"] == {"X-Trace": "t1"}
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("status_code", [307, 308])
+def test_http_client_same_origin_post_redirect_307_308_preserves_post(
+    status_code: int,
+) -> None:
+    """Same-origin 307/308 redirects on POST preserve method and json_body."""
+    redirect_resp = HttpResponse(
+        status_code=status_code,
+        url="https://api.example.com/v1/submit",
+        headers={"Location": "https://api.example.com/v2/submit"},
+        content=b"",
+        content_type="text/plain",
+    )
+    ok_resp = HttpResponse(
+        status_code=200,
+        url="https://api.example.com/v2/submit",
+        headers={"Content-Type": "application/json"},
+        content=b'{"ok": true}',
+        content_type="application/json",
+    )
+    transport = _StubTransport([redirect_resp, ok_resp])
+    client = HttpClient(load(env={}), transport=transport)
+    resp = client.post(
+        "https://api.example.com/v1/submit",
+        json_body={"crop": "maize"},
+    )
+    assert resp.status_code == 200
+    assert len(transport.calls) == 2
+    assert transport.calls[1]["method"] == "POST"
+    assert transport.calls[1]["json_body"] == {"crop": "maize"}
