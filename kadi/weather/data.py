@@ -13,8 +13,8 @@ from datetime import datetime, timedelta
 from typing import Optional
 import os
 
-from kadi.cache import get_connection, init_db
-from kadi.config import CONFIG
+from kadi._legacy.cache import get_connection, init_db
+from kadi._legacy.config import CONFIG
 from kadi.exceptions import OfflineError
 from .location import Location
 

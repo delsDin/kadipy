@@ -23,7 +23,7 @@ from typing import Optional
 
 import pandas as pd
 
-from kadi.config import CHIRPS_BASE_URL, CONFIG
+from kadi._legacy.config import CHIRPS_BASE_URL, CONFIG
 from kadi.exceptions import SourceError
 
 # Journaliseur dédié à ce module

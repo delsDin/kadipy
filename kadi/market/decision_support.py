@@ -15,7 +15,7 @@ import warnings
 from math import isfinite
 from typing import Any, Callable
 
-from kadi.config import CONFIG
+from kadi._legacy.config import CONFIG
 
 logger = logging.getLogger(__name__)
 
@@ -292,7 +292,7 @@ class Advisor:
             raise TypeError(
                 f"Advisor.arbitrage() a reçu des arguments inattendus : {unknown}"
             )
-        
+
         # Récupération des prix réels (ou simulés) pour les deux marchés
         prix_origine_kg, simule_origine, conf_origine = self._get_price(
             crop, m_from
@@ -547,7 +547,7 @@ class Advisor:
                 - 'methode'              : 'scipy_linprog' ou 'heuristique'
                 - 'confidence_score'     : score de confiance de l'optimisation
         """
-        
+
         if "available_land_ha" in kwargs:
             land_ha = kwargs.pop("available_land_ha")
         if "climate_forecast" in kwargs:
@@ -559,7 +559,7 @@ class Advisor:
             climate = {}
         if market is None:
             market = {}
-        
+
         # Rendements de référence (paramètre > défauts Bénin)
         rends = dict(_RENDEMENTS_BENIN)
         if yields:

@@ -522,7 +522,7 @@ class TestWeatherMarketIntegration:
         la probabilité de pluie est élevée (0.9).
         """
         from kadi.market.logistics import Logistics, _calculer_gamma_effectif
-        from kadi.config import CONFIG
+        from kadi._legacy.config import CONFIG
 
         # Instanciation du module logistique avec la session météo mockée
         logistics = Logistics(
@@ -552,7 +552,7 @@ class TestWeatherMarketIntegration:
         La logistique V1 reste inchangée.
         """
         from kadi.market.logistics import _calculer_gamma_effectif
-        from kadi.config import CONFIG
+        from kadi._legacy.config import CONFIG
 
         gamma_base = CONFIG.get("logistics", {}).get("gamma_route", 1.2)
 

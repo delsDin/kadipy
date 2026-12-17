@@ -1,6 +1,4 @@
-# -*- coding: utf-8 -*-
-"""
-Tests unitaires pour le module kadi.config.
+"""Tests unitaires pour le module kadi.config.
 
 Ce module vérifie que la configuration par défaut est cohérente, que toutes
 les clés attendues sont présentes, et que les variables d'environnement
@@ -9,10 +7,8 @@ surchargent correctement les valeurs au moment de l'import.
 
 import importlib
 
-import pytest
-
-import kadi.config as config_module
-from kadi.config import (
+import kadi._legacy.config as config_module
+from kadi._legacy.config import (
     CACHE_DB,
     CACHE_DIR,
     CONFIG,
@@ -20,17 +16,12 @@ from kadi.config import (
     LOG_DIR,
     LOG_FILE,
     MODELS_DIR,
-    OPENMETEO_API_URL,
-    CHIRPS_BASE_URL,
-    HAPI_APP_IDENTIFIER,
-    HAPI_API_URL,
-    FRANKFURTER_API_URL,
 )
-
 
 # ---------------------------------------------------------------------------
 # Tests de structure de CONFIG
 # ---------------------------------------------------------------------------
+
 
 class TestConfigStructure:
     """Vérifie la présence et la cohérence des clés de CONFIG."""
@@ -97,28 +88,31 @@ class TestConfigStructure:
     def test_config_kidas_max_file_size_mb_positif(self):
         """CONFIG['kidas']['max_file_size_mb'] doit être un nombre positif."""
         valeur = CONFIG["kidas"]["max_file_size_mb"]
-        assert valeur > 0, (
-            f"max_file_size_mb doit être positif, obtenu : {valeur}."
-        )
+        assert valeur > 0, f"max_file_size_mb doit être positif, obtenu : {valeur}."
 
 
 # ---------------------------------------------------------------------------
 # Tests des chemins et répertoires
 # ---------------------------------------------------------------------------
 
+
 class TestConfigChemins:
     """Vérifie la cohérence des chemins définis dans config.py."""
 
     def test_cache_dir_existe(self):
-        """CACHE_DIR doit exister après l'import du module (créé automatiquement)."""
-        assert CACHE_DIR.exists(), (
-            f"CACHE_DIR n'existe pas : {CACHE_DIR}."
+        """CACHE_DIR doit être un Path valide sans création forcée à l'import (CC-07)."""
+        from pathlib import Path
+
+        assert isinstance(CACHE_DIR, Path), (
+            f"CACHE_DIR doit être un Path, obtenu : {type(CACHE_DIR)}."
         )
 
     def test_log_dir_existe(self):
-        """LOG_DIR doit exister après l'import du module."""
-        assert LOG_DIR.exists(), (
-            f"LOG_DIR n'existe pas : {LOG_DIR}."
+        """LOG_DIR doit être un Path valide sans création forcée à l'import (CC-07)."""
+        from pathlib import Path
+
+        assert isinstance(LOG_DIR, Path), (
+            f"LOG_DIR doit être un Path, obtenu : {type(LOG_DIR)}."
         )
 
     def test_cache_db_dans_cache_dir(self):
@@ -136,6 +130,7 @@ class TestConfigChemins:
     def test_models_dir_est_une_instance_path(self):
         """MODELS_DIR doit être un objet Path (même si le dossier n'existe pas encore)."""
         from pathlib import Path
+
         assert isinstance(MODELS_DIR, Path), (
             f"MODELS_DIR doit être un Path, obtenu : {type(MODELS_DIR)}."
         )
@@ -144,6 +139,7 @@ class TestConfigChemins:
 # ---------------------------------------------------------------------------
 # Tests des taux de change
 # ---------------------------------------------------------------------------
+
 
 class TestExchangeRates:
     """Vérifie la cohérence des taux de change de repli."""
@@ -179,6 +175,7 @@ class TestExchangeRates:
 # ---------------------------------------------------------------------------
 # Tests de surcharge par variables d'environnement
 # ---------------------------------------------------------------------------
+
 
 class TestSurchargeEnvVars:
     """Vérifie que les variables d'environnement surchargent les URL par défaut."""

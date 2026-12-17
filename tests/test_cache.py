@@ -12,8 +12,8 @@ import sqlite3
 import pytest
 
 # Import du module à tester
-import kadi.cache as cache_module
-from kadi.cache import get_connection, init_db
+import kadi._legacy.cache as cache_module
+from kadi._legacy.cache import get_connection, init_db
 from kadi.exceptions import CacheError
 
 
@@ -43,7 +43,7 @@ def cache_temporaire(tmp_path, monkeypatch):
     monkeypatch.setattr(cache_module, "CACHE_DB", chemin_db_temp)
 
     # Import local de kadi.config pour patcher aussi la source d'origine
-    import kadi.config as config_module
+    import kadi._legacy.config as config_module
     monkeypatch.setattr(config_module, "CACHE_DB", chemin_db_temp)
 
     yield chemin_db_temp

@@ -234,6 +234,23 @@ def _find_module_for_path(path: str, registry: Registry) -> ModuleInfo | None:
     return None
 
 
+_V2_TEST_PREFIXES: tuple[str, ...] = (
+    "tests/unit/",
+    "tests/security/",
+    "tests/property/",
+    "tests/integration/",
+    "tests/system/",
+)
+_V2_TEST_FILES: frozenset[str] = frozenset(
+    {"tests/test_ci_quality_scope.py", "tests/test_validate_commit_msg.py"}
+)
+
+
+def _is_v2_test_file(path: str) -> bool:
+    """Return True if ``path`` belongs to the v2.0.0 strict-linted test suite."""
+    return path in _V2_TEST_FILES or path.startswith(_V2_TEST_PREFIXES)
+
+
 def _existing_paths(
     paths: Sequence[str], path_exists: Callable[[str], bool]
 ) -> list[str]:
@@ -310,7 +327,8 @@ def compute_scope(
 
             elif changed_path.startswith("tests/") and changed_path.endswith(".py"):
                 if exists(changed_path):
-                    ruff_targets.append(changed_path)
+                    if _is_v2_test_file(changed_path):
+                        ruff_targets.append(changed_path)
                     test_targets.append(changed_path)
                 else:
                     parent = str(Path(changed_path).parent)
@@ -332,10 +350,13 @@ def compute_scope(
                     test_targets.append("tests/test_validate_commit_msg.py")
 
     # Add targets for all directly detected modules.
+    # Both Ruff and mypy are enforced on modules in enforced_statuses
+    # (in_progress, quality_validated, integrated); not_started legacy modules
+    # remain tracked in quality-global-advisory.
     for mod_key in sorted(detected_modules):
         module = registry.modules[mod_key]
-        ruff_targets.extend(_existing_paths(module.paths, exists))
         if module.status in enforced_statuses:
+            ruff_targets.extend(_existing_paths(module.paths, exists))
             mypy_modules.add(mod_key)
             mypy_targets.extend(_existing_paths(module.paths, exists))
         test_targets.extend(_existing_paths(module.tests, exists))
@@ -406,6 +427,35 @@ def write_github_outputs(result: ScopeResult, output_path: Path) -> None:
         handle.write("\n".join(lines) + "\n")
 
 
+def run_ruff_for_files(
+    files: Sequence[str],
+    *,
+    mode: str,
+    registry_path: Path = DEFAULT_REGISTRY_PATH,
+) -> int:
+    """Run targeted Ruff (``check`` or ``format``) on migrated modules and v2 tests.
+
+    Args:
+        files: Relative paths of staged or modified Python files.
+        mode: Either ``"check"`` or ``"format"``.
+        registry_path: Path to ``module-migration-registry.json``.
+
+    Returns:
+        Exit code (``0`` if no migrated targets apply or Ruff succeeds).
+    """
+    registry = load_registry(registry_path)
+    changes = [FileChange(status="M", path=f) for f in files]
+    result = compute_scope(changes, registry)
+    if not result.run_ruff:
+        return 0
+    if mode == "check":
+        cmd = ["ruff", "check", *result.ruff_targets]
+    else:
+        cmd = ["ruff", "format", "--check", *result.ruff_targets]
+    proc = subprocess.run(cmd, check=False)
+    return proc.returncode
+
+
 def run_mypy_for_files(
     files: Sequence[str],
     registry_path: Path = DEFAULT_REGISTRY_PATH,
@@ -454,6 +504,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Run progressive mypy on migrated modules affected by these files.",
     )
     parser.add_argument(
+        "--run-ruff-check-files",
+        nargs="*",
+        default=None,
+        help="Run progressive ruff check on migrated modules and v2 tests.",
+    )
+    parser.add_argument(
+        "--run-ruff-format-files",
+        nargs="*",
+        default=None,
+        help="Run progressive ruff format --check on migrated modules and v2 tests.",
+    )
+    parser.add_argument(
         "--registry",
         type=Path,
         default=DEFAULT_REGISTRY_PATH,
@@ -466,6 +528,24 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Optional path to GITHUB_OUTPUT file.",
     )
     args = parser.parse_args(argv)
+
+    if args.run_ruff_check_files is not None:
+        try:
+            return run_ruff_for_files(
+                args.run_ruff_check_files, mode="check", registry_path=args.registry
+            )
+        except ScopeDetectionError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
+
+    if args.run_ruff_format_files is not None:
+        try:
+            return run_ruff_for_files(
+                args.run_ruff_format_files, mode="format", registry_path=args.registry
+            )
+        except ScopeDetectionError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
 
     if args.run_mypy_files is not None:
         try:
