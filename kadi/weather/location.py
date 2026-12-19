@@ -8,7 +8,7 @@ géographique au Bénin et déduit automatiquement sa zone agro-climatique.
 import warnings
 
 from kadi.exceptions import LocationError
-from kadi.config import CONFIG
+from kadi._legacy.config import CONFIG
 
 
 class Location:

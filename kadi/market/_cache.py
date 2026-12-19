@@ -20,7 +20,7 @@ from typing import Optional
 import pandas as pd
 
 # Import du chemin de cache depuis la configuration centrale
-from kadi.config import CACHE_DIR
+from kadi._legacy.config import CACHE_DIR
 
 logger = logging.getLogger(__name__)
 

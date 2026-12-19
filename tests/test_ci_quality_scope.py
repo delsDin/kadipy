@@ -63,15 +63,15 @@ def test_scenario_01_single_migrated_module() -> None:
 
 
 def test_scenario_02_single_unmigrated_module() -> None:
-    """Scenario 2: PR modifying a single not_started module."""
+    """Scenario 2: PR modifying a single not_started module runs tests without legacy lint/mypy block."""
     reg = load_registry(DEFAULT_REGISTRY_PATH)
     changes = [FileChange(status="M", path="kadi/market/pricing.py")]
 
     result = compute_scope(changes, reg)
 
     assert result.detected_modules == ("kadi.market",)
-    assert result.run_ruff is True
-    assert result.ruff_targets == ("kadi/market",)
+    assert result.run_ruff is False
+    assert result.ruff_targets == ()
     assert result.run_mypy is False
     assert result.mypy_modules == ()
     assert result.run_tests is True
@@ -108,7 +108,7 @@ def test_scenario_04_module_and_shared_module() -> None:
 
     assert result.detected_modules == ("kadi._sources",)
     assert result.impacted_modules == ("kadi._sources", "kadi.market", "kadi.weather")
-    assert "kadi/_sources" in result.ruff_targets
+    assert "kadi/market" in result.ruff_targets
     assert "kadi/market" in result.mypy_targets
     assert "kadi/weather" in result.mypy_targets
     assert "tests/weather" in result.test_targets
@@ -116,18 +116,18 @@ def test_scenario_04_module_and_shared_module() -> None:
 
 
 def test_scenario_05_tests_only_change() -> None:
-    """Scenario 5: PR modifying only test files still runs ruff and pytest."""
+    """Scenario 5: PR modifying only v2 test files runs ruff and pytest."""
     reg = load_registry(DEFAULT_REGISTRY_PATH)
-    changes = [FileChange(status="M", path="tests/test_config.py")]
+    changes = [FileChange(status="M", path="tests/unit/test_errors.py")]
 
     result = compute_scope(changes, reg)
 
     assert result.detected_modules == ()
     assert result.run_ruff is True
-    assert result.ruff_targets == ("tests/test_config.py",)
+    assert result.ruff_targets == ("tests/unit/test_errors.py",)
     assert result.run_mypy is False
     assert result.run_tests is True
-    assert result.test_targets == ("tests/test_config.py",)
+    assert result.test_targets == ("tests/unit/test_errors.py",)
 
 
 def test_scenario_06_pyproject_and_config_change() -> None:
@@ -140,9 +140,11 @@ def test_scenario_06_pyproject_and_config_change() -> None:
     assert result.config_changed is True
     assert result.run_config_validation is True
     assert result.run_ruff is True
-    assert result.ruff_targets == ("kadi/io",)
+    assert "kadi/io" in result.ruff_targets
+    assert "kadi/errors.py" in result.ruff_targets
     assert result.run_mypy is True
-    assert result.mypy_targets == ("kadi/io",)
+    assert "kadi/io" in result.mypy_targets
+    assert "kadi/errors.py" in result.mypy_targets
     assert result.run_tests is True
     assert result.test_targets == ("tests",)
 
@@ -165,7 +167,7 @@ def test_scenario_07_rename_and_deletion() -> None:
     result = compute_scope(changes, reg, path_exists=lambda p: p in existing)
 
     assert result.detected_modules == ("kadi.io", "kadi.kidas", "kadi.market")
-    assert result.ruff_targets == ("kadi/io", "kadi/kidas", "kadi/market")
+    assert result.ruff_targets == ("kadi/io",)
     assert result.mypy_targets == ("kadi/io",)
     assert result.test_targets == ("tests/test_kidas", "tests/test_market")
 

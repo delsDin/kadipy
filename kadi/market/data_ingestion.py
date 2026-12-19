@@ -196,7 +196,7 @@ class WFPDataBridgesClient:
 
         # Fichier JSON de cache pour les IDs de commodités et marchés
         if cache_file is None:
-            from kadi.config import CACHE_DIR
+            from kadi._legacy.config import CACHE_DIR
             self.cache_file = str(CACHE_DIR / "wfp_cache.json")
         else:
             self.cache_file = cache_file
@@ -485,7 +485,7 @@ class WFPDataBridgesClient:
         Returns:
             pd.DataFrame: DataFrame enrichi avec toutes les colonnes standards.
         """
-        from kadi.config import CONFIG
+        from kadi._legacy.config import CONFIG
 
         # Durée de vie du cache (en jours) lue depuis la configuration
         max_age_jours = CONFIG.get("market", {}).get("cache_ttl_prices_days", 7)

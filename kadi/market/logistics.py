@@ -20,7 +20,7 @@ import requests
 from typing import Callable, Tuple, Optional
 
 # Import de la configuration centralisée pour les coefficients logistiques
-from kadi.config import CONFIG
+from kadi._legacy.config import CONFIG
 
 logger = logging.getLogger(__name__)
 

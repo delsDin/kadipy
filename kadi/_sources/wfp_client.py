@@ -25,7 +25,7 @@ import pandas as pd
 import requests
 
 # Import des constantes de configuration
-from kadi.config import HAPI_API_URL, HAPI_APP_IDENTIFIER
+from kadi._legacy.config import HAPI_API_URL, HAPI_APP_IDENTIFIER
 
 # Endpoint HAPI ciblé pour les prix de marché alimentaire
 _HAPI_ENDPOINT = "food-security-nutrition-poverty/food-prices-market-monitor"

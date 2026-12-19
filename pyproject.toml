@@ -210,6 +210,7 @@ module = [
     "chardet.*",
     "netCDF4.*",
     "pandas.*",
+    "pyarrow.*",
     "rasterio.*",
     "rioxarray.*",
     "scipy.*",
@@ -225,6 +226,11 @@ ignore_missing_imports = true
 module = [
     "ci_detect_quality_scope",
     "validate_commit_msg",
+    "kadi.errors",
+    "kadi.config",
+    "kadi.cache",
+    "kadi._http",
+    "kadi._types",
 ]
 strict = true
 
@@ -235,9 +241,9 @@ strict = true
 [[tool.mypy.overrides]]
 module = [
     "kadi",
-    "kadi.cache",
-    "kadi.config",
     "kadi.exceptions",
+    "kadi._legacy",
+    "kadi._legacy.*",
     "kadi._sources",
     "kadi._sources.*",
     "kadi._utils",
@@ -280,6 +286,25 @@ source_modules = [
     "kadi.io",
 ]
 forbidden_modules = [
+    "kadi.weather",
+    "kadi.market",
+]
+
+[[tool.importlinter.contracts]]
+id = "core-foundation-must-not-import-domain-modules"
+name = "Core foundation modules must not import domain or legacy modules"
+type = "forbidden"
+source_modules = [
+    "kadi.errors",
+    "kadi.config",
+    "kadi.cache",
+    "kadi._http",
+    "kadi._types",
+]
+forbidden_modules = [
+    "kadi._legacy",
+    "kadi.io",
+    "kadi.kidas",
     "kadi.weather",
     "kadi.market",
 ]

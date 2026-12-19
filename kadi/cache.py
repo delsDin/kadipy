@@ -1,232 +1,505 @@
-"""
-Module de gestion du cache local (SQLite) pour KadiPy.
+"""Unified SQLite key-value cache for KadiPy 2.0.0.
 
-Ce module gère la connexion à la base de données SQLite locale, 
-l'initialisation des schémas de base de données (météo, prix, métadonnées),
-ainsi que les opérations d'insertion et de récupération de base.
-L'objectif est d'assurer un fonctionnement "offline-first".
+Provides per-call TTL expiration, provenance tracking, schema versioning, and
+safe serialization without ``pickle`` (Arrow IPC when ``pyarrow`` is installed,
+falling back to canonical JSON ``orient="table"`` per D-CACHE-01).
 """
 
-import sqlite3
+from __future__ import annotations
+
+import hashlib
+import io
+import json
 import logging
+import math
+import sqlite3
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Literal, cast
 
-# Import du chemin de la base de données défini dans la configuration globale
-from kadi.config import CACHE_DB
-# Import de l'exception spécifique pour gérer les erreurs de cache
-from kadi.exceptions import CacheError
+import pandas as pd
 
-# Initialisation du logger pour ce module
-logger = logging.getLogger(__name__)
+from kadi._types import ProvenanceEntry
+from kadi.errors import ConfigurationError, SourceUnavailableError, ValidationError
+
+__all__ = [
+    "CacheEntry",
+    "CachePayload",
+    "CacheStats",
+    "CacheStore",
+    "JsonScalar",
+    "JsonValue",
+    "PayloadKind",
+    "build_cache_key",
+]
+
+logger = logging.getLogger("kadi")
+
+PayloadKind = Literal["dataframe", "json"]
+type JsonScalar = str | int | float | bool | None
+type JsonValue = JsonScalar | list[JsonValue] | dict[str, JsonValue]
+type CachePayload = pd.DataFrame | JsonValue
+
+_BUSY_TIMEOUT_MS = 5000
 
 
-def get_connection() -> sqlite3.Connection:
-    """
-    Établit et retourne une connexion à la base de données locale SQLite.
-    
+@dataclass(frozen=True, slots=True)
+class CacheEntry:
+    """Metadata and deserialized payload returned by a cache lookup."""
+
+    key: str
+    payload: CachePayload
+    payload_kind: PayloadKind
+    schema_version: str
+    provenance: ProvenanceEntry
+    created_at_utc: datetime
+    expires_at_utc: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class CacheStats:
+    """Read-only diagnostic summary of a cache store."""
+
+    db_path: Path
+    total_entries: int
+    expired_entries: int
+    size_bytes: int
+
+
+def _validate_non_empty(value: str, *, argument: str) -> str:
+    """Validate and strip a non-empty string argument."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValidationError("must be a non-empty string", argument=argument)
+    return value.strip()
+
+
+def build_cache_key(
+    namespace: str,
+    parts: dict[str, str | int | float | bool | None],
+) -> str:
+    """Build a deterministic SHA-256 key from normalized parameters.
+
+    Args:
+        namespace: Non-empty logical namespace (for example ``"weather.open_meteo"``).
+        parts: Dictionary of scalar key components.
+
     Returns:
-        sqlite3.Connection: Objet de connexion à la base de données locale.
-    
+        Lowercase hexadecimal SHA-256 digest.
+
     Raises:
-        CacheError: En cas de problème lors de la connexion (ex: permissions).
+        ValidationError: If ``namespace`` is blank.
+
+    Example:
+        >>> k1 = build_cache_key("weather", {"lat": 9.3, "lon": 2.6})
+        >>> k2 = build_cache_key("weather", {"lon": 2.6, "lat": 9.3})
+        >>> k1 == k2
+        True
     """
+    clean_ns = _validate_non_empty(namespace, argument="namespace")
+    canonical = json.dumps(
+        {"namespace": clean_ns, "parts": parts},
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=True,
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _serialize_payload(payload: CachePayload) -> tuple[PayloadKind, str, bytes]:
+    """Encode ``payload`` without ``pickle`` (D-CACHE-01: Arrow IPC or JSON)."""
+    if isinstance(payload, pd.DataFrame):
+        try:
+            import pyarrow as pa
+            import pyarrow.ipc as pa_ipc
+
+            table = pa.Table.from_pandas(payload, preserve_index=True)
+            sink = io.BytesIO()
+            with pa_ipc.new_stream(sink, table.schema) as writer:
+                writer.write_table(table)
+            return ("dataframe", "arrow_ipc", sink.getvalue())
+        except ImportError:
+            encoded = payload.to_json(orient="table", date_format="iso").encode("utf-8")
+            return ("dataframe", "json_table", encoded)
+
     try:
-        # Connexion à la base de données SQLite via le chemin défini
-        conn = sqlite3.connect(CACHE_DB)
-        
-        # On active l'accès aux colonnes par leur nom (dictionnaire-like) via Row
-        conn.row_factory = sqlite3.Row
-        
-        # Retourne l'objet de connexion prêt à l'emploi
-        return conn
-    
-    except sqlite3.Error as e:
-        # Journalisation de l'erreur en cas d'échec
-        logger.error(f"Erreur de connexion SQLite: {e}")
-        
-        # Levée d'une exception personnalisée KadiPy
-        raise CacheError(f"Impossible de se connecter au cache : {e}")
+        encoded_json = json.dumps(
+            payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")
+    except (TypeError, ValueError) as exc:
+        raise ValidationError(
+            "payload must be a pandas DataFrame or JSON-serializable value",
+            argument="payload",
+        ) from exc
+    return ("json", "json", encoded_json)
 
 
-def init_db() -> None:
+def _deserialize_payload(
+    payload_kind: str, serialization_format: str, raw: bytes
+) -> CachePayload:
+    """Decode stored bytes according to ``serialization_format``."""
+    if payload_kind == "dataframe":
+        if serialization_format == "arrow_ipc":
+            import pyarrow.ipc as pa_ipc
+
+            with pa_ipc.open_stream(io.BytesIO(raw)) as reader:
+                table = reader.read_all()
+            return cast(CachePayload, table.to_pandas())
+        if serialization_format == "json_table":
+            return cast(
+                CachePayload,
+                pd.read_json(io.StringIO(raw.decode("utf-8")), orient="table"),
+            )
+        raise ValueError(f"Unsupported dataframe format: {serialization_format!r}")
+
+    if payload_kind == "json" and serialization_format == "json":
+        return cast(JsonValue, json.loads(raw.decode("utf-8")))
+
+    raise ValueError(
+        f"Unsupported payload kind/format: {payload_kind!r}/{serialization_format!r}"
+    )
+
+
+class CacheStore:
+    """SQLite-backed key-value cache with TTL, provenance, and schema versioning.
+
+    Creates neither directories nor database files at import or ``__init__``
+    time (CC-07). Initialization occurs lazily on the first operational call.
+
+    Args:
+        db_path: Path to the SQLite database file.
+        clock: Optional callable returning a timezone-aware UTC ``datetime``
+            (defaults to ``lambda: datetime.now(UTC)``).
     """
-    Initialise la base de données SQLite en créant les tables nécessaires
-    si elles n'existent pas déjà.
-    
-    Les tables créées sont :
-    - weather_data : historique et prévisions météo
-    - market_prices : prix des marchés locaux
-    - data_imports : métadonnées des imports locaux (fichiers Excel/CSV)
-    - cache_metadata : état du cache et synchronisation
-    - price_predictions : prédictions générées par le module de machine learning
-    
-    Raises:
-        CacheError: Si l'exécution des requêtes SQL échoue.
-    """
-    try:
-        # Ouverture de la connexion à la base de données
-        with get_connection() as conn:
-            # Création d'un curseur pour exécuter les requêtes SQL
-            cursor = conn.cursor()
-            
-            # --- 1. Création de la table weather_data ---
-            # Stocke les données météorologiques (températures, précipitations, etc.)
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS weather_data (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    location_id TEXT NOT NULL,
-                    latitude REAL NOT NULL,
-                    longitude REAL NOT NULL,
-                    date TEXT NOT NULL,
-                    hour INTEGER,
-                    temperature_min REAL,
-                    temperature_max REAL,
-                    temperature_avg REAL,
-                    humidity REAL,
-                    precipitation REAL,
-                    wind_speed REAL,
-                    wind_direction INTEGER,
-                    solar_radiation REAL,
-                    data_type TEXT,
-                    data_source TEXT,
-                    confidence REAL,
-                    fetched_at TIMESTAMP,
-                    UNIQUE(location_id, date, hour)
-                );
-            """)
-            
-            # Index pour accélérer les requêtes météo par lieu et par date
-            cursor.execute(
-                "CREATE INDEX IF NOT EXISTS idx_location_date "
-                "ON weather_data (location_id, date);"
-            )
-            
-            # --- 2. Création de la table market_prices ---
-            # Stocke les relevés de prix des marchés (ex: WFP VAM, sources locales)
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS market_prices (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    crop_code TEXT NOT NULL,
-                    crop_name_local TEXT,
-                    market_code TEXT NOT NULL,
-                    market_name TEXT,
-                    latitude REAL,
-                    longitude REAL,
-                    date TEXT NOT NULL,
-                    week_start DATE,
-                    price_xof REAL NOT NULL,
-                    price_original REAL,
-                    price_unit_original TEXT,
-                    price_usd REAL,
-                    data_source TEXT,
-                    confidence REAL,
-                    freshness_days INTEGER,
-                    fetched_at TIMESTAMP,
-                    UNIQUE(crop_code, market_code, date, data_source)
-                );
-            """)
-            
-            # Index pour accélérer la recherche par produit, marché et date
-            cursor.execute(
-                "CREATE INDEX IF NOT EXISTS idx_crop_market_date "
-                "ON market_prices (crop_code, market_code, date);"
-            )
-            
-            # Index pour trier/filtrer par fraîcheur et source
-            cursor.execute(
-                "CREATE INDEX IF NOT EXISTS idx_freshness "
-                "ON market_prices (data_source, fetched_at);"
-            )
 
-            # --- 3. Création de la table data_imports ---
-            # Permet la traçabilité des fichiers Excel/CSV importés par l'utilisateur
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS data_imports (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    import_id TEXT NOT NULL UNIQUE,
-                    filename TEXT NOT NULL,
-                    filepath TEXT,
-                    file_size INTEGER,
-                    file_hash TEXT,
-                    detected_encoding TEXT,
-                    detected_delimiter TEXT,
-                    columns_raw TEXT,
-                    columns_normalized TEXT,
-                    data_quality_score REAL,
-                    row_count INTEGER,
-                    first_row_sample TEXT,
-                    warnings TEXT,
-                    import_timestamp TIMESTAMP
-                );
-            """)
-            
-            # Index sur la date d'import pour retrouver rapidement les derniers imports
-            cursor.execute(
-                "CREATE INDEX IF NOT EXISTS idx_import_timestamp "
-                "ON data_imports (import_timestamp);"
-            )
+    def __init__(
+        self,
+        db_path: Path | str,
+        *,
+        clock: Callable[[], datetime] | None = None,
+    ) -> None:
+        """Initialize the cache store handle without touching the filesystem."""
+        path_str = str(db_path).strip()
+        if not path_str:
+            raise ValidationError("must be a non-empty path", argument="db_path")
+        self._db_path = Path(path_str)
+        self._clock: Callable[[], datetime] = (
+            (lambda: datetime.now(UTC)) if clock is None else clock
+        )
+        self._conn: sqlite3.Connection | None = None
 
-            # --- 4. Création de la table cache_metadata ---
-            # Garde une trace des dernières synchronisations, des sources et de l'état du cache
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS cache_metadata (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    module_name TEXT NOT NULL,
-                    table_name TEXT NOT NULL,
-                    data_source TEXT,
-                    last_fetch TIMESTAMP,
-                    last_success TIMESTAMP,
-                    last_update TIMESTAMP,
-                    record_count INTEGER,
-                    cache_size_mb REAL,
-                    sync_needed BOOLEAN DEFAULT 0,
-                    sync_last_attempt TIMESTAMP,
-                    config_json TEXT,
-                    UNIQUE(module_name, data_source)
-                );
-            """)
-            
-            # Index sur la date de dernier fetch
-            cursor.execute(
-                "CREATE INDEX IF NOT EXISTS idx_last_fetch "
-                "ON cache_metadata (last_fetch);"
-            )
+    def _now_utc(self) -> datetime:
+        now = self._clock()
+        if now.tzinfo is None:
+            return now.replace(tzinfo=UTC)
+        return now.astimezone(UTC)
 
-            # --- 5. Création de la table price_predictions ---
-            # Enregistre les prédictions générées pour éviter de recalculer inutilement
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS price_predictions (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    crop_code TEXT NOT NULL,
-                    market_code TEXT NOT NULL,
-                    prediction_date DATE NOT NULL,
-                    target_date DATE NOT NULL,
-                    days_ahead INTEGER,
-                    predicted_price_xof REAL,
-                    predicted_price_low REAL,
-                    predicted_price_high REAL,
-                    confidence REAL,
-                    model_version TEXT,
-                    model_type TEXT,
-                    training_points INTEGER,
-                    UNIQUE(crop_code, market_code, prediction_date, target_date)
+    def _ensure_connection(self) -> sqlite3.Connection:
+        """Lazily open the SQLite connection and initialize the schema."""
+        if self._conn is not None:
+            return self._conn
+        try:
+            self._db_path.parent.mkdir(parents=True, exist_ok=True)
+            conn = sqlite3.connect(self._db_path, timeout=_BUSY_TIMEOUT_MS / 1000.0)
+            conn.row_factory = sqlite3.Row
+            conn.execute(f"PRAGMA busy_timeout = {_BUSY_TIMEOUT_MS};")
+            conn.execute("PRAGMA journal_mode = WAL;")
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS kadi_cache_entries (
+                    namespace TEXT NOT NULL,
+                    cache_key TEXT NOT NULL,
+                    payload_kind TEXT NOT NULL,
+                    serialization_format TEXT NOT NULL,
+                    payload_blob BLOB NOT NULL,
+                    schema_version TEXT NOT NULL,
+                    provenance_source TEXT NOT NULL,
+                    provenance_simulated INTEGER NOT NULL,
+                    provenance_fetched_at_utc TEXT NOT NULL,
+                    created_at_utc TEXT NOT NULL,
+                    expires_at_utc TEXT,
+                    PRIMARY KEY (namespace, cache_key)
                 );
-            """)
-            
-            # Index pour retrouver une prédiction spécifique pour un produit, marché et date cible
-            cursor.execute(
-                "CREATE INDEX IF NOT EXISTS idx_crop_market_target "
-                "ON price_predictions (crop_code, market_code, target_date);"
+                """
             )
-            
-            # Validation (commit) de toutes les créations de tables
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_kadi_cache_expires "
+                "ON kadi_cache_entries (expires_at_utc);"
+            )
             conn.commit()
-            
-            # Journalisation du succès de l'opération
-            logger.info("Base de données locale initialisée avec succès.")
-            
-    except sqlite3.Error as e:
-        # Journalisation de l'erreur
-        logger.error(f"Erreur lors de l'initialisation de la base de données: {e}")
-        
-        # Levée de l'exception spécifique KadiPy
-        raise CacheError(f"Échec de création des tables de cache : {e}")
+            self._conn = conn
+            return conn
+        except (OSError, sqlite3.Error) as exc:
+            raise SourceUnavailableError(
+                f"Unable to open or initialize cache database at '{self._db_path}'.",
+                source=str(self._db_path),
+            ) from exc
+
+    def get(
+        self,
+        namespace: str,
+        key: str,
+        *,
+        expected_schema_version: str,
+    ) -> CacheEntry | None:
+        """Retrieve a valid, non-expired cache entry matching ``expected_schema_version``."""
+        clean_ns = _validate_non_empty(namespace, argument="namespace")
+        clean_key = _validate_non_empty(key, argument="key")
+        clean_schema = _validate_non_empty(
+            expected_schema_version, argument="expected_schema_version"
+        )
+
+        conn = self._ensure_connection()
+        try:
+            row = conn.execute(
+                """
+                SELECT * FROM kadi_cache_entries
+                WHERE namespace = ? AND cache_key = ?
+                """,
+                (clean_ns, clean_key),
+            ).fetchone()
+        except sqlite3.Error as exc:
+            raise SourceUnavailableError(
+                f"Failed to read cache database '{self._db_path}'.",
+                source=str(self._db_path),
+            ) from exc
+
+        if row is None:
+            return None
+
+        now = self._now_utc()
+        try:
+            expires_raw: str | None = row["expires_at_utc"]
+            expires_at = (
+                datetime.fromisoformat(expires_raw) if expires_raw is not None else None
+            )
+            if expires_at is not None and expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=UTC)
+            if expires_at is not None and now >= expires_at:
+                self.delete(clean_ns, clean_key)
+                return None
+
+            if row["schema_version"] != clean_schema:
+                self.delete(clean_ns, clean_key)
+                return None
+
+            payload = _deserialize_payload(
+                row["payload_kind"],
+                row["serialization_format"],
+                bytes(row["payload_blob"]),
+            )
+            provenance = ProvenanceEntry(
+                source=str(row["provenance_source"]),
+                simulated=bool(row["provenance_simulated"]),
+                fetched_at_utc=datetime.fromisoformat(
+                    str(row["provenance_fetched_at_utc"])
+                ),
+            )
+            created_at = datetime.fromisoformat(str(row["created_at_utc"]))
+        except ImportError as exc:
+            # Missing optional dependency (e.g. pyarrow for an Arrow IPC entry)
+            # is NOT data corruption: keep the entry intact and raise explicitly.
+            raise ConfigurationError(
+                "Unable to deserialize Arrow IPC cache entry because 'pyarrow' "
+                "is not installed.",
+                key="pyarrow",
+                extra="cache",
+            ) from exc
+        except Exception as exc:
+            # D-CACHE-02: corrupted entry (payload or metadata) -> warn, remove, return None.
+            logger.warning(
+                "Corrupted cache entry (%s/%s) removed: %s",
+                clean_ns,
+                clean_key,
+                type(exc).__name__,
+            )
+            self.delete(clean_ns, clean_key)
+            return None
+
+        kind = cast(PayloadKind, str(row["payload_kind"]))
+        return CacheEntry(
+            key=clean_key,
+            payload=payload,
+            payload_kind=kind,
+            schema_version=str(row["schema_version"]),
+            provenance=provenance,
+            created_at_utc=created_at,
+            expires_at_utc=expires_at,
+        )
+
+    def set(
+        self,
+        namespace: str,
+        key: str,
+        payload: CachePayload,
+        *,
+        schema_version: str,
+        provenance: ProvenanceEntry,
+        ttl_s: float | None,
+    ) -> CacheEntry:
+        """Store a payload with explicit schema version, provenance, and per-call TTL."""
+        clean_ns = _validate_non_empty(namespace, argument="namespace")
+        clean_key = _validate_non_empty(key, argument="key")
+        clean_schema = _validate_non_empty(schema_version, argument="schema_version")
+
+        if ttl_s is not None and (
+            isinstance(ttl_s, bool) or not math.isfinite(ttl_s) or ttl_s <= 0.0
+        ):
+            raise ValidationError(
+                "must be None or a finite number > 0", argument="ttl_s"
+            )
+
+        payload_kind, ser_format, raw_blob = _serialize_payload(payload)
+        created_at = self._now_utc()
+        expires_at = (
+            created_at + timedelta(seconds=ttl_s) if ttl_s is not None else None
+        )
+
+        conn = self._ensure_connection()
+        try:
+            with conn:
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO kadi_cache_entries (
+                        namespace,
+                        cache_key,
+                        payload_kind,
+                        serialization_format,
+                        payload_blob,
+                        schema_version,
+                        provenance_source,
+                        provenance_simulated,
+                        provenance_fetched_at_utc,
+                        created_at_utc,
+                        expires_at_utc
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        clean_ns,
+                        clean_key,
+                        payload_kind,
+                        ser_format,
+                        sqlite3.Binary(raw_blob),
+                        clean_schema,
+                        provenance.source,
+                        int(provenance.simulated),
+                        provenance.fetched_at_utc.isoformat(),
+                        created_at.isoformat(),
+                        expires_at.isoformat() if expires_at is not None else None,
+                    ),
+                )
+        except sqlite3.Error as exc:
+            raise SourceUnavailableError(
+                f"Failed to write to cache database '{self._db_path}'.",
+                source=str(self._db_path),
+            ) from exc
+
+        return CacheEntry(
+            key=clean_key,
+            payload=payload,
+            payload_kind=payload_kind,
+            schema_version=clean_schema,
+            provenance=provenance,
+            created_at_utc=created_at,
+            expires_at_utc=expires_at,
+        )
+
+    def delete(self, namespace: str, key: str) -> bool:
+        """Delete a single entry; return ``True`` if a row was removed."""
+        clean_ns = _validate_non_empty(namespace, argument="namespace")
+        clean_key = _validate_non_empty(key, argument="key")
+        conn = self._ensure_connection()
+        try:
+            with conn:
+                cur = conn.execute(
+                    "DELETE FROM kadi_cache_entries WHERE namespace = ? AND cache_key = ?",
+                    (clean_ns, clean_key),
+                )
+                return cur.rowcount > 0
+        except sqlite3.Error as exc:
+            raise SourceUnavailableError(
+                f"Failed to delete entry from cache database '{self._db_path}'.",
+                source=str(self._db_path),
+            ) from exc
+
+    def invalidate_namespace(self, namespace: str) -> int:
+        """Delete all entries in ``namespace`` and return the number removed."""
+        clean_ns = _validate_non_empty(namespace, argument="namespace")
+        conn = self._ensure_connection()
+        try:
+            with conn:
+                cur = conn.execute(
+                    "DELETE FROM kadi_cache_entries WHERE namespace = ?",
+                    (clean_ns,),
+                )
+                return int(cur.rowcount)
+        except sqlite3.Error as exc:
+            raise SourceUnavailableError(
+                f"Failed to invalidate namespace in cache database '{self._db_path}'.",
+                source=str(self._db_path),
+            ) from exc
+
+    def purge_expired(self) -> int:
+        """Delete all expired entries and return the number removed."""
+        now_iso = self._now_utc().isoformat()
+        conn = self._ensure_connection()
+        try:
+            with conn:
+                cur = conn.execute(
+                    """
+                    DELETE FROM kadi_cache_entries
+                    WHERE expires_at_utc IS NOT NULL AND expires_at_utc <= ?
+                    """,
+                    (now_iso,),
+                )
+                return int(cur.rowcount)
+        except sqlite3.Error as exc:
+            raise SourceUnavailableError(
+                f"Failed to purge expired entries from '{self._db_path}'.",
+                source=str(self._db_path),
+            ) from exc
+
+    def stats(self) -> CacheStats:
+        """Return entry counts and file size for the cache store."""
+        now_iso = self._now_utc().isoformat()
+        conn = self._ensure_connection()
+        try:
+            total = int(
+                conn.execute("SELECT COUNT(*) FROM kadi_cache_entries").fetchone()[0]
+            )
+            expired = int(
+                conn.execute(
+                    """
+                    SELECT COUNT(*) FROM kadi_cache_entries
+                    WHERE expires_at_utc IS NOT NULL AND expires_at_utc <= ?
+                    """,
+                    (now_iso,),
+                ).fetchone()[0]
+            )
+        except sqlite3.Error as exc:
+            raise SourceUnavailableError(
+                f"Failed to compute cache stats for '{self._db_path}'.",
+                source=str(self._db_path),
+            ) from exc
+        size_bytes = self._db_path.stat().st_size if self._db_path.exists() else 0
+        return CacheStats(
+            db_path=self._db_path,
+            total_entries=total,
+            expired_entries=expired,
+            size_bytes=size_bytes,
+        )
+
+    def close(self) -> None:
+        """Close the underlying SQLite connection if open."""
+        if self._conn is not None:
+            self._conn.close()
+            self._conn = None
+
+    def __enter__(self) -> CacheStore:
+        """Enter context manager."""
+        return self
+
+    def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
+        """Exit context manager and close the SQLite connection."""
+        self.close()

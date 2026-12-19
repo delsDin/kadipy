@@ -184,8 +184,8 @@ def test_alias_retrocompatibilite_weather_data(location):
 
 def test_cache_distingue_coordonnees_homonymes(tmp_path, monkeypatch):
     """Deux parcelles homonymes de coordonnées distinctes ne partagent pas le cache."""
-    import kadi.cache as cache_module
-    import kadi.config as config_module
+    import kadi._legacy.cache as cache_module
+    import kadi._legacy.config as config_module
 
     db_path = tmp_path / "weather.db"
     monkeypatch.setattr(cache_module, "CACHE_DB", db_path)

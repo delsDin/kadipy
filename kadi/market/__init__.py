@@ -21,7 +21,7 @@ from .decision_support import Advisor
 # Nouveaux clients API réels (remplacement du stub data_ingestion)
 from kadi._sources import WFPClient, ExchangeRateClient
 
-from kadi.config import CONFIG
+from kadi._legacy.config import CONFIG
 
 # Noms publics officiels (v1.2.0+)
 __all__ = [
@@ -192,7 +192,7 @@ class Market:
             sim = kwargs.pop("simulated")
         if "is_simulated" in kwargs:
             sim = kwargs.pop("is_simulated")
-        
+
         # Validation des paramètres avant toute initialisation
         _validate_coordinates(lat, lon, location)
         _validate_location(location)
@@ -463,7 +463,7 @@ class Market:
             ahead = kwargs.pop("days_ahead")
         if "days_back" in kwargs:
             days = kwargs.pop("days_back")
-            
+
         # Résolution du mode simulation : paramètre local ou héritage de l'instance
         mode_simule = self.sim if sim is None else sim
 
@@ -568,7 +568,7 @@ class Market:
         """
         if "days_back" in kwargs:
             days = kwargs.pop("days_back")
-            
+
         # Résolution du mode simulation : paramètre local ou héritage de l'instance
         mode_simule = self.sim if sim is None else sim
 
@@ -606,7 +606,7 @@ class Market:
         """
         if "days_ahead" in kwargs:
             ahead = kwargs.pop("days_ahead")
-        
+
         if self.weather is None:
             # Aucun module météo injecté : retour neutre
             return {
@@ -718,4 +718,3 @@ def __getattr__(name: str):
     raise AttributeError(
         f"Le module 'kadi.market' n'a pas d'attribut '{name}'."
     )
-
