@@ -198,6 +198,57 @@ def test_importing_kadi_and_core_modules_performs_no_mkdir_or_writes() -> None:
 
 @pytest.mark.security
 @pytest.mark.requirement("CC-07")
+def test_importing_kadi_and_core_modules_performs_no_data_file_reads() -> None:
+    """Cold-importing kadi and core modules triggers no data-file reads from kadi/ code."""
+    code = (
+        "import builtins, io, os, pathlib, sys, tomllib\n"
+        "import pandas, requests  # pre-import third-party dependencies\n"
+        "kadi_root = os.path.realpath('kadi') + os.sep\n"
+        "reads = []\n"
+        "orig_open = builtins.open\n"
+        "def _called_from_kadi() -> bool:\n"
+        "    frame = sys._getframe(2)\n"
+        "    while frame is not None:\n"
+        "        fname = frame.f_code.co_filename\n"
+        "        if fname and os.path.realpath(fname).startswith(kadi_root):\n"
+        "            return True\n"
+        "        frame = frame.f_back\n"
+        "    return False\n"
+        "def spy_open(file, mode='r', *args, **kwargs):\n"
+        "    if _called_from_kadi():\n"
+        "        reads.append(('open', file, mode))\n"
+        "        raise AssertionError(f'Unexpected file open from kadi/ during import: {file!r} ({mode})')\n"
+        "    return orig_open(file, mode, *args, **kwargs)\n"
+        "def _block_kadi_read(label, orig_fn):\n"
+        "    def _wrapped(*args, **kwargs):\n"
+        "        if _called_from_kadi():\n"
+        "            reads.append((label, args))\n"
+        "            raise AssertionError(f'Unexpected {label} from kadi/ during import: {args}')\n"
+        "        return orig_fn(*args, **kwargs)\n"
+        "    return _wrapped\n"
+        "builtins.open = spy_open\n"
+        "io.open = spy_open\n"
+        "pathlib.Path.open = _block_kadi_read('Path.open', pathlib.Path.open)\n"
+        "pathlib.Path.read_text = _block_kadi_read('Path.read_text', pathlib.Path.read_text)\n"
+        "pathlib.Path.read_bytes = _block_kadi_read('Path.read_bytes', pathlib.Path.read_bytes)\n"
+        "tomllib.load = _block_kadi_read('tomllib.load', tomllib.load)\n"
+        "import kadi\n"
+        "import kadi.errors, kadi._types, kadi.config, kadi._http, kadi.cache\n"
+        "assert not reads, f'Unexpected data file reads during import: {reads}'\n"
+        "print('NO_DATA_READS_OK')\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "NO_DATA_READS_OK" in proc.stdout
+
+
+@pytest.mark.security
+@pytest.mark.requirement("CC-07")
 def test_importing_kadi_preserves_host_logger_configuration() -> None:
     """Importing kadi and core modules must not alter host logger level, handlers, or propagate."""
     code_preconfigured = (

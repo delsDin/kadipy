@@ -166,15 +166,15 @@ Ne pas résoudre un échec en désactivant le test ou en affaiblissant `CC-07`. 
 | Élément | Résultat |
 |---|---|
 | Configuration du logger à l’import | Supprimée dans `kadi/__init__.py` (Option 1 approuvée par le mainteneur : aucun `setLevel`, aucun `StreamHandler`, aucun `NullHandler` à l’import ; `set_verbosity()` conservée comme opération explicite) |
-| Surveillance des accès fichiers et répertoires | Validé (`test_importing_core_modules_creates_no_files_or_dirs`, `test_importing_kadi_root_creates_no_kadi_dir`, `test_importing_kadi_and_core_modules_performs_no_mkdir_or_writes`) |
+| Surveillance des accès fichiers et répertoires | Validé (`test_importing_core_modules_creates_no_files_or_dirs`, `test_importing_kadi_root_creates_no_kadi_dir`, `test_importing_kadi_and_core_modules_performs_no_mkdir_or_writes`, `test_importing_kadi_and_core_modules_performs_no_data_file_reads` : blocage de `mkdir`/`makedirs`, des ouvertures en écriture et de toute lecture initiée depuis `kadi/` via `open`, `io.open`, `Path.open`, `Path.read_text`, `Path.read_bytes` ou `tomllib.load`, sans bloquer le chargeur de modules Python `importlib`) |
 | Surveillance de `os.environ` | Validé (`test_importing_core_modules_does_not_read_env_vars`) |
 | Surveillance des connexions réseau | Validé (`test_importing_kadi_and_core_modules_opens_no_network_or_sqlite`) |
 | Surveillance des connexions SQLite | Validé (`test_importing_kadi_and_core_modules_opens_no_network_or_sqlite`, `test_core_resource_initialization_is_explicit_and_deferred`) |
 | État des loggers de l’application hôte | Validé (`test_importing_kadi_preserves_host_logger_configuration`, cas préconfiguré et cas par défaut) |
 | Chargement paresseux des modules | Validé (`test_importing_kadi_and_core_does_not_load_optional_or_domain_modules`, zéro chargement métier/legacy/dépendance optionnelle) |
-| Tests `CC-07` | Réussi : `.kadi_venv/bin/python -m pytest tests/security/test_core_security.py -q` (9 passed) |
+| Tests `CC-07` | Réussi : `.kadi_venv/bin/python -m pytest tests/security/test_core_security.py -q` (10 passed) |
 | Contrôles statiques et architecture | Réussis : `ruff check` et `ruff format --check` (2 files already formatted), `mypy` (0 issue sur les 5 modules du socle), `lint-imports` (4 kept, 0 broken) |
-| Suite de tests complète | Réussi : `.kadi_venv/bin/python -m pytest --doctest-modules kadi/__init__.py kadi/errors.py kadi/config.py kadi/cache.py kadi/_http.py kadi/_types.py tests/ -q` (634 passed, 4 deselected) |
+| Suite de tests complète | Réussi : `.kadi_venv/bin/python -m pytest --doctest-modules kadi/__init__.py kadi/errors.py kadi/config.py kadi/cache.py kadi/_http.py kadi/_types.py tests/ -q` (635 passed, 4 deselected) |
 | Verdict | Clôturée (2026-12-20, branche `fix/import-side-effects`) |
 
 ### Fichiers modifiés dans cette étape
@@ -185,4 +185,5 @@ Ne pas résoudre un échec en désactivant le test ou en affaiblissant `CC-07`. 
 
 ### Réserves éventuelles
 
-- Aucune réserve bloquante sur le périmètre `CC-07`. Les 4 tests désélectionnés par défaut correspondent aux tests marqués `network` (exécutés séparément en CI dans le job dédié).
+- Aucune réserve bloquante sur le périmètre `CC-07`. Les 4 tests désélectionnés par défaut correspondent aux tests marqués `integration`, conformément à `pyproject.toml` (`addopts = '-ra --strict-markers -m "not integration"'`), exécutés séparément en CI par le job `integration` (`.github/workflows/tests.yml`, `-m integration`).
+- La surveillance des lectures de fichiers à l'import cible les opérations initiées par le code Python de `kadi/` (`open`, `io.open`, `Path.open`, `Path.read_text`, `Path.read_bytes`, `tomllib.load`) afin de ne pas bloquer le chargement normal des fichiers `.py`/`.pyc` par `importlib` ni les appels internes des bibliothèques tierces préchargées.
