@@ -551,9 +551,20 @@ def test_http_client_same_origin_post_redirect_307_308_preserves_post(
     client = HttpClient(load(env={}), transport=transport)
     post_headers = {
         "Content-Type": "application/json",
-        "Content-Digest": "sha-256=:abc:",
+        "Content-Length": "18",
+        "Content-Encoding": "gzip",
+        "Transfer-Encoding": "chunked",
         "Content-Language": "en",
+        "Content-Location": "/v1/submit/payload",
+        "Content-Range": "bytes 0-17/18",
+        "Content-MD5": "deadbeef",
+        "Content-Digest": "sha-256=:abc:",
+        "Repr-Digest": "sha-256=:def:",
+        "Expect": "100-continue",
+        "Trailer": "Expires",
         "Accept": "application/json",
+        "User-Agent": "kadipy-test",
+        "X-Trace": "t1",
     }
     resp = client.post(
         "https://api.example.com/v1/submit",
@@ -562,6 +573,7 @@ def test_http_client_same_origin_post_redirect_307_308_preserves_post(
     )
     assert resp.status_code == 200
     assert len(transport.calls) == 2
+    assert transport.calls[0]["headers"] == post_headers
     assert transport.calls[1]["method"] == "POST"
     assert transport.calls[1]["json_body"] == {"crop": "maize"}
     assert transport.calls[1]["headers"] == post_headers

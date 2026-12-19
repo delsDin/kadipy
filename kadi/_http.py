@@ -65,7 +65,7 @@ _BODY_HEADERS: frozenset[str] = frozenset(
         "content-language",
         "content-location",
         "content-range",
-        "content-md5",
+        "content-md5",  # Obsolete (RFC 9110); kept for defensive cleanup.
         "content-digest",
         "repr-digest",
         "expect",
