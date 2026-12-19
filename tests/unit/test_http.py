@@ -529,8 +529,16 @@ def test_http_client_same_origin_post_redirect_301_302_303_switches_to_get(
 
 @pytest.mark.unit
 @pytest.mark.parametrize("status_code", [307, 308])
+@pytest.mark.parametrize(
+    "framing_headers",
+    [
+        pytest.param({"Content-Length": "17"}, id="content-length"),
+        pytest.param({"Transfer-Encoding": "chunked"}, id="transfer-encoding"),
+    ],
+)
 def test_http_client_same_origin_post_redirect_307_308_preserves_post(
     status_code: int,
+    framing_headers: dict[str, str],
 ) -> None:
     """Same-origin 307/308 redirects on POST preserve method, json_body, and body headers."""
     redirect_resp = HttpResponse(
@@ -551,12 +559,11 @@ def test_http_client_same_origin_post_redirect_307_308_preserves_post(
     client = HttpClient(load(env={}), transport=transport)
     post_headers = {
         "Content-Type": "application/json",
-        "Content-Length": "18",
+        **framing_headers,
         "Content-Encoding": "gzip",
-        "Transfer-Encoding": "chunked",
         "Content-Language": "en",
         "Content-Location": "/v1/submit/payload",
-        "Content-Range": "bytes 0-17/18",
+        "Content-Range": "bytes 0-16/17",
         "Content-MD5": "deadbeef",
         "Content-Digest": "sha-256=:abc:",
         "Repr-Digest": "sha-256=:def:",
@@ -573,6 +580,7 @@ def test_http_client_same_origin_post_redirect_307_308_preserves_post(
     )
     assert resp.status_code == 200
     assert len(transport.calls) == 2
+    assert transport.calls[0]["method"] == "POST"
     assert transport.calls[0]["headers"] == post_headers
     assert transport.calls[1]["method"] == "POST"
     assert transport.calls[1]["json_body"] == {"crop": "maize"}
