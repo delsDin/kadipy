@@ -460,6 +460,7 @@ def test_requests_transport_does_not_persist_or_replay_cookies_across_redirect()
         )
     finally:
         client.close()
+        transport.close()
 
     assert response.status_code == 200
     assert len(adapter.sent_requests) == 2
@@ -495,7 +496,23 @@ def test_http_client_same_origin_post_redirect_301_302_303_switches_to_get(
     resp = client.post(
         "https://api.example.com/jobs",
         json_body={"crop": "maize"},
-        headers={"Content-Type": "application/json", "X-Trace": "t1"},
+        headers={
+            "Content-Type": "application/json",
+            "content-length": "18",
+            "CONTENT-ENCODING": "gzip",
+            "Transfer-Encoding": "chunked",
+            "Content-Language": "en",
+            "content-location": "/jobs/payload",
+            "Content-Range": "bytes 0-17/18",
+            "Content-MD5": "deadbeef",
+            "Content-Digest": "sha-256=:abc:",
+            "Repr-Digest": "sha-256=:def:",
+            "EXPECT": "100-continue",
+            "Trailer": "Expires",
+            "Accept": "application/json",
+            "User-Agent": "kadipy-test",
+            "X-Trace": "t1",
+        },
     )
     assert resp.status_code == 200
     assert len(transport.calls) == 2
@@ -503,7 +520,11 @@ def test_http_client_same_origin_post_redirect_301_302_303_switches_to_get(
     assert transport.calls[0]["json_body"] == {"crop": "maize"}
     assert transport.calls[1]["method"] == "GET"
     assert transport.calls[1]["json_body"] is None
-    assert transport.calls[1]["headers"] == {"X-Trace": "t1"}
+    assert transport.calls[1]["headers"] == {
+        "Accept": "application/json",
+        "User-Agent": "kadipy-test",
+        "X-Trace": "t1",
+    }
 
 
 @pytest.mark.unit
@@ -511,7 +532,7 @@ def test_http_client_same_origin_post_redirect_301_302_303_switches_to_get(
 def test_http_client_same_origin_post_redirect_307_308_preserves_post(
     status_code: int,
 ) -> None:
-    """Same-origin 307/308 redirects on POST preserve method and json_body."""
+    """Same-origin 307/308 redirects on POST preserve method, json_body, and body headers."""
     redirect_resp = HttpResponse(
         status_code=status_code,
         url="https://api.example.com/v1/submit",
@@ -528,11 +549,19 @@ def test_http_client_same_origin_post_redirect_307_308_preserves_post(
     )
     transport = _StubTransport([redirect_resp, ok_resp])
     client = HttpClient(load(env={}), transport=transport)
+    post_headers = {
+        "Content-Type": "application/json",
+        "Content-Digest": "sha-256=:abc:",
+        "Content-Language": "en",
+        "Accept": "application/json",
+    }
     resp = client.post(
         "https://api.example.com/v1/submit",
         json_body={"crop": "maize"},
+        headers=post_headers,
     )
     assert resp.status_code == 200
     assert len(transport.calls) == 2
     assert transport.calls[1]["method"] == "POST"
     assert transport.calls[1]["json_body"] == {"crop": "maize"}
+    assert transport.calls[1]["headers"] == post_headers

@@ -508,7 +508,7 @@ def post(
 1. **HTTPS strict (`CC-08`) :**
    - Toute URL dont le schéma n'est pas `https` (ex. `http://`, `file://`, `ftp://`, schéma absent) est refusée **avant tout appel réseau** avec `ConfigurationError(key="url")`.
    - **Redirections :** les redirections (`301`, `302`, `303`, `307`, `308`) sont gérées explicitement (maximum 5 sauts) ; toute redirection vers une cible non HTTPS (`HTTPS -> HTTP`) est immédiatement bloquée avec `ConfigurationError`.
-   - **Sémantique des redirections `POST` (RFC 9110) :** toute redirection inter-origines d'une requête non `GET` (notamment `POST`) est refusée (`SourceUnavailableError`). Sur même origine, `301`, `302` et `303` basculent `POST` vers `GET` en abandonnant le corps JSON et les en-têtes de corps (`Content-Type`, `Content-Length`, `Content-Encoding`, `Transfer-Encoding`), tandis que `307` et `308` conservent la méthode `POST` et le corps JSON.
+   - **Sémantique des redirections `POST` (RFC 9110) :** toute redirection inter-origines d'une requête non `GET` (notamment `POST`) est refusée (`SourceUnavailableError`). Sur même origine, `301`, `302` et `303` basculent `POST` vers `GET` en abandonnant le corps JSON et les en-têtes standard liés au contenu et au transfert du corps (comparaison insensible à la casse) : `Content-Type`, `Content-Length`, `Content-Encoding`, `Transfer-Encoding`, `Content-Language`, `Content-Location`, `Content-Range`, `Content-MD5`, `Content-Digest`, `Repr-Digest`, `Expect` et `Trailer`. Les en-têtes généraux pertinents pour `GET` (ex. `Accept`, `User-Agent`, `X-Trace`) sont conservés, et le traitement d'éventuels en-têtes personnalisés propres à un corps applicatif reste à la charge de l'appelant. Sur même origine, `307` et `308` conservent la méthode `POST`, le corps JSON et l'ensemble des en-têtes associés au corps.
 2. **Timeout obligatoire (`CC-09`) :**
    - Chaque appel applique `effective_timeout_s = timeout_s if timeout_s is not None else settings.http_timeout_s`.
    - Si `timeout_s is not None and timeout_s <= 0`, `ValidationError(argument="timeout_s")` est levée.
@@ -526,9 +526,9 @@ def post(
    - `RateLimiter` détient son propre verrou (`threading.Lock`) et son horodatage d'instance. Aucune variable globale mutable (remplace définitivement `_derniere_requete_nominatim`).
 7. **Masquage des secrets (`CC-15`) :**
    - Les journaux sur le logger `kadi` et les messages d'erreur masquent systématiquement tous les en-têtes de `REDACT_HEADERS`, les identifiants intégrés dans les URL (`userinfo`) et les paramètres de requête sensibles (`app_identifier`, `api_key`, `token`, `key`, `secret`, `password`).
-8. **Cookie Policy (`CC-15`) :**
-   - The default HTTP client does not persist or automatically replay cookies received through `Set-Cookie` headers. Each request is independent of previous responses regarding cookie state.
-   - Explicit caller-provided `Cookie` headers are permitted for the initial request but must follow the client's redirect security policy. Sensitive headers must not be forwarded across origins.
+8. **Politique des cookies (`CC-15`) :**
+   - Le client HTTP par défaut ne conserve pas les cookies reçus dans les en-têtes `Set-Cookie` et ne les renvoie pas automatiquement. L'état des cookies d'une requête est donc indépendant des réponses précédentes.
+   - Les en-têtes `Cookie` fournis explicitement par l'appelant sont autorisés sur la requête initiale. Ils restent soumis à la politique de sécurité des redirections du client : les en-têtes sensibles ne doivent jamais être transmis vers une autre origine.
 
 ---
 

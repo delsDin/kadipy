@@ -57,7 +57,20 @@ _REDACT_QUERY_PARAMS: frozenset[str] = frozenset(
 )
 
 _BODY_HEADERS: frozenset[str] = frozenset(
-    {"content-type", "content-length", "content-encoding", "transfer-encoding"}
+    {
+        "content-type",
+        "content-length",
+        "content-encoding",
+        "transfer-encoding",
+        "content-language",
+        "content-location",
+        "content-range",
+        "content-md5",
+        "content-digest",
+        "repr-digest",
+        "expect",
+        "trailer",
+    }
 )
 _POST_TO_GET_REDIRECT_CODES: frozenset[int] = frozenset({301, 302, 303})
 _RETRYABLE_STATUS_CODES: frozenset[int] = frozenset({429, 500, 502, 503, 504})
