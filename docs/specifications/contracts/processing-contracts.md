@@ -1,0 +1,479 @@
+# Public API Contracts: `kadi.processing` (KadiPy 2.0.0)
+
+| Field | Value |
+|---|---|
+| Status | Accepted (Phase 3, T1, 2026-12-20; reference data tables gated by G4/DE-3) |
+| Target branch | `refactor/v2.0.0` |
+| Baseline SHA | `40e18f57cf497bd3fcd33437b1754a9a493451c6` |
+| Governing ADRs | `ADR-0003`, `ADR-0004`, `ADR-0005`, `ADR-0006`, `ADR-0008`, `ADR-0009` |
+| Requirements | `FR-DA-01` to `FR-DA-44`, `CC-02`, `CC-03`, `CC-04`, `CC-07`, `CC-11`, `CC-12`, `CC-13`, `CC-15` |
+
+## 1. Module Responsibilities and Layer Boundaries
+
+`kadi.processing` provides pure, non-mutating tabular data cleaning, validation, normalization, and declarative reproducible pipelines.
+
+### 1.1 Allowed and Forbidden Imports
+
+```text
+kadi.errors  <--  kadi.io  <--  kadi.processing
+     ^                                 |
+     +---------------------------------+
+```
+
+- **Allowed internal imports:** `kadi.io` (public API only) and `kadi.errors`.
+- **Forbidden internal imports:** `kadi.cache`, `kadi._http`, `kadi.config`, `kadi._types`, `kadi.weather`, `kadi.market`, `kadi.kidas`, `kadi._sources`, `kadi._utils`, `kadi._legacy`.
+- **Pure transformation guarantee:** every public function in `kadi.processing` MUST treat its input `pd.DataFrame` as immutable and never mutate the caller's `DataFrame` in place.
+- **No parallel cache (`ADR-0008`):** `Pipeline` delegates caching exclusively through `PipelineCachePort`, satisfied by an adapter over `kadi.cache.CacheStore`. No `pickle` is ever used.
+
+### 1.2 Submodule Layout and `__all__`
+
+```text
+kadi/processing/
+├── __init__.py   # Public API re-exports
+├── clean.py      # drop_duplicates, impute, drop_outliers, parse_dates, normalize_text, strip_chars, clean
+├── validate.py   # check_schema, check_ranges, check_coordinates, check_unique, check_reference, score, validate
+├── normalize.py  # snake_case_columns, convert_units, convert_currency, to_crop_code, to_market, add_geometry
+├── crops.py      # Versioned reference loaders (data tables gated by G4 / DE-3)
+└── pipeline.py   # Pipeline, PipelineStep, PipelineCachePort, PipelineResult, PipelineReport
+```
+
+Official `kadi.processing.__all__`:
+
+```python
+__all__ = [
+    "CheckResult",
+    "CleaningReport",
+    "OutlierResult",
+    "Pipeline",
+    "PipelineCachePort",
+    "PipelineReport",
+    "PipelineResult",
+    "PipelineStep",
+    "QualityScore",
+    "StepReport",
+    "ValidationReport",
+    "add_geometry",
+    "check_coordinates",
+    "check_ranges",
+    "check_reference",
+    "check_schema",
+    "check_unique",
+    "clean",
+    "convert_currency",
+    "convert_units",
+    "drop_duplicates",
+    "drop_outliers",
+    "impute",
+    "normalize_text",
+    "parse_dates",
+    "score",
+    "snake_case_columns",
+    "strip_chars",
+    "to_crop_code",
+    "to_market",
+    "validate",
+]
+```
+
+## 2. Result and Report Models
+
+All public result and report records are frozen, slotted dataclasses (`@dataclass(frozen=True, slots=True)`) using immutable collections (`tuple`, `MappingProxyType` or serialized JSON-safe dicts in `to_dict()`), and never include secrets (`CC-15`).
+
+```python
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Literal
+
+import pandas as pd
+
+type LogicalType = Literal["str", "int", "float", "datetime", "bool"]
+type OnErrorPolicy = Literal["raise", "continue"]
+
+
+@dataclass(frozen=True, slots=True)
+class CleaningReport:
+    """Summary of cleaning operations applied to a DataFrame (FR-DA-02, FR-DA-11)."""
+
+    input_rows: int
+    output_rows: int
+    duplicates_removed: int
+    values_imputed: int
+    outliers_removed: int
+    dates_parsed: int
+    text_columns_normalized: tuple[str, ...]
+    steps_applied: tuple[str, ...]
+
+    def to_dict(self) -> dict[str, object]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class OutlierResult:
+    """Partition of a DataFrame into kept and excluded rows without data loss (FR-DA-06)."""
+
+    cleaned: pd.DataFrame
+    excluded: pd.DataFrame
+    method: Literal["iqr", "zscore", "mad"]
+    threshold: float
+
+
+@dataclass(frozen=True, slots=True)
+class CheckResult:
+    """Outcome of a single validation rule (FR-DA-20 to FR-DA-24)."""
+
+    name: str
+    passed: bool
+    failing_rows: tuple[int, ...]
+    messages: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class QualityScore:
+    """Weighted data quality metrics in [0.0, 1.0] (FR-DA-25)."""
+
+    completeness: float
+    consistency: float
+    accuracy: float
+    overall: float  # 0.40 * completeness + 0.35 * consistency + 0.25 * accuracy
+
+
+@dataclass(frozen=True, slots=True)
+class ValidationReport:
+    """Aggregated validation outcome returned by ``validate`` (FR-DA-26)."""
+
+    ok: bool
+    checks: tuple[CheckResult, ...]
+    quality_score: QualityScore | None = None
+
+    def to_dict(self) -> dict[str, object]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class StepReport:
+    """Execution record for a single pipeline step (FR-DA-41, FR-DA-43)."""
+
+    name: str
+    status: Literal["succeeded", "failed", "skipped"]
+    rows_in: int
+    rows_out: int
+    error_type: str | None = None
+    error_message: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class PipelineReport:
+    """Complete execution report returned by ``Pipeline.run`` (FR-DA-41)."""
+
+    pipeline_version: str
+    source: str
+    fingerprint: str
+    cache_hit: bool
+    input_rows: int
+    output_rows: int
+    steps: tuple[StepReport, ...]
+    validation_ok: bool | None = None
+
+    def to_dict(self) -> dict[str, object]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class PipelineResult:
+    """Output DataFrame paired with its immutable PipelineReport (FR-DA-40, FR-DA-41)."""
+
+    data: pd.DataFrame
+    report: PipelineReport
+```
+
+## 3. Submodule Contracts
+
+### 3.1 `kadi.processing.clean` (`FR-DA-01` to `FR-DA-11`)
+
+```python
+def drop_duplicates(
+    df: pd.DataFrame,
+    *,
+    subset: Sequence[str] | None = None,
+    keep: Literal["first", "last", False] = "first",
+) -> tuple[pd.DataFrame, int]: ...
+
+
+def impute(
+    df: pd.DataFrame,
+    *,
+    strategy: Literal["mean", "median", "ffill", "drop"] = "median",
+    columns: Sequence[str] | None = None,
+) -> tuple[pd.DataFrame, int]: ...
+
+
+def drop_outliers(
+    df: pd.DataFrame,
+    *,
+    columns: Sequence[str] | None = None,
+    method: Literal["iqr", "zscore", "mad"] = "iqr",
+    threshold: float | None = None,
+) -> OutlierResult: ...
+
+
+def parse_dates(
+    df: pd.DataFrame,
+    *,
+    columns: Sequence[str],
+    date_format: str | None = None,
+) -> pd.DataFrame: ...
+
+
+def normalize_text(
+    df: pd.DataFrame,
+    *,
+    columns: Sequence[str],
+    case: Literal["lower", "upper", "title"] = "lower",
+    strip_accents: bool = True,
+) -> pd.DataFrame: ...
+
+
+def strip_chars(
+    df: pd.DataFrame,
+    *,
+    columns: Sequence[str],
+    keep: str = "",
+) -> pd.DataFrame: ...
+
+
+def clean(
+    df: pd.DataFrame,
+    *,
+    deduplicate: bool = True,
+    deduplicate_subset: Sequence[str] | None = None,
+    impute_strategy: Literal["mean", "median", "ffill", "drop"] | None = None,
+    impute_columns: Sequence[str] | None = None,
+    outlier_method: Literal["iqr", "zscore", "mad"] | None = None,
+    outlier_columns: Sequence[str] | None = None,
+    outlier_threshold: float | None = None,
+    date_columns: Sequence[str] | None = None,
+    text_columns: Sequence[str] | None = None,
+    text_case: Literal["lower", "upper", "title"] = "lower",
+) -> tuple[pd.DataFrame, CleaningReport]: ...
+```
+
+- **`drop_duplicates` (`FR-DA-01`, `FR-DA-02`):** returns `(cleaned_df, removed_count)`. Unknown column in `subset` raises `ValidationError(argument="subset")`.
+- **`impute` (`FR-DA-03`, `FR-DA-04`):** returns `(imputed_df, imputed_or_dropped_count)`. Requesting `mean` or `median` on an explicit non-numeric column raises `ValidationError(argument="columns")`.
+- **`drop_outliers` (`FR-DA-05`, `FR-DA-06`, `FR-DA-07`):** default thresholds: `1.5` for `iqr`, `3.0` for `zscore`, `3.5` for `mad`. Always satisfies `len(res.cleaned) + len(res.excluded) == len(df)`. Missing values (`NaN`, `pd.NA`) are NEVER flagged as outliers (`FR-DA-07`, verified by Hypothesis).
+- **`parse_dates` (`FR-DA-08`, `CC-12`):** converts specified columns to timezone-aware UTC (`datetime64[ns, UTC]` or pandas UTC dtype); unparseable values become `pd.NaT` without raising.
+- **`normalize_text` (`FR-DA-09`) & `strip_chars` (`FR-DA-10`):** preserve null entries (`None`, `NaN`, `pd.NA`); strip leading/trailing whitespace, remove Unicode combining accents when `strip_accents=True`, apply target case, or retain only alphanumeric characters plus characters in `keep`.
+- **`clean` (`FR-DA-11`):** applies enabled steps in fixed documented order: (1) `normalize_text`, (2) `parse_dates`, (3) `drop_duplicates`, (4) `impute`, (5) `drop_outliers`.
+
+### 3.2 `kadi.processing.validate` (`FR-DA-20` to `FR-DA-26`)
+
+```python
+def check_schema(
+    df: pd.DataFrame,
+    schema: Mapping[str, LogicalType],
+    *,
+    allow_extra_columns: bool = True,
+) -> CheckResult: ...
+
+
+def check_ranges(
+    df: pd.DataFrame,
+    bounds: Mapping[str, tuple[float | None, float | None]],
+) -> CheckResult: ...
+
+
+def check_coordinates(
+    df: pd.DataFrame,
+    *,
+    lat_col: str,
+    lon_col: str,
+    lat_bounds: tuple[float, float] = (6.0, 12.5),
+    lon_bounds: tuple[float, float] = (0.7, 3.9),
+) -> CheckResult: ...
+
+
+def check_unique(
+    df: pd.DataFrame,
+    *,
+    subset: Sequence[str],
+) -> CheckResult: ...
+
+
+def check_reference(
+    df: pd.DataFrame,
+    *,
+    column: str,
+    allowed_values: Collection[object],
+) -> CheckResult: ...
+
+
+def score(
+    df: pd.DataFrame,
+    *,
+    checks: Sequence[CheckResult] | None = None,
+) -> QualityScore: ...
+
+
+def validate(
+    df: pd.DataFrame,
+    *,
+    schema: Mapping[str, LogicalType] | None = None,
+    ranges: Mapping[str, tuple[float | None, float | None]] | None = None,
+    coordinates: tuple[str, str] | None = None,
+    unique_subset: Sequence[str] | None = None,
+    references: Mapping[str, Collection[object]] | None = None,
+    compute_score: bool = True,
+) -> tuple[bool, ValidationReport]: ...
+```
+
+- **`check_schema` (`FR-DA-20`):** checks required column presence and logical type (`str`, `int`, `float`, `datetime`, `bool`) without coercing values.
+- **`check_ranges` (`FR-DA-21`):** closed intervals `[low, high]`; missing values are ignored (not flagged as out-of-range).
+- **`check_coordinates` (`FR-DA-22`, `DE-1`):** checks legal WGS84 bounds `[-90, 90]` / `[-180, 180]`, study-area bounds (defaulting to Benin `6.0..12.5 N`, `0.7..3.9 E` while parameterized pending `DE-1`), and flags likely swapped `(lat, lon)` rows explicitly in `messages`.
+- **`check_unique` (`FR-DA-23`):** flags all rows belonging to any duplicate group on `subset`.
+- **`check_reference` (`FR-DA-24`):** flags non-null values absent from `allowed_values`; empty `allowed_values` flags all non-null rows.
+- **`score` (`FR-DA-25`, `CC-02`):** deterministic weights `0.40 * completeness + 0.35 * consistency + 0.25 * accuracy`, clamped to `[0.0, 1.0]`. Raises `DataError` on an empty DataFrame (`len(df) == 0` or `len(df.columns) == 0`); exact metric formulas are defined in `dataframe-contracts.md`.
+- **`validate` (`FR-DA-26`):** returns `(report.ok, report)` where `ok` is `all(c.passed for c in report.checks)`.
+
+### 3.3 `kadi.processing.normalize` (`FR-DA-30` to `FR-DA-36`)
+
+```python
+def snake_case_columns(df: pd.DataFrame) -> pd.DataFrame: ...
+
+
+def convert_units(
+    df: pd.DataFrame,
+    *,
+    column: str,
+    from_unit: str,
+    to_unit: str = "kg",
+    output_column: str | None = None,
+) -> pd.DataFrame: ...
+
+
+def convert_currency(
+    df: pd.DataFrame,
+    *,
+    column: str,
+    from_currency: Literal["XOF", "EUR", "USD"],
+    to_currency: Literal["XOF", "EUR", "USD"],
+    rate: float,
+    output_column: str | None = None,
+) -> pd.DataFrame: ...
+
+
+def to_crop_code(
+    df: pd.DataFrame,
+    *,
+    column: str,
+    output_column: str | None = None,
+    mapping: Mapping[str, str] | None = None,
+) -> pd.DataFrame: ...
+
+
+def to_market(
+    df: pd.DataFrame,
+    *,
+    column: str,
+    output_column: str | None = None,
+    reference: Mapping[str, Mapping[str, object]] | None = None,
+) -> pd.DataFrame: ...
+
+
+def add_geometry(
+    df: pd.DataFrame,
+    *,
+    lat_col: str,
+    lon_col: str,
+    geometry_col: str = "geometry",
+) -> pd.DataFrame: ...
+```
+
+- **`snake_case_columns` (`FR-DA-30`):** normalizes column names to ASCII `snake_case`, stripping accents and punctuation; raises `ValidationError(argument="df")` on empty resulting names or collisions (e.g., `"Prix"` and `"prix"`).
+- **`convert_units` (`FR-DA-31`, `FR-DA-32`):** uses the exact conversion table in `units-and-currencies.md`; unknown unit raises `ValidationError(argument="from_unit" | "to_unit")` listing all accepted units.
+- **`convert_currency` (`FR-DA-33`):** `rate` is mandatory, finite, and strictly positive (`> 0`, `ValidationError(argument="rate")`), representing `1 from_currency = rate to_currency`. Zero implicit rates and zero hidden network calls.
+- **`to_crop_code` (`FR-DA-34`) & `to_market` (`FR-DA-35`):** **G4 / DE-3 gate applies to built-in reference tables.** Generic functions accept an explicit `mapping` / `reference` for deterministic testing; unknown crop names raise `ValidationError` (`FR-DA-34`, zero silent fallback); unknown market names emit a `WARNING` on logger `kadi` and populate missing values (`NaN`/`None`, `FR-DA-35`). Built-in default reference tables will only be bundled once G4/DE-3 provenance and licenses are approved.
+- **`add_geometry` (`FR-DA-36`, `ADR-0009`):** lazily imports `shapely.geometry.Point` (`ConfigurationError(key="shapely", extra="geospatial")` if missing), creates `Point(lon, lat)` (WGS84 `EPSG:4326` order: `(x=lon, y=lat)`), and stores `None` for rows with missing coordinates.
+
+### 3.4 `kadi.processing.pipeline` (`FR-DA-40` to `FR-DA-44`, `ADR-0008`)
+
+```python
+@dataclass(frozen=True, slots=True)
+class PipelineStep:
+    """Serializable declarative step definition."""
+
+    kind: Literal["clean", "validate", "normalize"]
+    operation: str
+    params: Mapping[str, object]
+    on_error: OnErrorPolicy = "raise"
+
+    def to_dict(self) -> dict[str, object]: ...
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, object]) -> PipelineStep: ...
+
+
+class PipelineCachePort(Protocol):
+    """Local cache port satisfied by an adapter over kadi.cache.CacheStore (ADR-0008)."""
+
+    def get_dataframe(
+        self,
+        namespace: str,
+        key: str,
+        *,
+        expected_schema_version: str,
+    ) -> tuple[pd.DataFrame, dict[str, object]] | None: ...
+
+    def set_dataframe(
+        self,
+        namespace: str,
+        key: str,
+        df: pd.DataFrame,
+        metadata: dict[str, object],
+        *,
+        schema_version: str,
+        source: str,
+        simulated: bool,
+        fetched_at_utc: datetime,
+        ttl_s: float | None,
+    ) -> None: ...
+
+
+class Pipeline:
+    """Declarative, reproducible, cache-aware data processing pipeline."""
+
+    SCHEMA_VERSION: str = "2.0.0"
+
+    def __init__(
+        self,
+        steps: Sequence[PipelineStep],
+        *,
+        name: str = "pipeline",
+    ) -> None: ...
+
+    def to_dict(self) -> dict[str, object]: ...
+
+    @classmethod
+    def from_dict(cls, config: Mapping[str, object]) -> Pipeline: ...
+
+    def fingerprint(
+        self,
+        *,
+        source_id: str,
+        source_digest: str,
+        read_params: Mapping[str, object] | None = None,
+    ) -> str: ...
+
+    def run(
+        self,
+        source: PathInput | pd.DataFrame,
+        *,
+        read_params: Mapping[str, object] | None = None,
+        cache: PipelineCachePort | None = None,
+        cache_ttl_s: float | None = None,
+        client: HttpRequester | None = None,
+        token: str | None = None,
+    ) -> PipelineResult: ...
+```
+
+- **Declarative allowlist (`FR-DA-40`, `FR-DA-42`):** `operation` must match an explicit allowlist of registered public functions from `clean`, `validate`, and `normalize`. Dynamic imports from arbitrary strings and `pickle` are strictly forbidden.
+- **Deterministic fingerprint (`FR-DA-44`):** SHA-256 over canonical JSON combining `SCHEMA_VERSION`, normalized `source_id`, file content SHA-256 `source_digest` (for local files, computed by streaming read before execution; modifying file content invalidates cache), `read_params` (including Excel `sheet` so multi-sheet workbooks never collide), and canonical serialized `steps`. Sensitive arguments (`token`, `headers`) are strictly excluded from fingerprints, cache keys, reports, and logs (`CC-15`).
+- **Error policy (`FR-DA-43`, `UC-7`):** default `on_error="raise"` halts execution immediately and propagates the KadiPy exception. When `on_error="continue"`, the failed step is recorded in `PipelineReport.steps` (`status="failed"`, safe `error_type` and `error_message`), the DataFrame remains at its last valid state before the failed step, and subsequent steps continue.
+- **Cache hit behavior (`FR-DA-44`):** when `cache` is provided and returns a matching `(df, metadata)` for `(namespace="processing.pipeline", key=fingerprint, expected_schema_version=SCHEMA_VERSION)`, `run()` skips reading/recomputing the source and returns `PipelineResult(data=df, report=PipelineReport(..., cache_hit=True))`.
