@@ -59,6 +59,7 @@
         "tests/unit/test_types.py",
         "tests/unit/test_http.py",
         "tests/unit/test_cache_v2.py",
+        "tests/property/test_core_properties.py",
         "tests/security/test_core_security.py"
       ],
       "transversal": false,

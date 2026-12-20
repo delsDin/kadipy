@@ -44,7 +44,7 @@ def test_provenance_entry_valid_and_invariants() -> None:
 
 
 @pytest.mark.unit
-@pytest.mark.requirement("CC-05")
+@pytest.mark.requirement("FR-MA-62")
 def test_rain_probability_result_bounds_and_protocol() -> None:
     """RainProbabilityResult validates [0.0, 1.0] and days >= 1; RainForecast is runtime-checkable."""
     ts = datetime(2026, 5, 15, 12, 0, tzinfo=UTC)
