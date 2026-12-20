@@ -6,7 +6,7 @@
 | Phase | Phase 2 — Socle technique |
 | Branche cible | `refactor/v2.0.0` |
 | Exigences principales | `CC-01` à `CC-04`, `CC-08` à `CC-10`, `CC-15` |
-| Statut | Exécutée localement (2026-12-20) : en attente de validation CI Python 3.12 / 3.13 / 3.14 sur la PR |
+| Statut | Clôturée (2026-12-20, PR #327 validée en CI Python 3.12 / 3.13 / 3.14) |
 | Environnement de développement | `.kadi_venv` |
 
 ## 1. Objectif
@@ -236,7 +236,7 @@ L'étape est considérée comme terminée lorsque tous les critères applicables
 - [x] Les réponses JSON malformées ou non décodables déclenchent une erreur explicite avec les attributs attendus.
 - [x] Les messages et journaux ne divulguent aucune donnée sensible.
 - [x] Les tests unitaires sont déterministes et n'effectuent ni appels réseau réels ni attentes temporelles réelles.
-- [ ] Tous les tests ciblés passent sous Python 3.12, 3.13 et 3.14 dans la CI.
+- [x] Tous les tests ciblés passent sous Python 3.12, 3.13 et 3.14 dans la CI.
 - [x] La suite complète et les contrôles de qualité passent sans régression.
 
 ## 9. Commandes de vérification
@@ -310,8 +310,8 @@ Si la correction nécessite de modifier un contrat accepté, arrêter cette part
 | Tests unitaires ciblés | Réussi : 129 passed (`test_errors.py` : 14, `test_config_v2.py` : 43, `test_cache_v2.py` : 21, `test_http.py` : 49, `test_types.py` : 2) |
 | Suite complète | Réussi : 710 passed, 4 deselected (`-m "not integration"`, exécutés séparément dans le job CI `integration`) |
 | Ruff, mypy et import-linter | Réussis : `uv lock --check` (91 paquets), `ruff check` & `ruff format --check` (10 fichiers conformes), `mypy` (0 issue sur les 5 modules), `lint-imports` (4 kept, 0 broken) |
-| CI Python 3.12 / 3.13 / 3.14 | En attente d'exécution GitHub Actions sur la PR `test/core-error-http-cache-validation` -> `refactor/v2.0.0` |
-| Verdict | Validée localement (clôture définitive après succès CI Python 3.12 / 3.13 / 3.14 sur la PR) |
+| CI Python 3.12 / 3.13 / 3.14 | Réussi sur la PR #327 (`6a26ab9`) : `Python 3.12`, `Python 3.13`, `Python 3.14`, `Tests d'intégration (réseau réel)`, `quality-gate`, `Ruff targeted (blocking)`, `Tests targeted (blocking)`, `Import contracts (blocking)`, `Gitleaks secret scan` et `CodeQL` tous verts (`Mypy targeted` sauté car aucun module de `kadi/` n'a été modifié) |
+| Verdict | Clôturée (2026-12-20, branche `test/core-error-http-cache-validation`, PR #327) |
 
 ### Fichiers modifiés
 
