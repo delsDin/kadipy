@@ -13,7 +13,7 @@ import pytest
 
 from kadi._types import ProvenanceEntry
 from kadi.cache import CacheStore, build_cache_key
-from kadi.errors import ConfigurationError, ValidationError
+from kadi.errors import ConfigurationError, SourceUnavailableError, ValidationError
 
 
 @pytest.mark.unit
@@ -213,3 +213,131 @@ def test_cache_store_rejects_invalid_ttl_and_blank_keys(tmp_path: Path) -> None:
             )
         with pytest.raises(ValidationError, match="namespace"):
             store.get("  ", "k", expected_schema_version="v1")
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-03")
+@pytest.mark.parametrize(
+    "bad_ttl",
+    [0, 0.0, -1, -0.01, float("nan"), float("inf"), float("-inf"), True, False],
+)
+def test_cache_store_rejects_all_invalid_ttl_values(
+    tmp_path: Path, bad_ttl: float | bool
+) -> None:
+    """Zero, negative, non-finite, and boolean TTL values raise ValidationError(ttl_s)."""
+    ts = datetime(2026, 6, 1, 10, 0, tzinfo=UTC)
+    prov = ProvenanceEntry(source="test", simulated=False, fetched_at_utc=ts)
+    with CacheStore(tmp_path / "cache.db", clock=lambda: ts) as store:
+        with pytest.raises(ValidationError) as exc_info:
+            store.set(
+                "ns", "k", {"a": 1}, schema_version="v1", provenance=prov, ttl_s=bad_ttl
+            )
+        assert exc_info.value.argument == "ttl_s"
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-03")
+def test_cache_store_rejects_blank_db_path_key_and_schema_versions(
+    tmp_path: Path,
+) -> None:
+    """Blank db_path, key, schema_version, and expected_schema_version raise ValidationError."""
+    with pytest.raises(ValidationError) as db_exc:
+        CacheStore("   ")
+    assert db_exc.value.argument == "db_path"
+
+    ts = datetime(2026, 6, 1, 10, 0, tzinfo=UTC)
+    prov = ProvenanceEntry(source="test", simulated=False, fetched_at_utc=ts)
+    with CacheStore(tmp_path / "cache.db", clock=lambda: ts) as store:
+        with pytest.raises(ValidationError) as key_exc:
+            store.set(
+                "ns", "  ", {"a": 1}, schema_version="v1", provenance=prov, ttl_s=10
+            )
+        assert key_exc.value.argument == "key"
+
+        with pytest.raises(ValidationError) as schema_exc:
+            store.set(
+                "ns", "k", {"a": 1}, schema_version=" ", provenance=prov, ttl_s=10
+            )
+        assert schema_exc.value.argument == "schema_version"
+
+        with pytest.raises(ValidationError) as expected_exc:
+            store.get("ns", "k", expected_schema_version="  ")
+        assert expected_exc.value.argument == "expected_schema_version"
+
+        with pytest.raises(ValidationError) as del_exc:
+            store.delete("ns", "")
+        assert del_exc.value.argument == "key"
+
+        with pytest.raises(ValidationError) as inv_exc:
+            store.invalidate_namespace("")
+        assert inv_exc.value.argument == "namespace"
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-01")
+def test_cache_store_sqlite_init_failure_raises_source_unavailable_with_cause(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A SQLite connection error during initialization raises SourceUnavailableError."""
+    db_path = tmp_path / "unopenable.db"
+
+    def _fail_connect(*args: object, **kwargs: object) -> object:
+        raise sqlite3.OperationalError("unable to open database file")
+
+    monkeypatch.setattr(sqlite3, "connect", _fail_connect)
+    store = CacheStore(db_path)
+    try:
+        with pytest.raises(SourceUnavailableError) as exc_info:
+            store.get("ns", "k", expected_schema_version="v1")
+        assert exc_info.value.source == str(db_path)
+        assert isinstance(exc_info.value.__cause__, sqlite3.OperationalError)
+    finally:
+        store.close()
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-01")
+def test_cache_store_sqlite_read_and_write_errors_raise_source_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SQLite operational errors on read/write raise SourceUnavailableError, not cache miss."""
+    ts = datetime(2026, 6, 1, 10, 0, tzinfo=UTC)
+    prov = ProvenanceEntry(source="test", simulated=False, fetched_at_utc=ts)
+    db_path = tmp_path / "broken_ops.db"
+
+    class _FailingConn:
+        def execute(self, *args: object, **kwargs: object) -> object:
+            raise sqlite3.OperationalError("disk I/O error")
+
+        def __enter__(self) -> _FailingConn:
+            return self
+
+        def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
+            return None
+
+        def close(self) -> None:
+            return None
+
+    store = CacheStore(db_path, clock=lambda: ts)
+    monkeypatch.setattr(store, "_ensure_connection", lambda: _FailingConn())
+
+    with pytest.raises(SourceUnavailableError) as read_exc:
+        store.get("ns", "k", expected_schema_version="v1")
+    assert read_exc.value.source == str(db_path)
+    assert isinstance(read_exc.value.__cause__, sqlite3.OperationalError)
+
+    with pytest.raises(SourceUnavailableError) as write_exc:
+        store.set("ns", "k", {"a": 1}, schema_version="v1", provenance=prov, ttl_s=60)
+    assert write_exc.value.source == str(db_path)
+    assert isinstance(write_exc.value.__cause__, sqlite3.OperationalError)
+
+
+@pytest.mark.unit
+def test_cache_store_repeated_close_is_idempotent(tmp_path: Path) -> None:
+    """Calling close() multiple times succeeds both before and after DB initialization."""
+    store = CacheStore(tmp_path / "idempotent.db")
+    store.close()
+    store.close()
+    assert store.stats().total_entries == 0
+    store.close()
+    store.close()

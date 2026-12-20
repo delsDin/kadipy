@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Mapping
 from email.message import Message
@@ -585,3 +586,274 @@ def test_http_client_same_origin_post_redirect_307_308_preserves_post(
     assert transport.calls[1]["method"] == "POST"
     assert transport.calls[1]["json_body"] == {"crop": "maize"}
     assert transport.calls[1]["headers"] == post_headers
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-03")
+@pytest.mark.requirement("CC-09")
+@pytest.mark.parametrize(
+    "bad_timeout",
+    [0, 0.0, -1.0, float("nan"), float("inf"), float("-inf"), True, False],
+)
+def test_http_client_rejects_invalid_timeout_before_transport_call(
+    bad_timeout: float | bool,
+) -> None:
+    """Invalid timeout_s values raise ValidationError(timeout_s) without calling transport."""
+    transport = _StubTransport([])
+    client = HttpClient(load(env={}), transport=transport)
+    with pytest.raises(ValidationError) as exc_info:
+        client.get("https://example.com/data", timeout_s=bad_timeout)
+    assert exc_info.value.argument == "timeout_s"
+    assert transport.calls == []
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-10")
+def test_http_client_max_retries_zero_makes_single_attempt_without_sleep() -> None:
+    """http_max_retries=0 executes exactly one attempt with zero backoff sleeps."""
+    slept: list[float] = []
+    err_503 = HttpResponse(
+        status_code=503,
+        url="https://example.com/down",
+        headers={},
+        content=b"unavailable",
+        content_type="text/plain",
+    )
+    transport = _StubTransport([err_503])
+    client = HttpClient(
+        load(env={}, overrides={"http_max_retries": 0}),
+        transport=transport,
+        sleep=slept.append,
+    )
+    with pytest.raises(SourceUnavailableError) as exc_info:
+        client.get("https://example.com/down")
+    assert exc_info.value.status_code == 503
+    assert len(transport.calls) == 1
+    assert slept == []
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-10")
+def test_http_client_retries_get_on_connection_error_and_recovers() -> None:
+    """GET retries on requests.ConnectionError and returns a subsequent 200 response."""
+    slept: list[float] = []
+    ok_resp = HttpResponse(
+        status_code=200,
+        url="https://example.com/recovered",
+        headers={"Content-Type": "application/json"},
+        content=b'{"recovered": true}',
+        content_type="application/json",
+    )
+    transport = _StubTransport([requests.ConnectionError("reset by peer"), ok_resp])
+    client = HttpClient(
+        load(env={}, overrides={"http_max_retries": 2, "http_backoff_base_s": 0.5}),
+        transport=transport,
+        sleep=slept.append,
+    )
+    resp = client.get(
+        "https://example.com/recovered", expected_content_type="application/json"
+    )
+    assert resp.json() == {"recovered": True}
+    assert len(transport.calls) == 2
+    assert slept == [0.5]
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-10")
+@pytest.mark.parametrize("status_code", [429, 500, 502, 503, 504])
+def test_http_client_retries_all_retryable_statuses_with_exponential_backoff(
+    status_code: int,
+) -> None:
+    """All retryable statuses retry 1 + http_max_retries times with 1s, 2s, 4s backoff."""
+    slept: list[float] = []
+    err_resp = HttpResponse(
+        status_code=status_code,
+        url="https://example.com/retryable",
+        headers={},
+        content=b"transient",
+        content_type="text/plain",
+    )
+    transport = _StubTransport([err_resp, err_resp, err_resp, err_resp])
+    client = HttpClient(
+        load(env={}, overrides={"http_max_retries": 3, "http_backoff_base_s": 1.0}),
+        transport=transport,
+        sleep=slept.append,
+    )
+    with pytest.raises(SourceUnavailableError) as exc_info:
+        client.get("https://example.com/retryable")
+    assert exc_info.value.source == "example.com"
+    assert exc_info.value.status_code == status_code
+    assert len(transport.calls) == 4
+    assert slept == [1.0, 2.0, 4.0]
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-01")
+@pytest.mark.requirement("CC-10")
+@pytest.mark.parametrize("status_code", [400, 401, 404])
+def test_http_client_does_not_retry_non_retryable_client_errors(
+    status_code: int,
+) -> None:
+    """Non-retryable 4xx statuses fail immediately on the first attempt with zero sleep."""
+    slept: list[float] = []
+    err_resp = HttpResponse(
+        status_code=status_code,
+        url="https://example.com/client-error",
+        headers={},
+        content=b"client error",
+        content_type="text/plain",
+    )
+    transport = _StubTransport([err_resp])
+    client = HttpClient(
+        load(env={}, overrides={"http_max_retries": 3}),
+        transport=transport,
+        sleep=slept.append,
+    )
+    with pytest.raises(SourceUnavailableError) as exc_info:
+        client.get("https://example.com/client-error")
+    assert exc_info.value.status_code == status_code
+    assert len(transport.calls) == 1
+    assert slept == []
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-10")
+@pytest.mark.parametrize("status_code", [429, 503])
+def test_http_client_honors_numeric_retry_after_and_caps_at_60s(
+    status_code: int,
+) -> None:
+    """Numeric Retry-After is honored on 429/503 and capped at 60 seconds."""
+    slept: list[float] = []
+    retry_5 = HttpResponse(
+        status_code=status_code,
+        url="https://example.com/limited",
+        headers={"Retry-After": "5"},
+        content=b"",
+        content_type="text/plain",
+    )
+    retry_over_cap = HttpResponse(
+        status_code=status_code,
+        url="https://example.com/limited",
+        headers={"Retry-After": "120"},
+        content=b"",
+        content_type="text/plain",
+    )
+    ok_resp = HttpResponse(
+        status_code=200,
+        url="https://example.com/limited",
+        headers={"Content-Type": "application/json"},
+        content=b'{"ok": true}',
+        content_type="application/json",
+    )
+    transport = _StubTransport([retry_5, retry_over_cap, ok_resp])
+    client = HttpClient(
+        load(env={}, overrides={"http_max_retries": 2, "http_backoff_base_s": 1.0}),
+        transport=transport,
+        sleep=slept.append,
+    )
+    resp = client.get("https://example.com/limited")
+    assert resp.status_code == 200
+    assert len(transport.calls) == 3
+    assert slept == [5.0, 60.0]
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-10")
+@pytest.mark.parametrize("bad_retry_after", ["-5", "not-a-number", "nan", "inf"])
+def test_http_client_invalid_retry_after_falls_back_to_exponential_backoff(
+    bad_retry_after: str,
+) -> None:
+    """Negative, non-numeric, or non-finite Retry-After falls back to exponential backoff."""
+    slept: list[float] = []
+    retry_resp = HttpResponse(
+        status_code=429,
+        url="https://example.com/limited",
+        headers={"Retry-After": bad_retry_after},
+        content=b"",
+        content_type="text/plain",
+    )
+    ok_resp = HttpResponse(
+        status_code=200,
+        url="https://example.com/limited",
+        headers={"Content-Type": "application/json"},
+        content=b"{}",
+        content_type="application/json",
+    )
+    transport = _StubTransport([retry_resp, ok_resp])
+    client = HttpClient(
+        load(env={}, overrides={"http_max_retries": 1, "http_backoff_base_s": 1.5}),
+        transport=transport,
+        sleep=slept.append,
+    )
+    resp = client.get("https://example.com/limited")
+    assert resp.status_code == 200
+    assert slept == [1.5]
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-01")
+@pytest.mark.requirement("CC-15")
+def test_http_response_malformed_json_and_invalid_utf8_preserve_cause_and_hide_secrets() -> (
+    None
+):
+    """Malformed JSON and invalid UTF-8 raise SourceUnavailableError with cause and no secrets."""
+    secret_url = "https://alice:SECRET_PASS@api.example.com/v1?api_key=SECRET_KEY_42"
+    bad_json_resp = HttpResponse(
+        status_code=200,
+        url=secret_url,
+        headers={"Content-Type": "application/json"},
+        content=b"{invalid json",
+        content_type="application/json",
+    )
+    transport = _StubTransport([bad_json_resp])
+    client = HttpClient(load(env={}), transport=transport)
+    resp = client.get(secret_url, expected_content_type="application/json")
+    assert resp.status_code == 200
+
+    with pytest.raises(SourceUnavailableError) as json_exc:
+        resp.json()
+    assert json_exc.value.source == "api.example.com"
+    assert json_exc.value.status_code == 200
+    assert isinstance(json_exc.value.__cause__, json.JSONDecodeError)
+    assert "SECRET_PASS" not in str(json_exc.value)
+    assert "SECRET_KEY_42" not in str(json_exc.value)
+
+    bad_utf8_resp = HttpResponse(
+        status_code=200,
+        url=secret_url,
+        headers={"Content-Type": "application/json"},
+        content=b"\xff\xfe\x80",
+        content_type="application/json",
+    )
+    with pytest.raises(SourceUnavailableError) as utf8_exc:
+        bad_utf8_resp.json()
+    assert utf8_exc.value.source == "api.example.com"
+    assert utf8_exc.value.status_code == 200
+    assert isinstance(utf8_exc.value.__cause__, UnicodeDecodeError)
+    assert "SECRET_PASS" not in str(utf8_exc.value)
+    assert "SECRET_KEY_42" not in str(utf8_exc.value)
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("CC-01")
+@pytest.mark.requirement("CC-15")
+def test_http_client_rejects_missing_content_type_when_expected() -> None:
+    """Missing Content-Type header raises SourceUnavailableError without leaking URL secrets."""
+    secret_url = "https://alice:SECRET_PASS@api.example.com/v1?token=SECRET_TOK_9"
+    missing_ct_resp = HttpResponse(
+        status_code=200,
+        url=secret_url,
+        headers={},
+        content=b'{"ok": true}',
+        content_type=None,
+    )
+    transport = _StubTransport([missing_ct_resp])
+    client = HttpClient(load(env={}), transport=transport)
+    with pytest.raises(
+        SourceUnavailableError, match="Unexpected Content-Type"
+    ) as exc_info:
+        client.get(secret_url, expected_content_type="application/json")
+    assert exc_info.value.source == "api.example.com"
+    assert exc_info.value.status_code == 200
+    assert "SECRET_PASS" not in str(exc_info.value)
+    assert "SECRET_TOK_9" not in str(exc_info.value)
