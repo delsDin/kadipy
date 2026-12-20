@@ -1,31 +1,33 @@
-# Inventaire et suivi de migration qualite des modules `kadi/`
+# Inventaire et suivi de migration qualité des modules `kadi/`
 
-Ce document suit l'etat de migration Ruff, formatage, `mypy` strict et validation fonctionnelle de chaque module de `kadi/` pendant la refactorisation `v1.2.2` vers `v2.0.0`.
+Ce document suit l'état de migration Ruff, formatage, `mypy` strict et validation fonctionnelle de chaque module de `kadi/` pendant la refactorisation `v1.2.2` vers `v2.0.0`.
 
-La source de verite lue par la CI incrémentale est [module-migration-registry.json](module-migration-registry.json).
+La source de vérité lue par la CI incrémentale est [module-migration-registry.json](module-migration-registry.json).
 
-## 1. Etats de migration
+## 1. États de migration
 
-- `not_started` : module legacy v1.2.2 non encore refactorise.
-- `in_progress` : module en cours de refactorisation (entre dans le perimetre `mypy` strict cible).
-- `quality_validated` : controles Ruff, formatage, `mypy` strict et tests du module reussis et approuves.
-- `integrated` : module valide dans l'integration globale v2.0.0.
+- `not_started` : module legacy v1.2.2 non encore refactorisé.
+- `in_progress` : module en cours de refactorisation (entre dans le périmètre `mypy` strict et Ruff bloquant).
+- `quality_validated` : contrôles Ruff, formatage, `mypy` strict et tests du module réussis et approuvés.
+- `integrated` : module validé dans l'intégration globale v2.0.0.
 
-Un module ne peut jamais passer a `quality_validated` si ses controles ont ete ignores ou executes avec `continue-on-error: true`.
+Un module ne peut jamais passer à `quality_validated` si ses contrôles ont été ignorés ou exécutés avec `continue-on-error: true`.
 
-## 2. Inventaire et suivi de migration (Phase 2)
+## 2. Inventaire et suivi de migration (fin de Phase 2 / audit T0 de Phase 3)
 
-| Module | Chemin | Role | Dependances internes directes | Tests associes | Ruff lint | Ruff format | Mypy strict | Validation fonctionnelle | Statut |
+| Module | Chemin | Rôle | Dépendances internes directes | Tests associés | Ruff lint | Ruff format | Mypy strict | Validation fonctionnelle | Statut |
 |---|---|---|---|---|---|---|---|---|---|
-| `kadi.core` (socle v2.0.0) | `kadi/errors.py`, `config.py`, `cache.py`, `_http.py`, `_types.py` | Socle technique v2.0.0 (exceptions, `Settings`, `CacheStore`, `_http`, `_types`) | Aucune (hors `kadi._legacy` transitoire) | `tests/unit/test_{errors,config_v2,types,http,cache_v2}.py`, `tests/security/test_core_security.py` | 0 erreur | 5/5 conformes | `strict = true` (0 erreur) | 49 tests + doctests verts | `quality_validated` |
-| `kadi._legacy` | `kadi/_legacy/` (3 fichiers) | Isolement transitoire des aides v1.2.2 (`config`, `cache`), a supprimer avant v2.0.0 | `kadi.root` | `tests/test_config.py`, `tests/test_cache.py` | 0 erreur | 3/3 conformes | Transitoire (`ignore_errors`) | Baseline v1.2.2 verte | `not_started` |
-| `kadi` (`kadi.root`) | `kadi/__init__.py`, `exceptions.py` | Exports racine et exceptions legacy | `kadi.io`, `kadi.kidas`, `kadi.market`, `kadi.weather` | `tests/test_root_api.py`, `test_issue_200.py`, `test_issue_201.py`, `test_scrap_fuel.py` | Legacy | Legacy | Legacy (override `not_started`) | Baseline v1.2.2 verte | `not_started` |
-| `kadi._sources` | `kadi/_sources/` (6 fichiers) | Clients de sources partagees (Open-Meteo, CHIRPS, SoilGrids, WFP, change) | `kadi.root` | `tests/weather/`, `tests/test_market/` | 85 erreurs | 6/6 a reformater | Legacy (override `not_started`) | Baseline v1.2.2 verte | `not_started` |
-| `kadi._utils` | `kadi/_utils/` (2 fichiers) | Utilitaires partages (coordonnees, reseau) | `kadi.root` | `tests/weather/` | 21 erreurs | 2/2 a reformater | Legacy (override `not_started`) | Baseline v1.2.2 verte | `not_started` |
-| `kadi.io` | `kadi/io/` (1 fichier) | Entrees-sorties (ADR-0002) | `kadi.kidas` (legacy ; sera decouple en Phase 2) | `tests/test_kidas/` | 17 erreurs | 1/1 a reformater | Legacy (override `not_started`) | Baseline v1.2.2 verte | `not_started` |
-| `kadi.kidas` | `kadi/kidas/` (13 fichiers) | Pipeline legacy (remplace par `kadi.processing` en Phase 3, ADR-0003) | `kadi.root` | `tests/test_kidas/` | 202 erreurs | 13/14 a reformater | Legacy (override `not_started`) | Baseline v1.2.2 verte | `not_started` |
-| `kadi.market` | `kadi/market/` (9 fichiers) | Marches, prix, logistique, aide a la decision (gate D7 avant Phase 5) | `kadi._sources`, `kadi.root` | `tests/test_market/` | 158 erreurs | 9/10 a reformater | Legacy (override `not_started`) | Baseline v1.2.2 verte | `not_started` |
-| `kadi.weather` | `kadi/weather/` (7 fichiers) | Agroclimatologie, phenologie, hydrologie, risque (gate D6 avant Phase 4) | `kadi._sources`, `kadi._utils`, `kadi.root` | `tests/weather/` | 155 erreurs | 7/8 a reformater | Legacy (override `not_started`) | Baseline v1.2.2 verte | `not_started` |
+| `kadi.core` (socle v2.0.0) | `kadi/errors.py`, `config.py`, `cache.py`, `_http.py`, `_types.py` | Socle technique v2.0.0 (exceptions, `Settings`, `CacheStore`, `_http`, `_types`) | Aucune (contrat `import-linter` 4/4) | `tests/unit/test_{errors,config_v2,types,http,cache_v2}.py`, `tests/property/test_core_properties.py`, `tests/security/test_core_security.py` | 0 erreur | 5/5 conformes | `strict = true` (0 erreur) | 129 unitaires + 11 propriétés + 10 sécurité + doctests verts | `quality_validated` |
+| `kadi._legacy` | `kadi/_legacy/` (3 fichiers) | Isolement transitoire des aides v1.2.2 (`config`, `cache`), à supprimer avant v2.0.0 | `kadi.root` | `tests/test_config.py`, `tests/test_cache.py` | 0 erreur | 3/3 conformes | Transitoire (`ignore_errors`) | Baseline v1.2.2 verte | `not_started` |
+| `kadi` (`kadi.root`) | `kadi/__init__.py`, `exceptions.py` | Exports racine (chargement paresseux PEP 562 dans `__init__.py`, zéro effet de bord `CC-07`) et exceptions legacy | `kadi.io`, `kadi.kidas`, `kadi.market`, `kadi.weather` (paresseux) | `tests/test_root_api.py`, `tests/security/test_core_security.py`, `test_issue_200.py`, `test_issue_201.py`, `test_scrap_fuel.py` | Legacy (`exceptions.py`) | Legacy (`exceptions.py`) | Legacy (override `not_started`) | Baseline verte | `not_started` |
+| `kadi._sources` | `kadi/_sources/` (6 fichiers) | Clients de sources partagées (Open-Meteo, CHIRPS, SoilGrids, WFP, change) ; préservé en Phase 3 pour `weather` et `market` | `kadi.root`, `kadi._legacy` | `tests/weather/`, `tests/test_market/` | 62 erreurs | 6/6 à reformater | Legacy (override `not_started`) | Baseline verte | `not_started` |
+| `kadi._utils` | `kadi/_utils/` (2 fichiers) | Utilitaires partagés (coordonnées, réseau) | `kadi.root` | `tests/weather/` | 21 erreurs | 2/2 à reformater | Legacy (override `not_started`) | Baseline verte | `not_started` |
+| `kadi.io` | `kadi/io/` (1 fichier) | Entrées-sorties (`ADR-0002`), audit T0 réalisé (Phase 3) | `kadi.kidas` (legacy ; sera découplé en Phase 3) | `tests/test_kidas/`, `tests/test_root_api.py` | 17 erreurs | 1/1 à reformater | Legacy (override `not_started`) | Baseline verte (151 + 7 tests) | `not_started` (audit T0 terminé ; passage `in_progress` au lot d'implémentation `kadi.io`) |
+| `kadi.kidas` | `kadi/kidas/` (13 fichiers) | Pipeline legacy contenant l'unique usage résiduel de `pickle` (`cache.py`), à remplacer par `kadi.processing` en Phase 3 (`ADR-0003`) | `kadi.root` | `tests/test_kidas/` | 202 erreurs | 13/14 à reformater | Legacy (override `not_started`) | Baseline verte (151 tests) | `not_started` (en cours de remplacement en Phase 3) |
+| `kadi.market` | `kadi/market/` (9 fichiers) | Marchés, prix, logistique, aide à la décision (gate D7 avant Phase 5) | `kadi._sources`, `kadi.root`, `kadi._legacy` | `tests/test_market/` | 158 erreurs | 9/10 à reformater | Legacy (override `not_started`) | Baseline verte (178 tests) | `not_started` |
+| `kadi.weather` | `kadi/weather/` (7 fichiers) | Agroclimatologie, phénologie, hydrologie, risque (gate D6 avant Phase 4) | `kadi._sources`, `kadi._utils`, `kadi.root`, `kadi._legacy` | `tests/weather/` | 155 erreurs | 7/8 à reformater | Legacy (override `not_started`) | Baseline verte (131 tests) | `not_started` |
+
+> **Note T0 (Option A approuvée le 2026-12-20) :** `module-migration-registry.json` reste volontairement inchangé durant l'audit T0 (voir [t0-audit-initial.md](../phase-3/t0-audit-initial.md), section 10). `kadi.io` passera à `in_progress` lors du premier lot modifiant `kadi/io/`, et `kadi.processing` sera ajouté au registre lors du premier lot créant `kadi/processing/__init__.py`.
 
 Total archive dans [ruff-mypy-baseline-v1.2.2.txt](ruff-mypy-baseline-v1.2.2.txt) :
 - `ruff check kadi/` : 689 erreurs (571 auto-corrigibles)
