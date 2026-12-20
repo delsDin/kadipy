@@ -30,24 +30,6 @@ import warnings
 __version__ = "2.0.0.dev0"
 
 # ------------------------------------------------------------------
-# Root package logger configuration
-#
-# Submodules use logging.getLogger(__name__) (for example
-# "kadi.market.pricing", "kadi.weather.risk") and inherit the level
-# configured on the root "kadi" logger.
-# ------------------------------------------------------------------
-
-_logger_kadi = logging.getLogger("kadi")
-_logger_kadi.setLevel(logging.WARNING)
-
-# Minimal console handler installed only if the host application has not
-# configured any handler on the "kadi" logger.
-if not _logger_kadi.handlers:
-    _handler = logging.StreamHandler()
-    _handler.setFormatter(logging.Formatter("%(levelname)s - %(name)s - %(message)s"))
-    _logger_kadi.addHandler(_handler)
-
-# ------------------------------------------------------------------
 # Lazy resolution (PEP 562) of top-level public exports
 #
 # No domain or legacy module is imported when loading ``kadi`` or
@@ -162,8 +144,9 @@ def set_verbosity(level: str = "WARNING") -> None:
             f"Invalid log level: '{level}'. Accepted values: {valid_levels}"
         )
 
-    _logger_kadi.setLevel(numeric_level)
-    _logger_kadi.info("kadi: verbosity level set to '%s'.", level.upper())
+    logger = logging.getLogger("kadi")
+    logger.setLevel(numeric_level)
+    logger.info("kadi: verbosity level set to '%s'.", level.upper())
 
 
 # ------------------------------------------------------------------
