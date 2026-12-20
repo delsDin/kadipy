@@ -134,7 +134,7 @@ def test_provenance_entry_normalizes_any_timezone_to_utc(
 
 
 @pytest.mark.property
-@pytest.mark.requirement("CC-05")
+@pytest.mark.requirement("FR-MA-62")
 @_PROP_SETTINGS
 @given(
     p=st.floats(min_value=-10.0, max_value=10.0, allow_nan=False, allow_infinity=False),
