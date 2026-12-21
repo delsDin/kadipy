@@ -233,6 +233,8 @@ module = [
     "kadi.cache",
     "kadi._http",
     "kadi._types",
+    "kadi.io",
+    "kadi.io.*",
 ]
 strict = true
 
@@ -250,8 +252,6 @@ module = [
     "kadi._sources.*",
     "kadi._utils",
     "kadi._utils.*",
-    "kadi.io",
-    "kadi.io.*",
     "kadi.kidas",
     "kadi.kidas.*",
     "kadi.market",
@@ -282,14 +282,22 @@ modules = [
 
 [[tool.importlinter.contracts]]
 id = "io-must-not-import-domain-modules"
-name = "kadi.io must not import domain modules (weather, market)"
+name = "kadi.io must import only kadi.errors among internal modules"
 type = "forbidden"
 source_modules = [
     "kadi.io",
 ]
 forbidden_modules = [
-    "kadi.weather",
+    "kadi._http",
+    "kadi._legacy",
+    "kadi._sources",
+    "kadi._types",
+    "kadi.cache",
+    "kadi.config",
+    "kadi.exceptions",
+    "kadi.kidas",
     "kadi.market",
+    "kadi.weather",
 ]
 
 [[tool.importlinter.contracts]]

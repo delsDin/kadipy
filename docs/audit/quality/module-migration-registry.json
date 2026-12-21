@@ -133,8 +133,6 @@
         "tests/test_cache.py",
         "tests/test_config.py",
         "tests/test_root_api.py",
-        "tests/test_issue_200.py",
-        "tests/test_issue_201.py",
         "tests/test_scrap_fuel.py"
       ],
       "transversal": true,
@@ -209,7 +207,7 @@
     },
     "kadi.io": {
       "qualified_name": "kadi.io",
-      "role": "Input/output readers and writers (ADR-0002; decoupled from internal modules in v2.0.0).",
+      "role": "Input/output readers and writers (ADR-0002; imports kadi.errors only in v2.0.0).",
       "paths": [
         "kadi/io"
       ],
@@ -218,22 +216,24 @@
         "kadi.io.*"
       ],
       "internal_dependencies": [
-        "kadi.kidas"
+        "kadi.core"
       ],
       "consumers": [
         "kadi.root"
       ],
       "tests": [
-        "tests/test_kidas"
+        "tests/unit/io",
+        "tests/property/io",
+        "tests/security/io"
       ],
       "transversal": false,
       "shared": false,
-      "status": "not_started",
+      "status": "in_progress",
       "baseline": {
-        "ruff_errors": 17,
-        "ruff_format_files_to_reformat": 1,
-        "mypy_strict_status": "legacy_errors_present",
-        "functional_status": "v1.2.2_baseline_passing"
+        "ruff_errors": 0,
+        "ruff_format_files_to_reformat": 0,
+        "mypy_strict_status": "passing",
+        "functional_status": "v2.0.0_io_csv_in_progress"
       }
     },
     "kadi.kidas": {
@@ -250,7 +250,6 @@
         "kadi.root"
       ],
       "consumers": [
-        "kadi.io",
         "kadi.root"
       ],
       "tests": [

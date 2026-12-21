@@ -1,0 +1,582 @@
+"""CSV reader and writer for KadiPy 2.0.0.
+
+Provides purely functional, deterministic CSV ingestion and UTF-8 export
+conforming to ``FR-IO-01`` through ``FR-IO-08`` and the contracts defined in
+``docs/specifications/contracts/io-contracts.md``.
+"""
+
+from __future__ import annotations
+
+import codecs
+import csv
+import io
+import logging
+import os
+import re
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Literal, TextIO
+
+import pandas as pd
+
+from kadi.errors import DataError, SourceUnavailableError, ValidationError
+
+__all__ = [
+    "read_csv",
+    "write_csv",
+]
+
+type PathInput = str | os.PathLike[str]
+
+logger = logging.getLogger("kadi.io.csv")
+
+_SAMPLE_BYTES = 65_536
+_SAMPLE_MAX_LINES = 50
+_CANDIDATE_SEPARATORS: tuple[str, ...] = (",", ";", "\t", "|")
+_CP1252_UNASSIGNED_BYTES: frozenset[int] = frozenset({0x81, 0x8D, 0x8F, 0x90, 0x9D})
+_DOT_DECIMAL_RE = re.compile(r"^[+-]?\d+\.\d+$")
+_COMMA_DECIMAL_RE = re.compile(r"^[+-]?\d+,\d+$")
+
+
+def _validate_path_input(path: PathInput) -> Path:
+    """Validate and convert a caller-supplied path into a ``Path``."""
+    if not isinstance(path, (str, os.PathLike)):
+        raise ValidationError(
+            "path must be a string or os.PathLike[str]",
+            argument="path",
+        )
+    raw = os.fspath(path)
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValidationError(
+            "path must be a non-empty string path",
+            argument="path",
+        )
+    return Path(raw)
+
+
+def _validate_non_negative_int(value: object, *, argument: str) -> int:
+    """Validate that an argument is a non-boolean non-negative integer."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValidationError(
+            f"{argument} must be a non-negative integer",
+            argument=argument,
+        )
+    return value
+
+
+def _validate_encoding_arg(encoding: object) -> str:
+    """Validate the ``encoding`` argument before opening the source."""
+    if not isinstance(encoding, str) or not encoding.strip():
+        raise ValidationError(
+            "encoding must be 'auto' or a non-empty codec name",
+            argument="encoding",
+        )
+    if encoding != "auto":
+        try:
+            codecs.lookup(encoding)
+        except LookupError as exc:
+            raise ValidationError(
+                f"Unknown encoding '{encoding}'",
+                argument="encoding",
+            ) from exc
+    return encoding
+
+
+def _validate_sep_arg(sep: object) -> str:
+    """Validate the ``sep`` argument before opening the source."""
+    if not isinstance(sep, str):
+        raise ValidationError(
+            "sep must be 'auto' or a single-character delimiter",
+            argument="sep",
+        )
+    if sep != "auto" and (len(sep) != 1 or sep in ("\r", "\n")):
+        raise ValidationError(
+            "sep must be 'auto' or a single character other than CR/LF",
+            argument="sep",
+        )
+    return sep
+
+
+def _validate_decimal_arg(decimal: object, *, sep: str) -> Literal["auto", ".", ","]:
+    """Validate the ``decimal`` argument and check conflict with explicit ``sep``."""
+    if decimal not in ("auto", ".", ","):
+        raise ValidationError(
+            "decimal must be one of 'auto', '.', or ','",
+            argument="decimal",
+        )
+    if sep == "," and decimal == ",":
+        raise ValidationError(
+            "decimal separator cannot be ',' when column separator is ','",
+            argument="decimal",
+        )
+    return decimal
+
+
+def _ensure_readable_file(file_path: Path) -> None:
+    """Ensure ``file_path`` exists and is not a directory."""
+    if not file_path.exists():
+        raise SourceUnavailableError(
+            f"CSV file not found: '{file_path}'",
+            source=str(file_path),
+        )
+    if file_path.is_dir():
+        raise SourceUnavailableError(
+            f"CSV path is a directory: '{file_path}'",
+            source=str(file_path),
+        )
+
+
+def _read_raw_sample(file_path: Path) -> tuple[bytes, bool]:
+    """Read a bounded byte sample from ``file_path``."""
+    try:
+        with file_path.open("rb") as handle:
+            chunk = handle.read(_SAMPLE_BYTES + 1)
+    except OSError as exc:
+        raise SourceUnavailableError(
+            f"Unable to read CSV file '{file_path}'",
+            source=str(file_path),
+        ) from exc
+    truncated = len(chunk) > _SAMPLE_BYTES
+    return (chunk[:_SAMPLE_BYTES], truncated)
+
+
+def _detect_encoding(sample: bytes, *, truncated: bool) -> str:
+    """Deterministically detect encoding among UTF-8-SIG, UTF-8, CP1252, and Latin-1."""
+    if not sample:
+        return "utf-8"
+    if sample.startswith(codecs.BOM_UTF8):
+        return "utf-8-sig"
+
+    decoder = codecs.getincrementaldecoder("utf-8")()
+    try:
+        decoder.decode(sample, final=not truncated)
+        return "utf-8"
+    except UnicodeDecodeError:
+        pass
+
+    has_unassigned_cp1252 = any(b in _CP1252_UNASSIGNED_BYTES for b in sample)
+    has_cp1252_printable = any(0x80 <= b <= 0x9F for b in sample)
+    if has_cp1252_printable and not has_unassigned_cp1252:
+        return "cp1252"
+    return "latin-1"
+
+
+def _read_text_sample(file_path: Path, *, encoding: str, skip_rows: int) -> str:
+    """Read a decoded text sample starting after ``skip_rows`` physical lines."""
+    lines: list[str] = []
+    bytes_collected = 0
+    try:
+        with file_path.open("r", encoding=encoding, newline="") as handle:
+            for _ in range(skip_rows):
+                if handle.readline() == "":
+                    break
+            while len(lines) < _SAMPLE_MAX_LINES and bytes_collected < _SAMPLE_BYTES:
+                line = handle.readline()
+                if line == "":
+                    break
+                if line.strip():
+                    lines.append(line)
+                    bytes_collected += len(line)
+    except UnicodeDecodeError as exc:
+        raise DataError(
+            f"Failed to decode CSV file '{file_path}' using encoding '{encoding}'"
+        ) from exc
+    except OSError as exc:
+        raise SourceUnavailableError(
+            f"Unable to read CSV file '{file_path}'",
+            source=str(file_path),
+        ) from exc
+
+    text = "".join(lines)
+    if not text.strip():
+        raise DataError(f"CSV file '{file_path}' contains no readable data")
+    return text
+
+
+def _score_separator_candidate(
+    sample_text: str,
+    delimiter: str,
+) -> tuple[bool, int] | None:
+    """Evaluate a candidate separator on ``sample_text``.
+
+    Returns ``(is_consistent, header_width)`` if the candidate splits the
+    header into at least two columns, or ``None`` otherwise.
+    """
+    try:
+        rows = [
+            row
+            for row in csv.reader(
+                io.StringIO(sample_text),
+                delimiter=delimiter,
+                quotechar='"',
+            )
+            if row
+        ]
+    except csv.Error:
+        return None
+    if not rows:
+        return None
+
+    header_width = len(rows[0])
+    if header_width < 2:
+        return None
+    is_consistent = all(len(row) == header_width for row in rows)
+    return (is_consistent, header_width)
+
+
+def _detect_separator(sample_text: str) -> str:
+    r"""Detect column separator among ``,``, ``;``, ``\t``, and ``|``."""
+    consistent: list[tuple[int, str]] = []
+    inconsistent: list[tuple[int, str]] = []
+
+    for candidate in _CANDIDATE_SEPARATORS:
+        scored = _score_separator_candidate(sample_text, candidate)
+        if scored is None:
+            continue
+        is_consistent, width = scored
+        if is_consistent:
+            consistent.append((width, candidate))
+        else:
+            inconsistent.append((width, candidate))
+
+    pool = consistent if consistent else inconsistent
+    if not pool:
+        return ","
+
+    best_width = max(width for width, _ in pool)
+    winners = [delim for width, delim in pool if width == best_width]
+    if len(winners) > 1:
+        raise DataError(
+            "Ambiguous CSV separator: multiple delimiters produce the same "
+            "column count; specify 'sep' explicitly"
+        )
+    return winners[0]
+
+
+def _detect_decimal(sample_text: str, *, sep: str) -> Literal[".", ","]:
+    """Detect decimal separator from parsed data cells when unambiguous."""
+    try:
+        rows = [
+            row
+            for row in csv.reader(
+                io.StringIO(sample_text),
+                delimiter=sep,
+                quotechar='"',
+            )
+            if row
+        ]
+    except csv.Error:
+        return "."
+
+    has_dot = False
+    has_comma = False
+    for row in rows[1:]:
+        for cell in row:
+            token = cell.strip()
+            if _DOT_DECIMAL_RE.match(token):
+                has_dot = True
+            elif _COMMA_DECIMAL_RE.match(token):
+                has_comma = True
+
+    if has_dot and has_comma:
+        raise DataError(
+            "Ambiguous decimal separator: file contains both '.' and ',' "
+            "decimal numbers; specify 'decimal' explicitly"
+        )
+    if has_comma and sep != ",":
+        return ","
+    return "."
+
+
+def _skip_physical_lines(handle: TextIO, skip_rows: int, file_path: Path) -> None:
+    """Advance ``handle`` by ``skip_rows`` physical lines, raising if EOF is reached."""
+    for _ in range(skip_rows):
+        if handle.readline() == "":
+            raise DataError(
+                f"CSV file '{file_path}' contains no readable data "
+                f"after skipping {skip_rows} rows"
+            )
+
+
+def _read_header_row(reader: Iterator[list[str]], file_path: Path) -> list[str]:
+    """Return the first non-blank header row from a CSV reader."""
+    for row in reader:
+        if row and any(cell.strip() for cell in row):
+            return row
+    raise DataError(f"CSV file '{file_path}' contains no readable header")
+
+
+def _validate_data_rows(
+    reader: Iterator[list[str]],
+    *,
+    expected_cols: int,
+    nrows: int | None,
+    file_path: Path,
+) -> None:
+    """Ensure every non-empty data row up to ``nrows`` matches ``expected_cols``."""
+    data_rows_seen = 0
+    for row in reader:
+        if not row:
+            continue
+        if len(row) != expected_cols:
+            raise DataError(
+                f"Malformed CSV in '{file_path}': inconsistent column "
+                f"count (expected {expected_cols}, got {len(row)})"
+            )
+        data_rows_seen += 1
+        if nrows is not None and data_rows_seen >= nrows:
+            return
+
+
+def _validate_csv_structure(
+    file_path: Path,
+    *,
+    encoding: str,
+    sep: str,
+    skip_rows: int,
+    nrows: int | None,
+) -> None:
+    """Validate strict CSV syntax and uniform column widths for rows to be read."""
+    try:
+        with file_path.open("r", encoding=encoding, newline="") as handle:
+            _skip_physical_lines(handle, skip_rows, file_path)
+            reader = csv.reader(handle, delimiter=sep, quotechar='"', strict=True)
+            header = _read_header_row(reader, file_path)
+            if nrows == 0:
+                return
+            _validate_data_rows(
+                reader,
+                expected_cols=len(header),
+                nrows=nrows,
+                file_path=file_path,
+            )
+    except UnicodeDecodeError as exc:
+        raise DataError(
+            f"Failed to decode CSV file '{file_path}' using encoding '{encoding}'"
+        ) from exc
+    except csv.Error as exc:
+        raise DataError(f"Malformed CSV syntax in '{file_path}'") from exc
+    except OSError as exc:
+        raise SourceUnavailableError(
+            f"Unable to read CSV file '{file_path}'",
+            source=str(file_path),
+        ) from exc
+
+
+def read_csv(
+    path: PathInput,
+    *,
+    encoding: str = "auto",
+    sep: str = "auto",
+    decimal: Literal["auto", ".", ","] = "auto",
+    nrows: int | None = None,
+    skip_rows: int = 0,
+) -> pd.DataFrame:
+    r"""Read a local CSV file into a pandas DataFrame.
+
+    Preserves raw source column names, returns a fresh ``RangeIndex``, and does
+    not silently convert empty strings, whitespace strings, or sentinel tokens
+    (such as ``-999``, ``N/A``, or ``unknown``) to missing values.
+
+    Args:
+        path: Local path to the CSV file (``str`` or ``os.PathLike[str]``).
+        encoding: File encoding name or ``"auto"`` for deterministic detection
+            among UTF-8 (including UTF-8-SIG), Latin-1, and CP1252.
+        sep: Single-character column delimiter or ``"auto"`` for detection
+            among ``","``, ``";"``, ``"\t"``, and ``"|"``.
+        decimal: Decimal separator (``"."``, ``","``, or ``"auto"``).
+        nrows: Optional maximum number of data rows to read after the header.
+        skip_rows: Number of physical lines to skip from the start of the file
+            before reading the header.
+
+    Returns:
+        Parsed ``pd.DataFrame`` with a fresh ``RangeIndex``.
+
+    Raises:
+        ValidationError: If any argument is invalid.
+        SourceUnavailableError: If the file does not exist, is a directory, or
+            cannot be opened for reading.
+        DataError: If the file is empty, cannot be decoded, is malformed, or
+            has an ambiguous separator or decimal notation.
+
+    Example:
+        >>> import tempfile
+        >>> from pathlib import Path
+        >>> with tempfile.TemporaryDirectory() as tmp:
+        ...     target = Path(tmp) / "sample.csv"
+        ...     _ = target.write_text("crop;price\nmaize;3,14\n", encoding="utf-8")
+        ...     df = read_csv(target)
+        ...     (list(df.columns), float(df.loc[0, "price"]))
+        (['crop', 'price'], 3.14)
+    """
+    file_path = _validate_path_input(path)
+    validated_encoding = _validate_encoding_arg(encoding)
+    validated_sep = _validate_sep_arg(sep)
+    validated_decimal = _validate_decimal_arg(decimal, sep=validated_sep)
+    validated_nrows = (
+        None if nrows is None else _validate_non_negative_int(nrows, argument="nrows")
+    )
+    validated_skip_rows = _validate_non_negative_int(skip_rows, argument="skip_rows")
+
+    _ensure_readable_file(file_path)
+
+    if validated_encoding == "auto":
+        raw_sample, truncated = _read_raw_sample(file_path)
+        if not raw_sample:
+            raise DataError(f"CSV file '{file_path}' is empty")
+        resolved_encoding = _detect_encoding(raw_sample, truncated=truncated)
+    else:
+        resolved_encoding = validated_encoding
+
+    sample_text = _read_text_sample(
+        file_path,
+        encoding=resolved_encoding,
+        skip_rows=validated_skip_rows,
+    )
+
+    resolved_sep = (
+        _detect_separator(sample_text) if validated_sep == "auto" else validated_sep
+    )
+    if resolved_sep == "," and validated_decimal == ",":
+        raise ValidationError(
+            "decimal separator cannot be ',' when column separator is ','",
+            argument="decimal",
+        )
+
+    resolved_decimal: Literal[".", ","] = (
+        _detect_decimal(sample_text, sep=resolved_sep)
+        if validated_decimal == "auto"
+        else validated_decimal
+    )
+
+    _validate_csv_structure(
+        file_path,
+        encoding=resolved_encoding,
+        sep=resolved_sep,
+        skip_rows=validated_skip_rows,
+        nrows=validated_nrows,
+    )
+
+    try:
+        df = pd.read_csv(
+            file_path,
+            sep=resolved_sep,
+            encoding=resolved_encoding,
+            decimal=resolved_decimal,
+            nrows=validated_nrows,
+            skiprows=validated_skip_rows,
+            index_col=False,
+            keep_default_na=False,
+            on_bad_lines="error",
+        )
+    except (pd.errors.EmptyDataError, pd.errors.ParserError, UnicodeDecodeError) as exc:
+        raise DataError(f"Failed to parse CSV file '{file_path}'") from exc
+    except OSError as exc:
+        raise SourceUnavailableError(
+            f"Unable to read CSV file '{file_path}'",
+            source=str(file_path),
+        ) from exc
+
+    logger.debug(
+        "Read CSV '%s' (%d rows, %d columns, encoding=%s)",
+        file_path.name,
+        len(df),
+        len(df.columns),
+        resolved_encoding,
+    )
+    return df
+
+
+def write_csv(
+    data: pd.DataFrame,
+    path: PathInput,
+    *,
+    index: bool = False,
+    create_parents: bool = True,
+) -> Path:
+    r"""Write a pandas DataFrame to a UTF-8 CSV file.
+
+    Writes comma-separated UTF-8 without BOM using ``\n`` line endings and
+    empty fields for missing values. Does not mutate ``data``.
+
+    Args:
+        data: Tabular ``pd.DataFrame`` to serialize.
+        path: Destination file path (``str`` or ``os.PathLike[str]``).
+        index: Whether to include the DataFrame index as the first CSV column.
+        create_parents: Whether to create missing parent directories.
+
+    Returns:
+        Resolved ``Path`` to the written CSV file.
+
+    Raises:
+        ValidationError: If ``data`` is not a ``DataFrame``, ``path`` is blank
+            or invalid, or boolean flags have invalid types.
+        SourceUnavailableError: If the destination directory does not exist
+            (when ``create_parents=False``), ``path`` is a directory, or an OS
+            error prevents writing.
+
+    Example:
+        >>> import tempfile
+        >>> from pathlib import Path
+        >>> import pandas as pd
+        >>> with tempfile.TemporaryDirectory() as tmp:
+        ...     out = write_csv(pd.DataFrame({"crop": ["maize"]}), Path(tmp) / "out.csv")
+        ...     out.read_text(encoding="utf-8")
+        'crop\nmaize\n'
+    """
+    if not isinstance(data, pd.DataFrame):
+        raise ValidationError(
+            "data must be a pandas.DataFrame",
+            argument="data",
+        )
+    file_path = _validate_path_input(path)
+    if not isinstance(index, bool):
+        raise ValidationError(
+            "index must be a boolean",
+            argument="index",
+        )
+    if not isinstance(create_parents, bool):
+        raise ValidationError(
+            "create_parents must be a boolean",
+            argument="create_parents",
+        )
+
+    if file_path.exists() and file_path.is_dir():
+        raise SourceUnavailableError(
+            f"Destination path is a directory: '{file_path}'",
+            source=str(file_path),
+        )
+
+    parent_dir = file_path.parent
+    try:
+        if create_parents:
+            parent_dir.mkdir(parents=True, exist_ok=True)
+        elif not parent_dir.exists():
+            raise SourceUnavailableError(
+                f"Parent directory does not exist: '{parent_dir}'",
+                source=str(file_path),
+            )
+        with file_path.open("w", encoding="utf-8", newline="") as handle:
+            data.to_csv(
+                handle,
+                sep=",",
+                index=index,
+                lineterminator="\n",
+                na_rep="",
+            )
+    except SourceUnavailableError:
+        raise
+    except OSError as exc:
+        raise SourceUnavailableError(
+            f"Unable to write CSV file '{file_path}'",
+            source=str(file_path),
+        ) from exc
+
+    resolved = file_path.resolve()
+    logger.debug(
+        "Wrote CSV '%s' (%d rows, %d columns)",
+        resolved.name,
+        len(data),
+        len(data.columns),
+    )
+    return resolved

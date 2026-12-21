@@ -47,26 +47,9 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "Normalizer": ("kadi.kidas", "Normalizer"),
     "Cache": ("kadi.kidas", "Cache"),
     "Pipeline": ("kadi.kidas", "Pipeline"),
-    # Ingestion source classes and I/O helpers (kadi.io)
-    "Source": ("kadi.io", "Source"),
-    "CSVSource": ("kadi.io", "CSVSource"),
-    "ExcelSource": ("kadi.io", "ExcelSource"),
-    "JSONSource": ("kadi.io", "JSONSource"),
-    "NetCDFSource": ("kadi.io", "NetCDFSource"),
-    "APISource": ("kadi.io", "APISource"),
+    # v2 I/O helpers exposed progressively from kadi.io
     "read_csv": ("kadi.io", "read_csv"),
-    "read_excel": ("kadi.io", "read_excel"),
-    "read_json": ("kadi.io", "read_json"),
-    "read_netcdf": ("kadi.io", "read_netcdf"),
-    "read_api": ("kadi.io", "read_api"),
     "write_csv": ("kadi.io", "write_csv"),
-    "write_excel": ("kadi.io", "write_excel"),
-    "write_json": ("kadi.io", "write_json"),
-    "write_netcdf": ("kadi.io", "write_netcdf"),
-    "write_api": ("kadi.io", "write_api"),
-    "write": ("kadi.io", "write"),
-    "info": ("kadi.io", "info"),
-    "ping": ("kadi.io", "ping"),
 }
 
 # ------------------------------------------------------------------
@@ -87,29 +70,9 @@ __all__ = [
     "Normalizer",
     "Cache",
     "Pipeline",
-    # Ingestion sources
-    "Source",
-    "CSVSource",
-    "ExcelSource",
-    "JSONSource",
-    "NetCDFSource",
-    "APISource",
-    # Read helpers
+    # v2 I/O helpers
     "read_csv",
-    "read_excel",
-    "read_json",
-    "read_netcdf",
-    "read_api",
-    # Write helpers
     "write_csv",
-    "write_excel",
-    "write_json",
-    "write_netcdf",
-    "write_api",
-    # Generic I/O helpers
-    "write",
-    "info",
-    "ping",
 ]
 
 
@@ -161,12 +124,6 @@ _DEPRECATED: dict[str, str] = {
     "DataNormalizer": "Normalizer",
     "DataCache": "Cache",
     "DataPipeline": "Pipeline",
-    "DataSource": "Source",
-    "CSVDataSource": "CSVSource",
-    "ExcelDataSource": "ExcelSource",
-    "JSONDataSource": "JSONSource",
-    "NetCDFDataSource": "NetCDFSource",
-    "APIDataSource": "APISource",
 }
 
 
@@ -188,15 +145,8 @@ def __getattr__(name: str) -> object:
     """
     if name in _LAZY_EXPORTS:
         module_path, attr_name = _LAZY_EXPORTS[name]
-        if name == "NetCDFSource":
-            try:
-                module = importlib.import_module(module_path)
-                value: object = getattr(module, attr_name)
-            except (ImportError, AttributeError):
-                value = None
-        else:
-            module = importlib.import_module(module_path)
-            value = getattr(module, attr_name)
+        module = importlib.import_module(module_path)
+        value: object = getattr(module, attr_name)
         globals()[name] = value
         return value
 
