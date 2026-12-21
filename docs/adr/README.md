@@ -14,6 +14,9 @@ Ce dossier conserve les décisions d'architecture structurantes de KadiPy 2.0.0.
 | `D6` | Intégration CHIRPS derrière l'extra optionnel `geo` | `Open` (gate Phase 4) | À créer avant Phase 4 | Mainteneur + Agronome | **Gate avant Phase 4** (`kadi.weather`) |
 | `D7` | Statut expérimental de la prévision des prix | `Open` (gate Phase 5) | À créer avant Phase 5 | Mainteneur + Responsable coopérative | **Gate avant Phase 5** (`kadi.market`) |
 | `D8` | Langue anglaise du code, des docstrings et de la documentation technique | **`Accepted`** (2026-12-13) | [ADR-0006](./ADR-0006-english-code-and-technical-docs.md) | Mainteneur | Résolu (P0.7/P0.8) |
+| `G1` | Injection du transport HTTP dans `kadi.io` par protocole local (`HttpRequester`) | **`Accepted`** (2026-12-20) | [ADR-0007](./ADR-0007-io-http-requester-protocol.md) | Mainteneur | Résolu (Phase 3, T1) |
+| `G2` | Injection du cache partagé dans `kadi.processing` par port local (`PipelineCachePort`) | **`Accepted`** (2026-12-20) | [ADR-0008](./ADR-0008-processing-pipeline-cache-port.md) | Mainteneur | Résolu (Phase 3, T1) |
+| `G3` | Politique NetCDF, géométrie et extras en Phase 3 (imports paresseux, `D6` maintenue ouverte) | **`Accepted`** (2026-12-20) | [ADR-0009](./ADR-0009-netcdf-and-optional-extras-phase3.md) | Mainteneur | Résolu (Phase 3, T1) |
 
 ---
 
