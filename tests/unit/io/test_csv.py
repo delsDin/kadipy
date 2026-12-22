@@ -613,3 +613,148 @@ def test_write_csv_os_error_raises_source_unavailable(
         write_csv(df, target)
     assert exc_info.value.source == str(target)
     assert isinstance(exc_info.value.__cause__, PermissionError)
+
+
+# ---------------------------------------------------------------------------
+# Exact header preservation (dataframe-contracts.md §2.1)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-IO-01")
+@pytest.mark.requirement("CC-11")
+def test_read_csv_preserves_duplicate_empty_and_raw_headers(tmp_path: Path) -> None:
+    """Duplicate, empty, spaced, quoted, skip_rows, and UTF-8-SIG headers are exact."""
+    dup_file = tmp_path / "dup_headers.csv"
+    dup_file.write_text("a,a,b\n1,2,3\n", encoding="utf-8")
+    df_dup = read_csv(dup_file)
+    assert list(df_dup.columns) == ["a", "a", "b"]
+    assert df_dup.iloc[0].tolist() == [1, 2, 3]
+
+    empty_hdr = tmp_path / "empty_headers.csv"
+    empty_hdr.write_text(",b,,d\n1,2,3,4\n", encoding="utf-8")
+    df_empty_hdr = read_csv(empty_hdr)
+    assert list(df_empty_hdr.columns) == ["", "b", "", "d"]
+    assert df_empty_hdr.iloc[0].tolist() == [1, 2, 3, 4]
+
+    spaced = tmp_path / "spaced_headers.csv"
+    spaced.write_text("Nom Culture, Prix (XOF/kg) \nMaïs,350\n", encoding="utf-8")
+    df_spaced = read_csv(spaced)
+    assert list(df_spaced.columns) == ["Nom Culture", " Prix (XOF/kg) "]
+
+    quoted_hdr = tmp_path / "quoted_header.csv"
+    quoted_hdr.write_text('"crop,name";price\nmaize;350\n', encoding="utf-8")
+    df_quoted = read_csv(quoted_hdr)
+    assert list(df_quoted.columns) == ["crop,name", "price"]
+
+    skip_dup = tmp_path / "skip_dup.csv"
+    skip_dup.write_bytes("# preamble line\na,a,, Price \n1,2,3,4\n".encode("utf-8-sig"))
+    df_skip = read_csv(skip_dup, skip_rows=1)
+    assert list(df_skip.columns) == ["a", "a", "", " Price "]
+
+    bom_dup = tmp_path / "bom_dup.csv"
+    bom_dup.write_bytes("a,a,\n1,2,3\n".encode("utf-8-sig"))
+    df_bom = read_csv(bom_dup)
+    assert list(df_bom.columns) == ["a", "a", ""]
+    assert not df_bom.columns[0].startswith("\ufeff")
+
+
+# ---------------------------------------------------------------------------
+# Logical CSV record sampling (multiline quoted fields & bounded sample limit)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-IO-03")
+@pytest.mark.requirement("FR-IO-04")
+def test_read_csv_multiline_quoted_fields_and_embedded_blank_lines(
+    tmp_path: Path,
+) -> None:
+    """Quoted newlines, secondary-line delimiters, and blank lines stay intact."""
+    csv_file = tmp_path / "multiline.csv"
+    csv_file.write_text(
+        "crop;note;price\n"
+        'maize;"first line\nsecond,line;with;delims\n\nfourth line";3,14\n'
+        'rice;"simple\nnote";2,50\n',
+        encoding="utf-8",
+    )
+
+    df = read_csv(csv_file)
+    assert list(df.columns) == ["crop", "note", "price"]
+    assert len(df) == 2
+    assert df.loc[0, "note"] == "first line\nsecond,line;with;delims\n\nfourth line"
+    assert df.loc[1, "note"] == "simple\nnote"
+    assert df["price"].tolist() == pytest.approx([3.14, 2.50])
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-IO-03")
+@pytest.mark.requirement("FR-IO-04")
+def test_read_csv_samples_logical_records_past_50_physical_lines(
+    tmp_path: Path,
+) -> None:
+    """Logical record cap (50) spans >50 physical lines caused by multiline cells."""
+    lines = ["crop;note;price\n"]
+    # 12 logical records x 6 physical lines = 72 physical lines (> 50 physical lines).
+    # Only the 12th logical record contains a comma decimal.
+    for idx in range(11):
+        lines.append(f'crop_{idx};"l1\nl2\nl3\nl4\nl5\nl6";{idx + 1}\n')
+    lines.append('crop_11;"a\nb\nc\nd\ne\nf";12,75\n')
+
+    csv_file = tmp_path / "many_physical_lines.csv"
+    csv_file.write_text("".join(lines), encoding="utf-8")
+
+    df = read_csv(csv_file)
+    assert list(df.columns) == ["crop", "note", "price"]
+    assert len(df) == 12
+    assert pd.api.types.is_float_dtype(df["price"])
+    assert df.loc[11, "price"] == pytest.approx(12.75)
+    assert df.loc[0, "note"] == "l1\nl2\nl3\nl4\nl5\nl6"
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-IO-03")
+@pytest.mark.requirement("FR-IO-04")
+def test_read_csv_bounded_sample_truncation_is_deterministic(tmp_path: Path) -> None:
+    """Records straddling or exceeding bounded sample limits behave deterministically."""
+    # Case A: Quoted multiline record straddling the 64 KiB soft limit (< 128 KiB)
+    # completes cleanly within the bounded extension window.
+    soft_payload = ("line_data\n" * 7_000).strip()  # ~70 KiB (> 64 KiB, < 128 KiB)
+    soft_file = tmp_path / "soft_boundary.csv"
+    soft_file.write_text(
+        f'crop;note;price\nmaize;"{soft_payload}";4,25\n',
+        encoding="utf-8",
+    )
+    df_soft = read_csv(soft_file)
+    assert list(df_soft.columns) == ["crop", "note", "price"]
+    assert df_soft.loc[0, "note"] == soft_payload
+    assert df_soft.loc[0, "price"] == pytest.approx(4.25)
+
+    # Case B: Header + first complete record fit before a >128 KiB record (two 70 KiB cells).
+    part_a = "x" * 70_000
+    part_b = "y" * 70_000
+    with_prefix = tmp_path / "huge_second_row.csv"
+    with_prefix.write_text(
+        f'crop;col_a;col_b;price\nmaize;s1;s2;1,50\nrice;"{part_a}";"{part_b}";2,50\n',
+        encoding="utf-8",
+    )
+    df_prefix = read_csv(with_prefix)
+    assert list(df_prefix.columns) == ["crop", "col_a", "col_b", "price"]
+    assert len(df_prefix) == 2
+    assert df_prefix.loc[1, "col_a"] == part_a
+    assert df_prefix.loc[1, "col_b"] == part_b
+    assert df_prefix["price"].tolist() == pytest.approx([1.50, 2.50])
+
+    # Case C: First record itself exceeds the 128 KiB hard cap -> deterministic DataError.
+    huge_header = tmp_path / "huge_first_record.csv"
+    huge_header.write_text(
+        f'"{part_a}","{part_b}",price\nv1,v2,3.14\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(DataError, match="sample limit exceeded"):
+        read_csv(huge_header)
+
+    # Supplying explicit sep and decimal bypasses auto-detection sampling cleanly.
+    df_explicit = read_csv(huge_header, sep=",", decimal=".")
+    assert list(df_explicit.columns) == [part_a, part_b, "price"]
+    assert df_explicit.loc[0, "price"] == pytest.approx(3.14)

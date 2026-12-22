@@ -31,7 +31,8 @@ type PathInput = str | os.PathLike[str]
 logger = logging.getLogger("kadi.io.csv")
 
 _SAMPLE_BYTES = 65_536
-_SAMPLE_MAX_LINES = 50
+_SAMPLE_HARD_MAX_BYTES = _SAMPLE_BYTES * 2
+_SAMPLE_MAX_RECORDS = 50
 _CANDIDATE_SEPARATORS: tuple[str, ...] = (",", ";", "\t", "|")
 _CP1252_UNASSIGNED_BYTES: frozenset[int] = frozenset({0x81, 0x8D, 0x8F, 0x90, 0x9D})
 _DOT_DECIMAL_RE = re.compile(r"^[+-]?\d+\.\d+$")
@@ -161,22 +162,98 @@ def _detect_encoding(sample: bytes, *, truncated: bool) -> str:
     return "latin-1"
 
 
+def _finalize_sampled_records(
+    completed_records: list[str],
+    current_parts: list[str],
+    *,
+    in_quotes: bool,
+    hit_hard_limit: bool,
+    file_path: Path,
+) -> list[str]:
+    """Finalize logical CSV records collected during bounded sampling."""
+    if current_parts:
+        if not in_quotes and not hit_hard_limit:
+            tail = "".join(current_parts)
+            if tail.strip():
+                completed_records.append(tail)
+        elif in_quotes and not hit_hard_limit:
+            raise DataError(
+                f"Malformed CSV syntax in '{file_path}': unclosed quoted field"
+            )
+        elif not completed_records:
+            raise DataError(
+                "CSV sample limit exceeded before completing a logical record "
+                f"in '{file_path}'; specify 'sep' and 'decimal' explicitly"
+            )
+    if not completed_records:
+        raise DataError(f"CSV file '{file_path}' contains no readable data")
+    return completed_records
+
+
+def _collect_logical_records(
+    handle: TextIO,
+    *,
+    file_path: Path,
+    max_records: int,
+    soft_limit_chars: int,
+    hard_limit_chars: int,
+) -> list[str]:
+    """Read up to ``max_records`` complete logical CSV records within bounded size."""
+    completed: list[str] = []
+    current_parts: list[str] = []
+    in_quotes = False
+    chars_read = 0
+    hit_hard_limit = False
+
+    while len(completed) < max_records:
+        if not in_quotes and chars_read >= soft_limit_chars:
+            break
+        remaining = hard_limit_chars - chars_read
+        if remaining <= 0:
+            hit_hard_limit = True
+            break
+
+        line = handle.readline(remaining)
+        if line == "":
+            break
+
+        chars_read += len(line)
+        if line.count('"') % 2 == 1:
+            in_quotes = not in_quotes
+        current_parts.append(line)
+
+        if chars_read >= hard_limit_chars and not line.endswith(("\n", "\r")):
+            hit_hard_limit = True
+            break
+        if not in_quotes:
+            record_text = "".join(current_parts)
+            current_parts.clear()
+            if record_text.strip():
+                completed.append(record_text)
+
+    return _finalize_sampled_records(
+        completed,
+        current_parts,
+        in_quotes=in_quotes,
+        hit_hard_limit=hit_hard_limit,
+        file_path=file_path,
+    )
+
+
 def _read_text_sample(file_path: Path, *, encoding: str, skip_rows: int) -> str:
-    """Read a decoded text sample starting after ``skip_rows`` physical lines."""
-    lines: list[str] = []
-    bytes_collected = 0
+    """Read a bounded sample of logical CSV records starting after ``skip_rows``."""
     try:
         with file_path.open("r", encoding=encoding, newline="") as handle:
             for _ in range(skip_rows):
                 if handle.readline() == "":
                     break
-            while len(lines) < _SAMPLE_MAX_LINES and bytes_collected < _SAMPLE_BYTES:
-                line = handle.readline()
-                if line == "":
-                    break
-                if line.strip():
-                    lines.append(line)
-                    bytes_collected += len(line)
+            records = _collect_logical_records(
+                handle,
+                file_path=file_path,
+                max_records=_SAMPLE_MAX_RECORDS,
+                soft_limit_chars=_SAMPLE_BYTES,
+                hard_limit_chars=_SAMPLE_HARD_MAX_BYTES,
+            )
     except UnicodeDecodeError as exc:
         raise DataError(
             f"Failed to decode CSV file '{file_path}' using encoding '{encoding}'"
@@ -187,10 +264,7 @@ def _read_text_sample(file_path: Path, *, encoding: str, skip_rows: int) -> str:
             source=str(file_path),
         ) from exc
 
-    text = "".join(lines)
-    if not text.strip():
-        raise DataError(f"CSV file '{file_path}' contains no readable data")
-    return text
+    return "".join(records)
 
 
 def _score_separator_candidate(
@@ -299,9 +373,9 @@ def _skip_physical_lines(handle: TextIO, skip_rows: int, file_path: Path) -> Non
 
 
 def _read_header_row(reader: Iterator[list[str]], file_path: Path) -> list[str]:
-    """Return the first non-blank header row from a CSV reader."""
+    """Return the first non-blank header row from a CSV reader verbatim."""
     for row in reader:
-        if row and any(cell.strip() for cell in row):
+        if row and (len(row) > 1 or row[0].strip()):
             return row
     raise DataError(f"CSV file '{file_path}' contains no readable header")
 
@@ -335,21 +409,21 @@ def _validate_csv_structure(
     sep: str,
     skip_rows: int,
     nrows: int | None,
-) -> None:
-    """Validate strict CSV syntax and uniform column widths for rows to be read."""
+) -> list[str]:
+    """Validate strict CSV syntax and column widths, returning raw header names."""
     try:
         with file_path.open("r", encoding=encoding, newline="") as handle:
             _skip_physical_lines(handle, skip_rows, file_path)
             reader = csv.reader(handle, delimiter=sep, quotechar='"', strict=True)
             header = _read_header_row(reader, file_path)
-            if nrows == 0:
-                return
-            _validate_data_rows(
-                reader,
-                expected_cols=len(header),
-                nrows=nrows,
-                file_path=file_path,
-            )
+            if nrows != 0:
+                _validate_data_rows(
+                    reader,
+                    expected_cols=len(header),
+                    nrows=nrows,
+                    file_path=file_path,
+                )
+            return header
     except UnicodeDecodeError as exc:
         raise DataError(
             f"Failed to decode CSV file '{file_path}' using encoding '{encoding}'"
@@ -361,6 +435,51 @@ def _validate_csv_structure(
             f"Unable to read CSV file '{file_path}'",
             source=str(file_path),
         ) from exc
+
+
+def _resolve_dialect(
+    file_path: Path,
+    *,
+    encoding: str,
+    sep: str,
+    decimal: Literal["auto", ".", ","],
+    skip_rows: int,
+) -> tuple[str, str, Literal[".", ","]]:
+    """Resolve encoding, column separator, and decimal separator for ``file_path``."""
+    if encoding == "auto":
+        raw_sample, truncated = _read_raw_sample(file_path)
+        if not raw_sample:
+            raise DataError(f"CSV file '{file_path}' is empty")
+        resolved_encoding = _detect_encoding(raw_sample, truncated=truncated)
+    else:
+        resolved_encoding = encoding
+
+    sample_text: str | None = None
+    if sep == "auto" or decimal == "auto":
+        sample_text = _read_text_sample(
+            file_path,
+            encoding=resolved_encoding,
+            skip_rows=skip_rows,
+        )
+
+    if sep == "auto":
+        assert sample_text is not None
+        resolved_sep = _detect_separator(sample_text)
+    else:
+        resolved_sep = sep
+    if resolved_sep == "," and decimal == ",":
+        raise ValidationError(
+            "decimal separator cannot be ',' when column separator is ','",
+            argument="decimal",
+        )
+
+    resolved_decimal: Literal[".", ","]
+    if decimal == "auto":
+        assert sample_text is not None
+        resolved_decimal = _detect_decimal(sample_text, sep=resolved_sep)
+    else:
+        resolved_decimal = decimal
+    return (resolved_encoding, resolved_sep, resolved_decimal)
 
 
 def read_csv(
@@ -420,36 +539,15 @@ def read_csv(
 
     _ensure_readable_file(file_path)
 
-    if validated_encoding == "auto":
-        raw_sample, truncated = _read_raw_sample(file_path)
-        if not raw_sample:
-            raise DataError(f"CSV file '{file_path}' is empty")
-        resolved_encoding = _detect_encoding(raw_sample, truncated=truncated)
-    else:
-        resolved_encoding = validated_encoding
-
-    sample_text = _read_text_sample(
+    resolved_encoding, resolved_sep, resolved_decimal = _resolve_dialect(
         file_path,
-        encoding=resolved_encoding,
+        encoding=validated_encoding,
+        sep=validated_sep,
+        decimal=validated_decimal,
         skip_rows=validated_skip_rows,
     )
 
-    resolved_sep = (
-        _detect_separator(sample_text) if validated_sep == "auto" else validated_sep
-    )
-    if resolved_sep == "," and validated_decimal == ",":
-        raise ValidationError(
-            "decimal separator cannot be ',' when column separator is ','",
-            argument="decimal",
-        )
-
-    resolved_decimal: Literal[".", ","] = (
-        _detect_decimal(sample_text, sep=resolved_sep)
-        if validated_decimal == "auto"
-        else validated_decimal
-    )
-
-    _validate_csv_structure(
+    header = _validate_csv_structure(
         file_path,
         encoding=resolved_encoding,
         sep=resolved_sep,
@@ -476,6 +574,13 @@ def read_csv(
             f"Unable to read CSV file '{file_path}'",
             source=str(file_path),
         ) from exc
+
+    if len(df.columns) != len(header):
+        raise DataError(
+            f"Header mismatch in '{file_path}': expected {len(header)} columns, "
+            f"got {len(df.columns)}"
+        )
+    df.columns = pd.Index(header)
 
     logger.debug(
         "Read CSV '%s' (%d rows, %d columns, encoding=%s)",

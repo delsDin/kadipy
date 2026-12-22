@@ -7,7 +7,7 @@
 | Branche cible | `refactor/v2.0.0` |
 | Phase | 3 — `kadi.io` et `kadi.processing` |
 | Tâche | T2 — `kadi.io.csv` |
-| Statut | Implémentation et contrôles locaux terminés sur `feat/io-csv`, en attente de PR et CI |
+| Statut | PR #331 ouverte sur `feat/io-csv` ; corrections de revue appliquées, en attente de nouvelle CI et fusion |
 | Environnement de référence | `.kadi_venv` |
 | Plan parent | `01-plan-implementation-io-processing.md` |
 | Tâche précédente | T1 — Contrats publics et décisions d’architecture |
@@ -721,11 +721,11 @@ Ajouter les chemins des dossiers facultatifs `tests/property/io` et `tests/secur
 
 ### 10.6 Vérifications CI
 
-- [ ] Secrets Scan réussi.
-- [ ] Quality réussi.
-- [ ] Tests réussis sur Python 3.12, 3.13 et 3.14.
-- [ ] Tests d’intégration réseau inchangés et toujours verts, même si T2 n’ajoute aucun appel réseau.
-- [ ] Aucun check requis n’a été désactivé ou marqué `continue-on-error` pour masquer un défaut CSV.
+- [x] Secrets Scan réussi (vérifié sur commit `cd69f7b` de la PR #331 ; à reconfirmer sur le commit correctif).
+- [x] Quality réussi (vérifié sur commit `cd69f7b` de la PR #331 ; à reconfirmer sur le commit correctif).
+- [x] Tests réussis sur Python 3.12, 3.13 et 3.14 (vérifié sur commit `cd69f7b` de la PR #331 ; à reconfirmer sur le commit correctif).
+- [x] Tests d’intégration réseau inchangés et toujours verts, même si T2 n’ajoute aucun appel réseau (vérifié sur commit `cd69f7b` de la PR #331).
+- [x] Aucun check requis n’a été désactivé ou marqué `continue-on-error` pour masquer un défaut CSV.
 
 ## 11. Politique de documentation
 
@@ -866,17 +866,17 @@ T3 ne doit pas redéfinir les décisions CSV déjà acceptées simplement parce 
 
 ## 16. Fiche de clôture T2 — à compléter après exécution
 
-**Statut actuel :** Implémentation et validations locales terminées sur `feat/io-csv`, en attente de PR, CI GitHub et revue mainteneur.
+**Statut actuel :** PR #331 ouverte sur `feat/io-csv` (CI réussie sur le commit initial `cd69f7b2ebcea3372bb96fe0d65468ce2186dff4`) ; corrections de revue appliquées localement (préservation exacte des en-têtes CSV et échantillonnage par enregistrements logiques), en attente de push, nouvelle passe CI, revue finale et fusion.
 
 | Élément | Résultat / preuve |
 |---|---|
 | SHA de départ | `34017a0bcb744d383931cf13c67dda8f18019cb2` (`refactor/v2.0.0`, post-PR #330) |
-| SHA de clôture | À renseigner après commit et fusion de la PR T2 |
+| SHA de clôture | À renseigner uniquement après fusion effective de la PR #331 |
 | PR #329 / commit de fusion T0 | `40e18f57cf497bd3fcd33437b1754a9a493451c6` (squash merge PR #329 vérifié sur `refactor/v2.0.0`) |
 | PR #330 / commit de fusion T1 | `34017a0bcb744d383931cf13c67dda8f18019cb2` (squash merge PR #330 vérifié sur `refactor/v2.0.0`) |
 | Version/empreinte du contrat I/O T1 | `docs/specifications/contracts/io-contracts.md` (clarifications section 3.4 approuvées le 2026-12-21) |
 | Version/empreinte du contrat DataFrame T1 | `docs/specifications/contracts/dataframe-contracts.md` (`34017a0`) |
-| PR T2 | À ouvrir depuis `feat/io-csv` vers `refactor/v2.0.0` |
+| PR T2 | [#331](https://github.com/delsDin/kadipy/pull/331) (`feat/io-csv` -> `refactor/v2.0.0`, commit initial `cd69f7b2ebcea3372bb96fe0d65468ce2186dff4`, commit correctif en préparation) |
 | Signature `read_csv` | `read_csv(path: PathInput, *, encoding: str = "auto", sep: str = "auto", decimal: Literal["auto", ".", ","] = "auto", nrows: int \| None = None, skip_rows: int = 0) -> pd.DataFrame` |
 | Signature `write_csv` | `write_csv(data: pd.DataFrame, path: PathInput, *, index: bool = False, create_parents: bool = True) -> Path` |
 | Vérification frontière `kadi.io -> kadi.errors` uniquement | Vérifiée par `lint-imports` (4/4 contrats respectés) et `tests/security/io/test_csv_security.py` |
@@ -884,9 +884,9 @@ T3 ne doit pas redéfinir les décisions CSV déjà acceptées simplement parce 
 | Façade racine `kadi` synchronisée ; tests I/O de `tests/test_root_api.py` ; tests génériques différés à T6 | `kadi/__init__.py` synchronisé ; `tests/test_root_api.py` adapté ; `tests/test_issue_200.py` et `tests/test_issue_201.py` supprimés conformément à `ADR-0004` |
 | Clarifications contractuelles résiduelles traitées | 7 clarifications approuvées le 2026-12-21 et inscrites dans `docs/specifications/contracts/io-contracts.md` |
 | Encodages testés | UTF-8, UTF-8-SIG (BOM retiré), Latin-1 (dont octet `0x81`), CP1252 (dont `0x80` Euro), frontière multi-octets 64 KiB, codec explicite valide/inconnu/invalide |
-| Séparateurs testés | `,`, `;`, `\t`, `\|`, champs cités contenant délimiteur, guillemets doublés, une colonne, égalité ambiguë (`DataError`), séparateur explicite `:`, valeurs invalides |
-| Contrat décimal | `3,14` et `3.14` en `float`, `;` avec `.` non forcé en `,`, mélange ambigu (`DataError`), priorité explicite, conflit `sep=","` + `decimal=","` (`ValidationError`) |
-| Sémantique `nrows` / `skip_rows` | `skip_rows` saute lignes physiques avant en-tête ; `nrows` borne les lignes de données après en-tête (`nrows=0` supporté) ; négatifs/booléens rejetés |
+| Séparateurs testés | `,`, `;`, `\t`, `\|`, champs cités contenant délimiteur, guillemets doublés, champs cités multilignes avec lignes blanches et >50 lignes physiques (<50 enregistrements logiques), troncature bornée déterministe, une colonne, égalité ambiguë (`DataError`), séparateur explicite `:`, valeurs invalides |
+| Contrat décimal | `3,14` et `3.14` en `float`, `;` avec `.` non forcé en `,`, détection sur enregistrements logiques multilignes, mélange ambigu (`DataError`), priorité explicite, conflit `sep=","` + `decimal=","` (`ValidationError`) |
+| Sémantique `nrows` / `skip_rows` | `skip_rows` saute lignes physiques avant en-tête ; `nrows` borne les lignes de données après en-tête (`nrows=0` supporté) ; négatifs/booléens rejetés ; en-têtes dupliqués, vides, espacés et cités préservés exactement |
 | Fichiers vides / BOM / lignes malformées | 0 octet, blanc uniquement, `skip_rows` au-delà EOF, guillemets non fermés, colonnes en trop ou en moins -> `DataError` ; en-tête seul -> DataFrame vide |
 | `Path` résolu, `create_parents`, overwrite, fins `\n`, séparateur de sortie et BOM | UTF-8 sans BOM, `,`, `\n`, `na_rep=""`, `Path.resolve()`, `create_parents=True/False`, écrasement idempotent octet par octet, non-mutation |
 | Tests `FR-IO-01..08` | Couverts par `tests/unit/io/test_csv.py` (marqueurs `@pytest.mark.requirement`) |
@@ -896,9 +896,9 @@ T3 ne doit pas redéfinir les décisions CSV déjà acceptées simplement parce 
 | Ruff | `ruff check` + `ruff format --check` + `C901 <= 10` : 0 erreur |
 | Mypy strict | `mypy kadi/io` et `mypy --strict kadi/io` : 0 erreur (2 fichiers) |
 | Import-linter | 4 contrats respectés, 0 violation (`kadi.io` limité à `kadi.errors`) |
-| Tests ciblés | 72 passed (`tests/unit/io`, `tests/property/io`, `tests/security/io`, `tests/test_root_api.py`, `tests/test_ci_quality_scope.py`, `--doctest-modules kadi/io`), couverture 92 % |
-| Suite complète | `755 passed, 4 deselected` (`-m "not integration"`) |
-| CI Python 3.12 / 3.13 / 3.14 | En attente d'ouverture de la PR T2 |
+| Tests ciblés | 76 passed (`tests/unit/io`, `tests/property/io`, `tests/security/io`, `tests/test_root_api.py`, `tests/test_ci_quality_scope.py`, `--doctest-modules kadi/io`), couverture >= 90 % |
+| Suite complète | `759 passed, 4 deselected` (`-m "not integration"`, vérifiée localement après corrections) |
+| CI Python 3.12 / 3.13 / 3.14 | Workflows `Secrets Scan`, `Quality` et `Tests` (Python 3.12, 3.13, 3.14 + intégration réseau) verts sur `cd69f7b` ; nouvelle passe CI attendue après push des corrections de revue |
 | Registre de migration `kadi.io` (`in_progress`, sans `quality_validated` prématuré) | `kadi.io` passé à `in_progress` dans `module-migration-registry.json` et `module-migration-status.md` |
 | Contrat import-linter | Étendu dans `pyproject.toml` (`io-must-not-import-domain-modules`) |
 | État de `pyproject.toml` / `uv.lock` (sans dépendance nouvelle) | `pyproject.toml` : uniquement `mypy` + `import-linter` ; `uv.lock` intact (`uv lock --check` OK) |
