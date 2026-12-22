@@ -387,19 +387,29 @@ def _read_header_row(reader: Iterator[list[str]], file_path: Path) -> list[str]:
     raise DataError(f"CSV file '{file_path}' contains no readable header")
 
 
+def _stream_has_non_whitespace(handle: TextIO) -> bool:
+    """Return ``True`` if any remaining text chunk in ``handle`` has non-whitespace."""
+    while chunk := handle.read(_SAMPLE_BYTES):
+        if chunk.strip():
+            return True
+    return False
+
+
 def _validate_data_rows(
     reader: Iterator[list[str]],
     *,
     expected_cols: int,
     nrows: int | None,
     file_path: Path,
-) -> bool:
+) -> tuple[bool, bool]:
     """Ensure every non-empty data row up to ``nrows`` matches ``expected_cols``.
 
-    Returns ``True`` if at least one validated cell contains non-whitespace text.
+    Returns ``(has_non_whitespace, has_whitespace_only_row)`` for the validated
+    data rows.
     """
     data_rows_seen = 0
     has_non_whitespace = False
+    has_whitespace_only_row = False
     for row in reader:
         if not row:
             continue
@@ -410,10 +420,12 @@ def _validate_data_rows(
             )
         if any(cell.strip() for cell in row):
             has_non_whitespace = True
+        elif len(row) == 1:
+            has_whitespace_only_row = True
         data_rows_seen += 1
         if nrows is not None and data_rows_seen >= nrows:
-            return has_non_whitespace
-    return has_non_whitespace
+            return (has_non_whitespace, has_whitespace_only_row)
+    return (has_non_whitespace, has_whitespace_only_row)
 
 
 def _validate_csv_structure(
@@ -423,13 +435,14 @@ def _validate_csv_structure(
     sep: str,
     skip_rows: int,
     nrows: int | None,
-) -> tuple[list[str], int | None]:
+) -> tuple[list[str], int | None, bool]:
     """Validate strict CSV syntax and column widths, returning raw headers.
 
-    Returns ``(header, whitespace_header_offset)`` where
-    ``whitespace_header_offset`` is the number of physical lines after
-    ``skip_rows`` to skip (including an unquoted whitespace-only header line)
-    so pandas reads data rows without silently dropping that header.
+    Returns ``(header, whitespace_header_offset, preserve_whitespace_rows)``
+    where ``whitespace_header_offset`` is the number of physical lines after
+    ``skip_rows`` to skip for an unquoted whitespace-only header, and
+    ``preserve_whitespace_rows`` indicates whether ``skip_blank_lines=False`` is
+    needed so pandas preserves unquoted whitespace data rows.
     """
     try:
         with file_path.open("r", encoding=encoding, newline="") as handle:
@@ -443,20 +456,23 @@ def _validate_csv_structure(
                 strict=True,
             )
             header = _read_header_row(reader, file_path)
-            if nrows == 0:
-                if is_unquoted_ws_header and not handle.read(_SAMPLE_BYTES).strip():
-                    raise DataError(f"CSV file '{file_path}' contains no readable data")
-            else:
-                has_non_ws = _validate_data_rows(
+            has_non_ws = False
+            has_ws_only_row = False
+            if nrows != 0:
+                has_non_ws, has_ws_only_row = _validate_data_rows(
                     reader,
                     expected_cols=len(header),
                     nrows=nrows,
                     file_path=file_path,
                 )
-                if is_unquoted_ws_header and not has_non_ws:
-                    raise DataError(f"CSV file '{file_path}' contains no readable data")
+            if (
+                is_unquoted_ws_header
+                and not has_non_ws
+                and not _stream_has_non_whitespace(handle)
+            ):
+                raise DataError(f"CSV file '{file_path}' contains no readable data")
             ws_offset = skipped_empty + 1 if is_unquoted_ws_header else None
-            return (header, ws_offset)
+            return (header, ws_offset, has_ws_only_row)
     except UnicodeDecodeError as exc:
         raise DataError(
             f"Failed to decode CSV file '{file_path}' using encoding '{encoding}'"
@@ -590,7 +606,7 @@ def read_csv(
         skip_rows=validated_skip_rows,
     )
 
-    header, whitespace_header_offset = _validate_csv_structure(
+    header, whitespace_header_offset, preserve_ws_rows = _validate_csv_structure(
         file_path,
         encoding=resolved_encoding,
         sep=resolved_sep,
@@ -618,6 +634,7 @@ def read_csv(
             header=pandas_header,
             index_col=False,
             keep_default_na=False,
+            skip_blank_lines=not preserve_ws_rows,
             on_bad_lines="error",
         )
     except (pd.errors.EmptyDataError, pd.errors.ParserError, UnicodeDecodeError) as exc:

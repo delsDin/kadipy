@@ -789,6 +789,17 @@ def test_read_csv_preserves_single_column_empty_and_whitespace_headers(
     assert list(df_unquoted_space_zero.columns) == ["   "]
     assert len(df_unquoted_space_zero) == 0
 
+    # nrows=1 over a whitespace data row followed by non-whitespace data must not fail.
+    ws_row_then_val = tmp_path / "ws_header_ws_row_then_val.csv"
+    ws_row_then_val.write_text("   \n   \nvalue\n", encoding="utf-8")
+    df_ws_one = read_csv(ws_row_then_val, nrows=1)
+    assert list(df_ws_one.columns) == ["   "]
+    assert df_ws_one.iloc[:, 0].tolist() == ["   "]
+
+    df_ws_all = read_csv(ws_row_then_val)
+    assert list(df_ws_all.columns) == ["   "]
+    assert df_ws_all.iloc[:, 0].tolist() == ["   ", "value"]
+
     # Whitespace-only files remain DataError even with explicit sep/decimal.
     ws_only = tmp_path / "whitespace_only_explicit.csv"
     ws_only.write_text("   \n\t\n", encoding="utf-8")
