@@ -163,19 +163,26 @@ def _detect_encoding(sample: bytes, *, truncated: bool) -> str:
     return "latin-1"
 
 
-def _find_first_non_blank_line(
+def _find_first_non_empty_line(
     handle: TextIO,
     file_path: Path,
     *,
     max_chars: int | None = None,
-) -> str:
-    """Return the first physical line containing any non-whitespace character."""
+) -> tuple[str, int]:
+    r"""Return the first physically non-empty line and count of skipped empty lines.
+
+    Distinguishes physically empty lines (``""`` after stripping ``\r\n``) from
+    lines containing spaces or tabs, so an unquoted single-column whitespace
+    header followed by real data is preserved verbatim.
+    """
+    skipped_empty = 0
     while True:
         line = handle.readline() if max_chars is None else handle.readline(max_chars)
         if line == "":
             raise DataError(f"CSV file '{file_path}' contains no readable data")
-        if line.strip():
-            return line
+        if line.rstrip("\r\n") != "":
+            return (line, skipped_empty)
+        skipped_empty += 1
 
 
 def _read_text_sample(
@@ -184,7 +191,7 @@ def _read_text_sample(
     encoding: str,
     skip_rows: int,
 ) -> tuple[str, bool]:
-    """Read a bounded decoded text slice starting at the first non-blank line."""
+    """Read a bounded decoded text slice starting at the first non-empty line."""
     try:
         with file_path.open("r", encoding=encoding, newline="") as handle:
             for _ in range(skip_rows):
@@ -193,7 +200,7 @@ def _read_text_sample(
                         f"CSV file '{file_path}' contains no readable data "
                         f"after skipping {skip_rows} rows"
                     )
-            first_line = _find_first_non_blank_line(
+            first_line, _ = _find_first_non_empty_line(
                 handle,
                 file_path,
                 max_chars=_SAMPLE_HARD_MAX_BYTES + 1,
@@ -211,6 +218,8 @@ def _read_text_sample(
         ) from exc
 
     combined = first_line + rest
+    if not combined.strip():
+        raise DataError(f"CSV file '{file_path}' contains no readable data")
     truncated = len(combined) > _SAMPLE_HARD_MAX_BYTES
     return (combined[:_SAMPLE_HARD_MAX_BYTES], truncated)
 
@@ -384,9 +393,13 @@ def _validate_data_rows(
     expected_cols: int,
     nrows: int | None,
     file_path: Path,
-) -> None:
-    """Ensure every non-empty data row up to ``nrows`` matches ``expected_cols``."""
+) -> bool:
+    """Ensure every non-empty data row up to ``nrows`` matches ``expected_cols``.
+
+    Returns ``True`` if at least one validated cell contains non-whitespace text.
+    """
     data_rows_seen = 0
+    has_non_whitespace = False
     for row in reader:
         if not row:
             continue
@@ -395,9 +408,12 @@ def _validate_data_rows(
                 f"Malformed CSV in '{file_path}': inconsistent column "
                 f"count (expected {expected_cols}, got {len(row)})"
             )
+        if any(cell.strip() for cell in row):
+            has_non_whitespace = True
         data_rows_seen += 1
         if nrows is not None and data_rows_seen >= nrows:
-            return
+            return has_non_whitespace
+    return has_non_whitespace
 
 
 def _validate_csv_structure(
@@ -407,12 +423,19 @@ def _validate_csv_structure(
     sep: str,
     skip_rows: int,
     nrows: int | None,
-) -> list[str]:
-    """Validate strict CSV syntax and column widths, returning raw header names."""
+) -> tuple[list[str], int | None]:
+    """Validate strict CSV syntax and column widths, returning raw headers.
+
+    Returns ``(header, whitespace_header_offset)`` where
+    ``whitespace_header_offset`` is the number of physical lines after
+    ``skip_rows`` to skip (including an unquoted whitespace-only header line)
+    so pandas reads data rows without silently dropping that header.
+    """
     try:
         with file_path.open("r", encoding=encoding, newline="") as handle:
             _skip_physical_lines(handle, skip_rows, file_path)
-            first_line = _find_first_non_blank_line(handle, file_path)
+            first_line, skipped_empty = _find_first_non_empty_line(handle, file_path)
+            is_unquoted_ws_header = not first_line.strip()
             reader = csv.reader(
                 itertools.chain((first_line,), handle),
                 delimiter=sep,
@@ -420,14 +443,20 @@ def _validate_csv_structure(
                 strict=True,
             )
             header = _read_header_row(reader, file_path)
-            if nrows != 0:
-                _validate_data_rows(
+            if nrows == 0:
+                if is_unquoted_ws_header and not handle.read(_SAMPLE_BYTES).strip():
+                    raise DataError(f"CSV file '{file_path}' contains no readable data")
+            else:
+                has_non_ws = _validate_data_rows(
                     reader,
                     expected_cols=len(header),
                     nrows=nrows,
                     file_path=file_path,
                 )
-            return header
+                if is_unquoted_ws_header and not has_non_ws:
+                    raise DataError(f"CSV file '{file_path}' contains no readable data")
+            ws_offset = skipped_empty + 1 if is_unquoted_ws_header else None
+            return (header, ws_offset)
     except UnicodeDecodeError as exc:
         raise DataError(
             f"Failed to decode CSV file '{file_path}' using encoding '{encoding}'"
@@ -561,12 +590,21 @@ def read_csv(
         skip_rows=validated_skip_rows,
     )
 
-    header = _validate_csv_structure(
+    header, whitespace_header_offset = _validate_csv_structure(
         file_path,
         encoding=resolved_encoding,
         sep=resolved_sep,
         skip_rows=validated_skip_rows,
         nrows=validated_nrows,
+    )
+
+    effective_skiprows = (
+        validated_skip_rows
+        if whitespace_header_offset is None
+        else validated_skip_rows + whitespace_header_offset
+    )
+    pandas_header: Literal[0] | None = (
+        None if whitespace_header_offset is not None else 0
     )
 
     try:
@@ -576,7 +614,8 @@ def read_csv(
             encoding=resolved_encoding,
             decimal=resolved_decimal,
             nrows=validated_nrows,
-            skiprows=validated_skip_rows,
+            skiprows=effective_skiprows,
+            header=pandas_header,
             index_col=False,
             keep_default_na=False,
             on_bad_lines="error",

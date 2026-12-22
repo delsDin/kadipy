@@ -721,10 +721,10 @@ Ajouter les chemins des dossiers facultatifs `tests/property/io` et `tests/secur
 
 ### 10.6 Vérifications CI
 
-- [x] Secrets Scan réussi (vert sur `cd69f7b` et `c017b73` ; à reconfirmer après le dernier commit correctif).
-- [x] Quality réussi (vert sur `cd69f7b` et `c017b73` ; à reconfirmer après le dernier commit correctif).
-- [x] Tests réussis sur Python 3.12, 3.13 et 3.14 (759 passed, 4 deselected sur chaque version sur `c017b73`, couverture globale 79,33 % ; à reconfirmer après le dernier commit correctif).
-- [ ] Tests d’intégration réseau : 2 échecs sur 4 par timeout de 60 s observés sur `c017b73` (étape en `continue-on-error: true`), déjà présents à l’identique sur le commit de base `34017a0` (non imputables à T2).
+- [x] Secrets Scan réussi (vert sur `cd69f7b`, `c017b73` et `4d262a0` ; à reconfirmer après le dernier commit correctif).
+- [x] Quality réussi (vert sur `cd69f7b`, `c017b73` et `4d262a0` ; à reconfirmer après le dernier commit correctif).
+- [x] Tests réussis sur Python 3.12, 3.13 et 3.14 (761 passed, 4 deselected sur chaque version sur `4d262a0`, couverture globale 79,49 % ; à reconfirmer après le dernier commit correctif).
+- [ ] Tests d’intégration réseau : 2 échecs sur 4 par timeout de 60 s observés sur `c017b73` et `4d262a0` (étape en `continue-on-error: true`), déjà présents à l’identique sur le commit de base `34017a0` (non imputables à T2).
 - [x] Aucun check requis n’a été désactivé ou marqué `continue-on-error` pour masquer un défaut CSV.
 
 ## 11. Politique de documentation
@@ -866,7 +866,7 @@ T3 ne doit pas redéfinir les décisions CSV déjà acceptées simplement parce 
 
 ## 16. Fiche de clôture T2 — à compléter après exécution
 
-**Statut actuel :** PR #331 ouverte sur `feat/io-csv` (`cd69f7b` puis `c017b73` vérifiés en CI : `Secrets Scan`, `Quality`, `Tests` Python 3.12/3.13/3.14 verts avec 759 passed / 4 deselected, couverture globale 79,33 % ; 2/4 tests d'intégration réseau en timeout 60 s déjà présents sur le commit de base `34017a0`). Dernier correctif de revue appliqué localement (en-tête mono-colonne vide/espaces et échantillonnage aligné sur `csv.reader`), en attente de push, passe CI finale, revue et fusion.
+**Statut actuel :** PR #331 ouverte sur `feat/io-csv` (`cd69f7b`, `c017b73` puis `4d262a0` vérifiés en CI : `Secrets Scan`, `Quality`, `Tests` Python 3.12/3.13/3.14 verts avec 761 passed / 4 deselected, couverture globale 79,49 % ; 2/4 tests d'intégration réseau en timeout 60 s déjà présents sur le commit de base `34017a0`). Dernier correctif ciblé appliqué localement (en-tête mono-colonne non cité composé d'espaces), en attente de push, passe CI finale, revue et fusion.
 
 | Élément | Résultat / preuve |
 |---|---|
@@ -876,7 +876,7 @@ T3 ne doit pas redéfinir les décisions CSV déjà acceptées simplement parce 
 | PR #330 / commit de fusion T1 | `34017a0bcb744d383931cf13c67dda8f18019cb2` (squash merge PR #330 vérifié sur `refactor/v2.0.0`) |
 | Version/empreinte du contrat I/O T1 | `docs/specifications/contracts/io-contracts.md` (clarifications section 3.4 approuvées le 2026-12-21) |
 | Version/empreinte du contrat DataFrame T1 | `docs/specifications/contracts/dataframe-contracts.md` (`34017a0`) |
-| PR T2 | [#331](https://github.com/delsDin/kadipy/pull/331) (`feat/io-csv` -> `refactor/v2.0.0`, commits `cd69f7b` et `c017b73` poussés ; correctif final en cours) |
+| PR T2 | [#331](https://github.com/delsDin/kadipy/pull/331) (`feat/io-csv` -> `refactor/v2.0.0`, commits `cd69f7b`, `c017b73` et `4d262a0` poussés ; correctif ciblé en-tête blanc non cité en cours) |
 | Signature `read_csv` | `read_csv(path: PathInput, *, encoding: str = "auto", sep: str = "auto", decimal: Literal["auto", ".", ","] = "auto", nrows: int \| None = None, skip_rows: int = 0) -> pd.DataFrame` |
 | Signature `write_csv` | `write_csv(data: pd.DataFrame, path: PathInput, *, index: bool = False, create_parents: bool = True) -> Path` |
 | Vérification frontière `kadi.io -> kadi.errors` uniquement | Vérifiée par `lint-imports` (4/4 contrats respectés) et `tests/security/io/test_csv_security.py` |
@@ -898,7 +898,7 @@ T3 ne doit pas redéfinir les décisions CSV déjà acceptées simplement parce 
 | Import-linter | 4 contrats respectés, 0 violation (`kadi.io` limité à `kadi.errors`) |
 | Tests ciblés | 78 passed (`tests/unit/io`, `tests/property/io`, `tests/security/io`, `tests/test_root_api.py`, `tests/test_ci_quality_scope.py`, `--doctest-modules kadi/io`), couverture >= 90 % |
 | Suite complète | `761 passed, 4 deselected` (`-m "not integration"`, vérifiée localement après correctif final) |
-| CI Python 3.12 / 3.13 / 3.14 | Sur `c017b73` : `Secrets Scan`, `Quality` et `Tests` (759 passed, 4 deselected sur Python 3.12, 3.13 et 3.14 ; couverture globale 79,33 %) verts ; 2/4 tests d'intégration réseau en timeout 60 s (déjà présents sur `34017a0`, hors régression T2). Nouvelle passe CI attendue après push du correctif final |
+| CI Python 3.12 / 3.13 / 3.14 | Sur `4d262a0` : `Secrets Scan`, `Quality` et `Tests` (761 passed, 4 deselected sur Python 3.12, 3.13 et 3.14 ; couverture globale 79,49 %) verts ; 2/4 tests d'intégration réseau en timeout 60 s (déjà présents sur `34017a0`, hors régression T2). Nouvelle passe CI attendue après push du correctif ciblé |
 | Registre de migration `kadi.io` (`in_progress`, sans `quality_validated` prématuré) | `kadi.io` passé à `in_progress` dans `module-migration-registry.json` et `module-migration-status.md` |
 | Contrat import-linter | Étendu dans `pyproject.toml` (`io-must-not-import-domain-modules`) |
 | État de `pyproject.toml` / `uv.lock` (sans dépendance nouvelle) | `pyproject.toml` : uniquement `mypy` + `import-linter` ; `uv.lock` intact (`uv lock --check` OK) |

@@ -779,6 +779,24 @@ def test_read_csv_preserves_single_column_empty_and_whitespace_headers(
     assert list(df_space.columns) == ["   "]
     assert df_space.iloc[:, 0].tolist() == ["value"]
 
+    unquoted_space = tmp_path / "single_unquoted_space_header.csv"
+    unquoted_space.write_text("   \nvalue\n", encoding="utf-8")
+    df_unquoted_space = read_csv(unquoted_space)
+    assert list(df_unquoted_space.columns) == ["   "]
+    assert df_unquoted_space.iloc[:, 0].tolist() == ["value"]
+
+    df_unquoted_space_zero = read_csv(unquoted_space, nrows=0)
+    assert list(df_unquoted_space_zero.columns) == ["   "]
+    assert len(df_unquoted_space_zero) == 0
+
+    # Whitespace-only files remain DataError even with explicit sep/decimal.
+    ws_only = tmp_path / "whitespace_only_explicit.csv"
+    ws_only.write_text("   \n\t\n", encoding="utf-8")
+    with pytest.raises(DataError):
+        read_csv(ws_only, sep=",", decimal=".")
+    with pytest.raises(DataError):
+        read_csv(ws_only, sep=",", decimal=".", nrows=0)
+
 
 @pytest.mark.unit
 @pytest.mark.requirement("FR-IO-03")
