@@ -7,7 +7,7 @@
 | Branche cible | `refactor/v2.0.0` |
 | Phase | 3 — `kadi.io` et `kadi.processing` |
 | Tâche | T2 — `kadi.io.csv` |
-| Statut | PR #331 ouverte sur `feat/io-csv` ; corrections de revue appliquées, en attente de nouvelle CI et fusion |
+| Statut | PR #331 ouverte sur `feat/io-csv` ; dernier correctif de revue en cours de validation avant revue finale et fusion |
 | Environnement de référence | `.kadi_venv` |
 | Plan parent | `01-plan-implementation-io-processing.md` |
 | Tâche précédente | T1 — Contrats publics et décisions d’architecture |
@@ -721,10 +721,10 @@ Ajouter les chemins des dossiers facultatifs `tests/property/io` et `tests/secur
 
 ### 10.6 Vérifications CI
 
-- [x] Secrets Scan réussi (vérifié sur commit `cd69f7b` de la PR #331 ; à reconfirmer sur le commit correctif).
-- [x] Quality réussi (vérifié sur commit `cd69f7b` de la PR #331 ; à reconfirmer sur le commit correctif).
-- [x] Tests réussis sur Python 3.12, 3.13 et 3.14 (vérifié sur commit `cd69f7b` de la PR #331 ; à reconfirmer sur le commit correctif).
-- [x] Tests d’intégration réseau inchangés et toujours verts, même si T2 n’ajoute aucun appel réseau (vérifié sur commit `cd69f7b` de la PR #331).
+- [x] Secrets Scan réussi (vert sur `cd69f7b` et `c017b73` ; à reconfirmer après le dernier commit correctif).
+- [x] Quality réussi (vert sur `cd69f7b` et `c017b73` ; à reconfirmer après le dernier commit correctif).
+- [x] Tests réussis sur Python 3.12, 3.13 et 3.14 (759 passed, 4 deselected sur chaque version sur `c017b73`, couverture globale 79,33 % ; à reconfirmer après le dernier commit correctif).
+- [ ] Tests d’intégration réseau : 2 échecs sur 4 par timeout de 60 s observés sur `c017b73` (étape en `continue-on-error: true`), déjà présents à l’identique sur le commit de base `34017a0` (non imputables à T2).
 - [x] Aucun check requis n’a été désactivé ou marqué `continue-on-error` pour masquer un défaut CSV.
 
 ## 11. Politique de documentation
@@ -866,7 +866,7 @@ T3 ne doit pas redéfinir les décisions CSV déjà acceptées simplement parce 
 
 ## 16. Fiche de clôture T2 — à compléter après exécution
 
-**Statut actuel :** PR #331 ouverte sur `feat/io-csv` (CI réussie sur le commit initial `cd69f7b2ebcea3372bb96fe0d65468ce2186dff4`) ; corrections de revue appliquées localement (préservation exacte des en-têtes CSV et échantillonnage par enregistrements logiques), en attente de push, nouvelle passe CI, revue finale et fusion.
+**Statut actuel :** PR #331 ouverte sur `feat/io-csv` (`cd69f7b` puis `c017b73` vérifiés en CI : `Secrets Scan`, `Quality`, `Tests` Python 3.12/3.13/3.14 verts avec 759 passed / 4 deselected, couverture globale 79,33 % ; 2/4 tests d'intégration réseau en timeout 60 s déjà présents sur le commit de base `34017a0`). Dernier correctif de revue appliqué localement (en-tête mono-colonne vide/espaces et échantillonnage aligné sur `csv.reader`), en attente de push, passe CI finale, revue et fusion.
 
 | Élément | Résultat / preuve |
 |---|---|
@@ -876,7 +876,7 @@ T3 ne doit pas redéfinir les décisions CSV déjà acceptées simplement parce 
 | PR #330 / commit de fusion T1 | `34017a0bcb744d383931cf13c67dda8f18019cb2` (squash merge PR #330 vérifié sur `refactor/v2.0.0`) |
 | Version/empreinte du contrat I/O T1 | `docs/specifications/contracts/io-contracts.md` (clarifications section 3.4 approuvées le 2026-12-21) |
 | Version/empreinte du contrat DataFrame T1 | `docs/specifications/contracts/dataframe-contracts.md` (`34017a0`) |
-| PR T2 | [#331](https://github.com/delsDin/kadipy/pull/331) (`feat/io-csv` -> `refactor/v2.0.0`, commit initial `cd69f7b2ebcea3372bb96fe0d65468ce2186dff4`, commit correctif en préparation) |
+| PR T2 | [#331](https://github.com/delsDin/kadipy/pull/331) (`feat/io-csv` -> `refactor/v2.0.0`, commits `cd69f7b` et `c017b73` poussés ; correctif final en cours) |
 | Signature `read_csv` | `read_csv(path: PathInput, *, encoding: str = "auto", sep: str = "auto", decimal: Literal["auto", ".", ","] = "auto", nrows: int \| None = None, skip_rows: int = 0) -> pd.DataFrame` |
 | Signature `write_csv` | `write_csv(data: pd.DataFrame, path: PathInput, *, index: bool = False, create_parents: bool = True) -> Path` |
 | Vérification frontière `kadi.io -> kadi.errors` uniquement | Vérifiée par `lint-imports` (4/4 contrats respectés) et `tests/security/io/test_csv_security.py` |
@@ -896,14 +896,14 @@ T3 ne doit pas redéfinir les décisions CSV déjà acceptées simplement parce 
 | Ruff | `ruff check` + `ruff format --check` + `C901 <= 10` : 0 erreur |
 | Mypy strict | `mypy kadi/io` et `mypy --strict kadi/io` : 0 erreur (2 fichiers) |
 | Import-linter | 4 contrats respectés, 0 violation (`kadi.io` limité à `kadi.errors`) |
-| Tests ciblés | 76 passed (`tests/unit/io`, `tests/property/io`, `tests/security/io`, `tests/test_root_api.py`, `tests/test_ci_quality_scope.py`, `--doctest-modules kadi/io`), couverture >= 90 % |
-| Suite complète | `759 passed, 4 deselected` (`-m "not integration"`, vérifiée localement après corrections) |
-| CI Python 3.12 / 3.13 / 3.14 | Workflows `Secrets Scan`, `Quality` et `Tests` (Python 3.12, 3.13, 3.14 + intégration réseau) verts sur `cd69f7b` ; nouvelle passe CI attendue après push des corrections de revue |
+| Tests ciblés | 78 passed (`tests/unit/io`, `tests/property/io`, `tests/security/io`, `tests/test_root_api.py`, `tests/test_ci_quality_scope.py`, `--doctest-modules kadi/io`), couverture >= 90 % |
+| Suite complète | `761 passed, 4 deselected` (`-m "not integration"`, vérifiée localement après correctif final) |
+| CI Python 3.12 / 3.13 / 3.14 | Sur `c017b73` : `Secrets Scan`, `Quality` et `Tests` (759 passed, 4 deselected sur Python 3.12, 3.13 et 3.14 ; couverture globale 79,33 %) verts ; 2/4 tests d'intégration réseau en timeout 60 s (déjà présents sur `34017a0`, hors régression T2). Nouvelle passe CI attendue après push du correctif final |
 | Registre de migration `kadi.io` (`in_progress`, sans `quality_validated` prématuré) | `kadi.io` passé à `in_progress` dans `module-migration-registry.json` et `module-migration-status.md` |
 | Contrat import-linter | Étendu dans `pyproject.toml` (`io-must-not-import-domain-modules`) |
 | État de `pyproject.toml` / `uv.lock` (sans dépendance nouvelle) | `pyproject.toml` : uniquement `mypy` + `import-linter` ; `uv.lock` intact (`uv lock --check` OK) |
 | Documentation/traçabilité | `io-contracts.md`, `module-migration-registry.json`, `module-migration-status.md`, `04-plan-t2-kadi-io-csv.md` |
-| Réserves non bloquantes | Aucune pour T2 ; tests génériques `write`/`info`/`ping` différés à T6 ; `kadi._utils` reste un namespace sans `__init__.py` (vérifié via test sécurité d'import) |
+| Réserves non bloquantes | 2/4 tests d'intégration réseau en timeout 60 s déjà présents sur `34017a0` (hors périmètre T2) ; tests génériques `write`/`info`/`ping` différés à T6 ; `kadi._utils` reste un namespace sans `__init__.py` (vérifié via test sécurité d'import) |
 | Approbation du mainteneur | Clarifications approuvées le 2026-12-21 ; validation finale en attente de revue de la PR T2 |
 
 **T2 n’est clôturée qu’après revue de la PR et acceptation des preuves.** Le succès des seuls tests CSV ne permet pas de déclarer `kadi.io` complet ou `quality_validated` : les lots Excel, JSON, NetCDF et API restent à réaliser.

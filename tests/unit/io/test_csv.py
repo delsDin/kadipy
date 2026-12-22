@@ -758,3 +758,45 @@ def test_read_csv_bounded_sample_truncation_is_deterministic(tmp_path: Path) -> 
     df_explicit = read_csv(huge_header, sep=",", decimal=".")
     assert list(df_explicit.columns) == [part_a, part_b, "price"]
     assert df_explicit.loc[0, "price"] == pytest.approx(3.14)
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-IO-01")
+@pytest.mark.requirement("CC-11")
+def test_read_csv_preserves_single_column_empty_and_whitespace_headers(
+    tmp_path: Path,
+) -> None:
+    """Single-column quoted empty or whitespace headers are preserved verbatim."""
+    empty_single = tmp_path / "single_empty_header.csv"
+    empty_single.write_text('""\nvalue\n', encoding="utf-8")
+    df_empty = read_csv(empty_single)
+    assert list(df_empty.columns) == [""]
+    assert df_empty.iloc[:, 0].tolist() == ["value"]
+
+    space_single = tmp_path / "single_space_header.csv"
+    space_single.write_text('"   "\nvalue\n', encoding="utf-8")
+    df_space = read_csv(space_single)
+    assert list(df_space.columns) == ["   "]
+    assert df_space.iloc[:, 0].tolist() == ["value"]
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-IO-03")
+@pytest.mark.requirement("FR-IO-01")
+def test_read_csv_handles_midfield_unquoted_quotes_and_escaped_quotes(
+    tmp_path: Path,
+) -> None:
+    """Sampling matches csv.reader rules for unquoted mid-field quotes and escapes."""
+    unquoted = tmp_path / "unquoted_midfield_quote.csv"
+    unquoted.write_text('a,b\nab"cd,1\nx,y\n', encoding="utf-8")
+    df_unquoted = read_csv(unquoted)
+    assert list(df_unquoted.columns) == ["a", "b"]
+    assert df_unquoted["a"].tolist() == ['ab"cd', "x"]
+    assert df_unquoted["b"].tolist() == ["1", "y"]
+
+    escaped = tmp_path / "escaped_quotes.csv"
+    escaped.write_text('a,b\n"ab""cd",1\n"e""f",2\n', encoding="utf-8")
+    df_escaped = read_csv(escaped)
+    assert list(df_escaped.columns) == ["a", "b"]
+    assert df_escaped["a"].tolist() == ['ab"cd', 'e"f']
+    assert df_escaped["b"].tolist() == [1, 2]

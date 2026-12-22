@@ -10,6 +10,7 @@ from __future__ import annotations
 import codecs
 import csv
 import io
+import itertools
 import logging
 import os
 import re
@@ -162,98 +163,43 @@ def _detect_encoding(sample: bytes, *, truncated: bool) -> str:
     return "latin-1"
 
 
-def _finalize_sampled_records(
-    completed_records: list[str],
-    current_parts: list[str],
-    *,
-    in_quotes: bool,
-    hit_hard_limit: bool,
-    file_path: Path,
-) -> list[str]:
-    """Finalize logical CSV records collected during bounded sampling."""
-    if current_parts:
-        if not in_quotes and not hit_hard_limit:
-            tail = "".join(current_parts)
-            if tail.strip():
-                completed_records.append(tail)
-        elif in_quotes and not hit_hard_limit:
-            raise DataError(
-                f"Malformed CSV syntax in '{file_path}': unclosed quoted field"
-            )
-        elif not completed_records:
-            raise DataError(
-                "CSV sample limit exceeded before completing a logical record "
-                f"in '{file_path}'; specify 'sep' and 'decimal' explicitly"
-            )
-    if not completed_records:
-        raise DataError(f"CSV file '{file_path}' contains no readable data")
-    return completed_records
-
-
-def _collect_logical_records(
+def _find_first_non_blank_line(
     handle: TextIO,
-    *,
     file_path: Path,
-    max_records: int,
-    soft_limit_chars: int,
-    hard_limit_chars: int,
-) -> list[str]:
-    """Read up to ``max_records`` complete logical CSV records within bounded size."""
-    completed: list[str] = []
-    current_parts: list[str] = []
-    in_quotes = False
-    chars_read = 0
-    hit_hard_limit = False
-
-    while len(completed) < max_records:
-        if not in_quotes and chars_read >= soft_limit_chars:
-            break
-        remaining = hard_limit_chars - chars_read
-        if remaining <= 0:
-            hit_hard_limit = True
-            break
-
-        line = handle.readline(remaining)
+    *,
+    max_chars: int | None = None,
+) -> str:
+    """Return the first physical line containing any non-whitespace character."""
+    while True:
+        line = handle.readline() if max_chars is None else handle.readline(max_chars)
         if line == "":
-            break
-
-        chars_read += len(line)
-        if line.count('"') % 2 == 1:
-            in_quotes = not in_quotes
-        current_parts.append(line)
-
-        if chars_read >= hard_limit_chars and not line.endswith(("\n", "\r")):
-            hit_hard_limit = True
-            break
-        if not in_quotes:
-            record_text = "".join(current_parts)
-            current_parts.clear()
-            if record_text.strip():
-                completed.append(record_text)
-
-    return _finalize_sampled_records(
-        completed,
-        current_parts,
-        in_quotes=in_quotes,
-        hit_hard_limit=hit_hard_limit,
-        file_path=file_path,
-    )
+            raise DataError(f"CSV file '{file_path}' contains no readable data")
+        if line.strip():
+            return line
 
 
-def _read_text_sample(file_path: Path, *, encoding: str, skip_rows: int) -> str:
-    """Read a bounded sample of logical CSV records starting after ``skip_rows``."""
+def _read_text_sample(
+    file_path: Path,
+    *,
+    encoding: str,
+    skip_rows: int,
+) -> tuple[str, bool]:
+    """Read a bounded decoded text slice starting at the first non-blank line."""
     try:
         with file_path.open("r", encoding=encoding, newline="") as handle:
             for _ in range(skip_rows):
                 if handle.readline() == "":
-                    break
-            records = _collect_logical_records(
+                    raise DataError(
+                        f"CSV file '{file_path}' contains no readable data "
+                        f"after skipping {skip_rows} rows"
+                    )
+            first_line = _find_first_non_blank_line(
                 handle,
-                file_path=file_path,
-                max_records=_SAMPLE_MAX_RECORDS,
-                soft_limit_chars=_SAMPLE_BYTES,
-                hard_limit_chars=_SAMPLE_HARD_MAX_BYTES,
+                file_path,
+                max_chars=_SAMPLE_HARD_MAX_BYTES + 1,
             )
+            remaining = _SAMPLE_HARD_MAX_BYTES + 1 - len(first_line)
+            rest = handle.read(remaining) if remaining > 0 else ""
     except UnicodeDecodeError as exc:
         raise DataError(
             f"Failed to decode CSV file '{file_path}' using encoding '{encoding}'"
@@ -264,47 +210,89 @@ def _read_text_sample(file_path: Path, *, encoding: str, skip_rows: int) -> str:
             source=str(file_path),
         ) from exc
 
-    return "".join(records)
+    combined = first_line + rest
+    truncated = len(combined) > _SAMPLE_HARD_MAX_BYTES
+    return (combined[:_SAMPLE_HARD_MAX_BYTES], truncated)
+
+
+def _parse_sample_records(
+    sample_text: str,
+    *,
+    delimiter: str,
+    truncated: bool,
+) -> tuple[list[list[str]], bool]:
+    """Parse up to ``_SAMPLE_MAX_RECORDS`` complete logical records with ``csv.reader``.
+
+    Returns ``(records, sample_exhausted)`` where ``sample_exhausted`` is ``True``
+    when the bounded sample truncated before completing a single logical record.
+    """
+    reader = csv.reader(
+        io.StringIO(sample_text),
+        delimiter=delimiter,
+        quotechar='"',
+        strict=True,
+    )
+    rows: list[list[str]] = []
+    hit_csv_error = False
+    try:
+        for row in reader:
+            if row:
+                rows.append(row)
+                if len(rows) > _SAMPLE_MAX_RECORDS:
+                    return (rows[:_SAMPLE_MAX_RECORDS], False)
+    except csv.Error:
+        hit_csv_error = True
+
+    if not truncated:
+        return ([], False) if hit_csv_error else (rows, False)
+
+    complete = rows if hit_csv_error else rows[:-1]
+    if not complete:
+        return ([], True)
+    return (complete, False)
 
 
 def _score_separator_candidate(
     sample_text: str,
     delimiter: str,
-) -> tuple[bool, int] | None:
-    """Evaluate a candidate separator on ``sample_text``.
-
-    Returns ``(is_consistent, header_width)`` if the candidate splits the
-    header into at least two columns, or ``None`` otherwise.
-    """
-    try:
-        rows = [
-            row
-            for row in csv.reader(
-                io.StringIO(sample_text),
-                delimiter=delimiter,
-                quotechar='"',
-            )
-            if row
-        ]
-    except csv.Error:
-        return None
-    if not rows:
-        return None
+    *,
+    truncated: bool,
+) -> tuple[tuple[bool, int] | None, bool]:
+    """Evaluate a candidate separator using ``csv.reader`` logical records."""
+    rows, sample_exhausted = _parse_sample_records(
+        sample_text,
+        delimiter=delimiter,
+        truncated=truncated,
+    )
+    if sample_exhausted or not rows:
+        return (None, sample_exhausted)
 
     header_width = len(rows[0])
     if header_width < 2:
-        return None
+        return (None, False)
     is_consistent = all(len(row) == header_width for row in rows)
-    return (is_consistent, header_width)
+    return ((is_consistent, header_width), False)
 
 
-def _detect_separator(sample_text: str) -> str:
+def _detect_separator(
+    sample_text: str,
+    *,
+    truncated: bool,
+    file_path: Path,
+) -> str:
     r"""Detect column separator among ``,``, ``;``, ``\t``, and ``|``."""
     consistent: list[tuple[int, str]] = []
     inconsistent: list[tuple[int, str]] = []
+    all_exhausted = True
 
     for candidate in _CANDIDATE_SEPARATORS:
-        scored = _score_separator_candidate(sample_text, candidate)
+        scored, exhausted = _score_separator_candidate(
+            sample_text,
+            candidate,
+            truncated=truncated,
+        )
+        if not exhausted:
+            all_exhausted = False
         if scored is None:
             continue
         is_consistent, width = scored
@@ -312,6 +300,12 @@ def _detect_separator(sample_text: str) -> str:
             consistent.append((width, candidate))
         else:
             inconsistent.append((width, candidate))
+
+    if all_exhausted:
+        raise DataError(
+            "CSV sample limit exceeded before completing a logical record "
+            f"in '{file_path}'; specify 'sep' and 'decimal' explicitly"
+        )
 
     pool = consistent if consistent else inconsistent
     if not pool:
@@ -327,20 +321,24 @@ def _detect_separator(sample_text: str) -> str:
     return winners[0]
 
 
-def _detect_decimal(sample_text: str, *, sep: str) -> Literal[".", ","]:
-    """Detect decimal separator from parsed data cells when unambiguous."""
-    try:
-        rows = [
-            row
-            for row in csv.reader(
-                io.StringIO(sample_text),
-                delimiter=sep,
-                quotechar='"',
-            )
-            if row
-        ]
-    except csv.Error:
-        return "."
+def _detect_decimal(
+    sample_text: str,
+    *,
+    sep: str,
+    truncated: bool,
+    file_path: Path,
+) -> Literal[".", ","]:
+    """Detect decimal separator from parsed logical data cells when unambiguous."""
+    rows, sample_exhausted = _parse_sample_records(
+        sample_text,
+        delimiter=sep,
+        truncated=truncated,
+    )
+    if sample_exhausted:
+        raise DataError(
+            "CSV sample limit exceeded before completing a logical record "
+            f"in '{file_path}'; specify 'sep' and 'decimal' explicitly"
+        )
 
     has_dot = False
     has_comma = False
@@ -373,9 +371,9 @@ def _skip_physical_lines(handle: TextIO, skip_rows: int, file_path: Path) -> Non
 
 
 def _read_header_row(reader: Iterator[list[str]], file_path: Path) -> list[str]:
-    """Return the first non-blank header row from a CSV reader verbatim."""
+    """Return the first non-empty CSV record as raw header names verbatim."""
     for row in reader:
-        if row and (len(row) > 1 or row[0].strip()):
+        if row:
             return row
     raise DataError(f"CSV file '{file_path}' contains no readable header")
 
@@ -414,7 +412,13 @@ def _validate_csv_structure(
     try:
         with file_path.open("r", encoding=encoding, newline="") as handle:
             _skip_physical_lines(handle, skip_rows, file_path)
-            reader = csv.reader(handle, delimiter=sep, quotechar='"', strict=True)
+            first_line = _find_first_non_blank_line(handle, file_path)
+            reader = csv.reader(
+                itertools.chain((first_line,), handle),
+                delimiter=sep,
+                quotechar='"',
+                strict=True,
+            )
             header = _read_header_row(reader, file_path)
             if nrows != 0:
                 _validate_data_rows(
@@ -447,16 +451,17 @@ def _resolve_dialect(
 ) -> tuple[str, str, Literal[".", ","]]:
     """Resolve encoding, column separator, and decimal separator for ``file_path``."""
     if encoding == "auto":
-        raw_sample, truncated = _read_raw_sample(file_path)
+        raw_sample, raw_truncated = _read_raw_sample(file_path)
         if not raw_sample:
             raise DataError(f"CSV file '{file_path}' is empty")
-        resolved_encoding = _detect_encoding(raw_sample, truncated=truncated)
+        resolved_encoding = _detect_encoding(raw_sample, truncated=raw_truncated)
     else:
         resolved_encoding = encoding
 
     sample_text: str | None = None
+    sample_truncated = False
     if sep == "auto" or decimal == "auto":
-        sample_text = _read_text_sample(
+        sample_text, sample_truncated = _read_text_sample(
             file_path,
             encoding=resolved_encoding,
             skip_rows=skip_rows,
@@ -464,7 +469,11 @@ def _resolve_dialect(
 
     if sep == "auto":
         assert sample_text is not None
-        resolved_sep = _detect_separator(sample_text)
+        resolved_sep = _detect_separator(
+            sample_text,
+            truncated=sample_truncated,
+            file_path=file_path,
+        )
     else:
         resolved_sep = sep
     if resolved_sep == "," and decimal == ",":
@@ -476,7 +485,12 @@ def _resolve_dialect(
     resolved_decimal: Literal[".", ","]
     if decimal == "auto":
         assert sample_text is not None
-        resolved_decimal = _detect_decimal(sample_text, sep=resolved_sep)
+        resolved_decimal = _detect_decimal(
+            sample_text,
+            sep=resolved_sep,
+            truncated=sample_truncated,
+            file_path=file_path,
+        )
     else:
         resolved_decimal = decimal
     return (resolved_encoding, resolved_sep, resolved_decimal)
