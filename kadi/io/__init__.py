@@ -10,8 +10,12 @@ functions are advertised in ``__all__``.
 from __future__ import annotations
 
 from kadi.io.csv import read_csv, write_csv
+from kadi.io.excel import list_sheets, read_excel, write_excel
 
 __all__ = [
+    "list_sheets",
     "read_csv",
+    "read_excel",
     "write_csv",
+    "write_excel",
 ]

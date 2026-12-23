@@ -13,7 +13,7 @@ La source de vérité lue par la CI incrémentale est [module-migration-registry
 
 Un module ne peut jamais passer à `quality_validated` si ses contrôles ont été ignorés ou exécutés avec `continue-on-error: true`.
 
-## 2. Inventaire et suivi de migration (Phase 3, lot T2 `kadi.io.csv`)
+## 2. Inventaire et suivi de migration (Phase 3, lot T3 `kadi.io.excel`)
 
 | Module | Chemin | Rôle | Dépendances internes directes | Tests associés | Ruff lint | Ruff format | Mypy strict | Validation fonctionnelle | Statut |
 |---|---|---|---|---|---|---|---|---|---|
@@ -22,12 +22,12 @@ Un module ne peut jamais passer à `quality_validated` si ses contrôles ont ét
 | `kadi` (`kadi.root`) | `kadi/__init__.py`, `exceptions.py` | Exports racine (chargement paresseux PEP 562 dans `__init__.py`, réexports I/O v2 progressifs, zéro effet de bord `CC-07`) et exceptions legacy | `kadi.io`, `kadi.kidas`, `kadi.market`, `kadi.weather` (paresseux) | `tests/test_root_api.py`, `tests/security/test_core_security.py`, `tests/test_scrap_fuel.py` | Legacy (`exceptions.py`) | Legacy (`exceptions.py`) | Legacy (override `not_started`) | Baseline verte | `not_started` |
 | `kadi._sources` | `kadi/_sources/` (6 fichiers) | Clients de sources partagées (Open-Meteo, CHIRPS, SoilGrids, WFP, change) ; préservé en Phase 3 pour `weather` et `market` | `kadi.root`, `kadi._legacy` | `tests/weather/`, `tests/test_market/` | 62 erreurs | 6/6 à reformater | Legacy (override `not_started`) | Baseline verte | `not_started` |
 | `kadi._utils` | `kadi/_utils/` (2 fichiers) | Utilitaires partagés (coordonnées, réseau) | `kadi.root` | `tests/weather/` | 21 erreurs | 2/2 à reformater | Legacy (override `not_started`) | Baseline verte | `not_started` |
-| `kadi.io` | `kadi/io/` (`__init__.py`, `csv.py`) | Entrées-sorties (`ADR-0002`), lot T2 CSV implémenté (Excel, JSON, NetCDF, API et dispatch à suivre en T3-T6) | `kadi.errors` uniquement (`import-linter` vérifié) | `tests/unit/io/test_csv.py`, `tests/property/io/test_csv_properties.py`, `tests/security/io/test_csv_security.py` | 0 erreur | 2/2 conformes | `strict = true` (0 erreur) | Sous-module CSV validé (lots T3-T6 restants) | `in_progress` |
+| `kadi.io` | `kadi/io/` (`__init__.py`, `csv.py`, `excel.py`) | Entrées-sorties (`ADR-0002`), lots T2 CSV et T3 Excel implémentés (JSON, NetCDF, API et dispatch à suivre en T4-T6) | `kadi.errors` uniquement (`import-linter` vérifié) | `tests/unit/io/test_{csv,excel}.py`, `tests/property/io/test_{csv,excel}_properties.py`, `tests/security/io/test_{csv,excel}_security.py` | 0 erreur | 3/3 conformes | `strict = true` (0 erreur) | Sous-modules CSV et Excel validés localement (lots T4-T6 restants) | `in_progress` |
 | `kadi.kidas` | `kadi/kidas/` (13 fichiers) | Pipeline legacy contenant l'unique usage résiduel de `pickle` (`cache.py`), à remplacer par `kadi.processing` en Phase 3 (`ADR-0003`) | `kadi.root` | `tests/test_kidas/` | 202 erreurs | 13/14 à reformater | Legacy (override `not_started`) | Baseline verte (151 tests) | `not_started` (en cours de remplacement en Phase 3) |
 | `kadi.market` | `kadi/market/` (9 fichiers) | Marchés, prix, logistique, aide à la décision (gate D7 avant Phase 5) | `kadi._sources`, `kadi.root`, `kadi._legacy` | `tests/test_market/` | 158 erreurs | 9/10 à reformater | Legacy (override `not_started`) | Baseline verte (178 tests) | `not_started` |
 | `kadi.weather` | `kadi/weather/` (7 fichiers) | Agroclimatologie, phénologie, hydrologie, risque (gate D6 avant Phase 4) | `kadi._sources`, `kadi._utils`, `kadi.root`, `kadi._legacy` | `tests/weather/` | 155 erreurs | 7/8 à reformater | Legacy (override `not_started`) | Baseline verte (131 tests) | `not_started` |
 
-> **Note T2 (`feat/io-csv`) :** `kadi.io` est passé au statut `in_progress` dans `module-migration-registry.json` et dans le bloc `mypy` strict de `pyproject.toml` dès l'introduction de `kadi/io/csv.py`. `kadi.io` ne sera promu à `quality_validated` qu'après l'achèvement complet des lots `T2` à `T6`. `kadi.processing` sera ajouté au registre au démarrage du lot `T7`.
+> **Note T2-T3 (`feat/io-csv`, `feat/io-excel`) :** `kadi.io` est passé au statut `in_progress` dans `module-migration-registry.json` et dans le bloc `mypy` strict de `pyproject.toml` dès l'introduction de `kadi/io/csv.py`, et reste `in_progress` après l'ajout de `kadi/io/excel.py`. `kadi.io` ne sera promu à `quality_validated` qu'après l'achèvement complet des lots `T2` à `T6`. `kadi.processing` sera ajouté au registre au démarrage du lot `T7`.
 
 Total archive dans [ruff-mypy-baseline-v1.2.2.txt](ruff-mypy-baseline-v1.2.2.txt) :
 - `ruff check kadi/` : 689 erreurs (571 auto-corrigibles)
