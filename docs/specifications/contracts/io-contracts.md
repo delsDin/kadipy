@@ -183,11 +183,40 @@ def write_excel(
 ) -> Path: ...
 ```
 
-- **Formats (`FR-IO-10`):** supports `.xlsx` via `openpyxl` and `.xls` via `xlrd` (lazy check; raises `ConfigurationError(key="xlrd", extra="xls")` if `.xls` is read without `xlrd`).
-- **Sheets (`FR-IO-11`, `FR-IO-12`):** `list_sheets` returns sheet names in workbook order; `read_excel` accepts sheet name (`str`) or 0-based index (`int`), raising `ValidationError(argument="sheet")` if out of range or unknown.
-- **Header detection (`FR-IO-13`):** `header="auto"` scans rows independently for the selected sheet only; explicit `header >= 0` overrides detection.
-- **Merged cells (`FR-IO-14`):** when `fill_merged_cols` is provided (or automatically for merged cell ranges in `.xlsx`), propagates top-left merged values forward into empty cells of the specified columns.
-- **Writing (`FR-IO-15`):** validates non-empty `sheet` name (`ValidationError(argument="sheet")`), writes deterministically, and returns `Path`.
+- **Supported formats and reading engines (`FR-IO-10`):**
+  - `list_sheets` and `read_excel` support `.xlsx` via `openpyxl` and `.xls` via `xlrd` (imported lazily; reading or listing a `.xls` workbook without `xlrd` raises `ConfigurationError(key="xlrd", extra="xls")`).
+  - Any other file extension raises `ValidationError(argument="path")`.
+  - Raw source column names are preserved verbatim and `read_excel` returns a fresh `RangeIndex`, matching `dataframe-contracts.md`.
+- **Sheet selection and parameter validation (`FR-IO-11`, `FR-IO-12`):**
+  - `list_sheets` returns sheet names in workbook order as `tuple[str, ...]`.
+  - `sheet` accepts a non-empty sheet name (`str`) or a 0-based non-negative integer index (`int`, strictly rejecting `bool` even though `bool` subclasses `int`).
+  - Unknown sheet names, empty/blank sheet names, negative indices, out-of-range indices, or invalid types raise `ValidationError(argument="sheet")`.
+- **Header detection (`FR-IO-13`):**
+  - `header` accepts strictly `"auto"` or a non-boolean integer `>= 0` (`ValidationError(argument="header")` otherwise).
+  - When `header="auto"`:
+    - Detection runs independently on the selected sheet only.
+    - Scanning is bounded to the first 15 rows (`_MAX_HEADER_SCAN_ROWS = 15`).
+    - Each candidate row is scored by its count of non-empty cells; the row with the highest non-empty cell count is selected as the header, breaking ties deterministically in favor of the first encountered row. A cell is empty if it is a blank/empty Excel cell (`openpyxl` `None`, `xlrd` `XL_CELL_EMPTY` / `XL_CELL_BLANK`) or a missing value per `dataframe-contracts.md` section 2.4 (`None`, `NaN`, `pd.NA`, `NaT`); explicit text cells (including `""` or whitespace strings) are non-empty per `dataframe-contracts.md` section 2.4.
+    - Rows preceding the selected header row are ignored in the returned `DataFrame`.
+    - If all rows in the scan window are empty (or the sheet is empty), `read_excel` raises `DataError`.
+    - Automatic detection is a heuristic; callers who know the exact header row index should pass `header=<int>`.
+  - When `header` is an explicit integer `>= 0`, it must designate an existing row in the selected sheet; an index past the sheet's last row raises `ValidationError(argument="header")`.
+- **Merged cells (`FR-IO-14`):**
+  - Merged-cell propagation applies **only** to true merged cell ranges recorded in a `.xlsx` workbook: for each merged range, the top-left cell value is propagated exclusively into the empty cells belonging to that same merged range.
+  - Global forward-fill (`ffill`) across the DataFrame is strictly forbidden; ordinary empty cells outside any merged range MUST remain empty.
+  - When `fill_merged_cols=None`, merged-cell propagation applies across all columns covered by merged ranges in `.xlsx`.
+  - When `fill_merged_cols` is provided (a sequence of column names), propagation is restricted exclusively to the listed columns while all other columns remain unchanged. Any column name in `fill_merged_cols` absent from the read `DataFrame`, or matching more than one duplicated column name in the read `DataFrame`, raises `ValidationError(argument="fill_merged_cols")` (eliminating positional ambiguity; callers with duplicated headers may use `fill_merged_cols=None` to propagate all `.xlsx` merged ranges by cell coordinates).
+  - Merged-cell propagation is restricted to `.xlsx` in Phase 3 (`T3`). Reading `.xls` with `fill_merged_cols=None` performs no merged-cell propagation; passing a non-empty `fill_merged_cols` for a `.xls` file raises `ValidationError(argument="fill_merged_cols")` (no silent no-op).
+- **Writing scope (`FR-IO-15`, `CC-14`):**
+  - `write_excel` writes **only** `.xlsx` files via `openpyxl`. Any other extension (including `.xls`) raises `ValidationError(argument="path")`. The `xlrd` dependency and `xls` extra are read-only and do not enable `.xls` writing.
+  - Validates `isinstance(data, pd.DataFrame)` (`ValidationError(argument="data")`), non-blank `PathInput` (`ValidationError(argument="path")`), non-empty `sheet` (`ValidationError(argument="sheet")`), and boolean `index`/`create_parents` before touching the filesystem.
+  - Creates missing parent directories when `create_parents=True` (raises `SourceUnavailableError` if missing and `create_parents=False`), does not mutate `data`, writes deterministically, and returns `Path(path).resolve()`.
+- **Error translation boundary (`kadi.errors`):**
+  - Missing file, directory path, or OS read/write failure -> `SourceUnavailableError(source=str(path))` (preserving safe `__cause__`).
+  - Unreadable or corrupted workbook, or empty header scan window -> `DataError`.
+  - Invalid `path`, unsupported extension, unknown/out-of-range `sheet`, invalid/out-of-range/boolean `header`, unknown or ambiguous/duplicated `fill_merged_cols` column or `.xls` with non-empty `fill_merged_cols`, non-`DataFrame` `data` -> `ValidationError(argument=...)`.
+  - Missing `xlrd` when reading or listing `.xls` -> `ConfigurationError(key="xlrd", extra="xls")`.
+  - Engine-specific exceptions (`openpyxl`, `xlrd`, `zipfile`, `pandas`) are never leaked directly through the public API.
 
 ### 3.3 `kadi.io.json` (`FR-IO-20` to `FR-IO-23`, `CC-14`)
 
