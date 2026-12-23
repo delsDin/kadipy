@@ -18,7 +18,7 @@ Documenter les règles suivantes :
 
 - La détection est effectuée indépendamment pour chaque feuille sélectionnée.
 - La recherche est limitée aux 15 premières lignes de la feuille, conformément à la borne historique `_MAX_HEADER_SCAN_ROWS`.
-- Chaque ligne candidate est évaluée selon le nombre de cellules non vides.
+- Chaque ligne candidate est évaluée selon le nombre de cellules non vides. Une cellule est considérée comme vide si elle est une cellule Excel vide (`None` sous `openpyxl`, `XL_CELL_EMPTY` ou `XL_CELL_BLANK` sous `xlrd`) ou une valeur manquante selon `dataframe-contracts.md` section 2.4 (`None`, `NaN`, `pd.NA`, `NaT`) ; les chaînes explicites (`""` ou espaces) stockées comme texte sont considérées comme non vides.
 - La ligne ayant le plus grand nombre de cellules non vides est retenue comme en-tête. En cas d'égalité, la première ligne rencontrée est retenue.
 - Les lignes précédant l'en-tête sont ignorées dans le DataFrame retourné.
 - Si aucune ligne non vide n'est trouvée dans la fenêtre de recherche, la lecture échoue avec `DataError`.
@@ -35,10 +35,10 @@ Remplacer la formulation actuelle, qui mélange traitement automatique des fusio
 - Pour chaque plage fusionnée, la valeur de sa cellule supérieure gauche est propagée uniquement dans les cellules vides de cette même plage.
 - Aucune propagation globale (`ffill`) ne doit être appliquée au DataFrame.
 - Une cellule vide qui ne fait pas partie d'une plage fusionnée doit rester vide.
-- Lorsque `fill_merged_cols=None`, le traitement automatique s'applique aux colonnes couvertes par les plages fusionnées d'un fichier `.xlsx`.
+- Lorsque `fill_merged_cols=None`, le traitement automatique s'applique par coordonnées de cellules aux colonnes couvertes par les plages fusionnées d'un fichier `.xlsx` (y compris en présence d'en-têtes dupliqués).
 - Lorsque `fill_merged_cols` est fourni, seules les colonnes nommées dans cette séquence sont traitées ; les autres colonnes restent inchangées.
-- Toute colonne demandée dans `fill_merged_cols` et absente du DataFrame provoque `ValidationError`.
-- Pour `.xls`, ne pas promettre de remplissage automatique des cellules fusionnées : le contrat doit indiquer explicitement que cette fonctionnalité est limitée à `.xlsx` dans T3.
+- Toute colonne demandée dans `fill_merged_cols` qui est absente du DataFrame ou qui correspond à plusieurs colonnes dupliquées provoque `ValidationError(argument="fill_merged_cols")`.
+- Pour `.xls`, ne pas promettre de remplissage automatique des cellules fusionnées : le contrat doit indiquer explicitement que cette fonctionnalité est limitée à `.xlsx` dans T3 (`fill_merged_cols=None` n'applique aucune propagation et un `fill_merged_cols` non vide provoque `ValidationError(argument="fill_merged_cols")`).
 
 Cette règle évite de reproduire le comportement historique trop large de `ffill(axis=0)`, qui pouvait propager des valeurs dans des cellules ordinaires sans rapport avec une fusion.
 
@@ -92,13 +92,13 @@ Ne pas modifier `pyproject.toml`, `uv.lock`, les modules Python, les tests de pr
 La clarification du contrat doit se traduire ultérieurement par des tests couvrant au minimum :
 
 1. Détection automatique sur deux feuilles ayant des lignes d'en-tête différentes.
-2. Recherche limitée aux 15 premières lignes et choix déterministe en cas d'égalité.
+2. Recherche limitée aux 15 premières lignes, choix déterministe en cas d'égalité et distinction explicite entre cellules vides (`None` / `XL_CELL_EMPTY` / `XL_CELL_BLANK` / valeurs manquantes) et chaînes explicites (`""` ou espaces) lors de la détection automatique.
 3. Feuille vide ou fenêtre de détection entièrement vide.
 4. Indice d'en-tête explicite valide, négatif, hors limites ou de type booléen.
-5. Remplissage des seules vraies plages fusionnées dans un `.xlsx`.
+5. Remplissage des seules vraies plages fusionnées dans un `.xlsx` (y compris par coordonnées avec `fill_merged_cols=None` en présence d'en-têtes dupliqués).
 6. Conservation des cellules vides ordinaires qui ne sont pas fusionnées.
 7. Restriction du remplissage aux colonnes indiquées dans `fill_merged_cols`.
-8. Rejet d'un nom de colonne absent.
+8. Rejet par `ValidationError(argument="fill_merged_cols")` d'un nom de colonne absent, d'un nom correspondant à plusieurs colonnes dupliquées ou d'un `fill_merged_cols` non vide sur un fichier `.xls`.
 9. Lecture `.xls` avec `xlrd` installé et erreur `ConfigurationError` lorsque l'extra est absent.
 10. Écriture `.xlsx`, rejet de `.xls` et des extensions non prises en charge.
 11. Erreurs normalisées pour fichier absent, classeur corrompu et feuille inconnue.
