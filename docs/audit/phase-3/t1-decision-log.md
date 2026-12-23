@@ -32,6 +32,15 @@ Conformément au constat T0 (`tests/test_ci_quality_scope.py::test_real_registry
 - `kadi.processing` sera ajouté au statut `in_progress` au démarrage du lot **T7** (première PR créant `kadi/processing/__init__.py`).
 - Aucun module n'est déclaré `quality_validated` ou `integrated` à l'issue de T1.
 
+### Clarification contractuelle Excel pré-T3 (`2026-12-23`, approuvée par le mainteneur)
+
+Afin de lever toute ambiguïté d'implémentation avant le démarrage du lot `T3` (`kadi.io.excel`), sans modifier ni les signatures publiques ni les dépendances (`pyproject.toml` / `uv.lock`), les règles normatives suivantes ont été précisées dans [io-contracts.md](../../specifications/contracts/io-contracts.md) (section 3.2) à partir de [05-description-modification-contrat-excel-t1.md](../../process/phase-3/05-description-modification-contrat-excel-t1.md) :
+
+1. **`header="auto"` (`FR-IO-13`) :** scan indépendant par feuille limité aux 15 premières lignes (`_MAX_HEADER_SCAN_ROWS = 15`), choix de la ligne ayant le plus grand nombre de cellules non vides (première ligne en cas d'égalité), lignes précédentes ignorées, `DataError` si la fenêtre de 15 lignes est vide ; un `header` explicite doit être un entier non booléen `>= 0` désignant une ligne existante de la feuille (`ValidationError(argument="header")` sinon).
+2. **Cellules fusionnées (`FR-IO-14`) :** propagation stricte de la cellule supérieure gauche uniquement dans les cellules vides des véritables plages fusionnées d'un fichier `.xlsx` (zéro `ffill` global ; les cellules vides ordinaires restent vides). `fill_merged_cols=None` couvre les plages fusionnées `.xlsx` ; une séquence explicite restreint le traitement aux colonnes nommées (`ValidationError(argument="fill_merged_cols")` si colonne absente). Périmètre limité à `.xlsx` en T3 : sur `.xls`, `fill_merged_cols=None` ne propage aucune fusion et un `fill_merged_cols` non vide lève `ValidationError(argument="fill_merged_cols")` afin d'éviter tout no-op silencieux.
+3. **Périmètre d'écriture (`FR-IO-15`) :** `write_excel()` écrit exclusivement `.xlsx` via `openpyxl` en T3 ; toute autre extension (dont `.xls`) lève `ValidationError(argument="path")`, `xlrd` / extra `xls` étant strictement en lecture seule.
+4. **Validation des paramètres et erreurs :** `sheet` (`str` non vide ou `int >= 0` non booléen) et `header` refusent explicitement `bool` ; la traduction d'erreurs vers `SourceUnavailableError`, `DataError`, `ValidationError` et `ConfigurationError(key="xlrd", extra="xls")` masque toute exception technique des moteurs Excel.
+
 ---
 
 ## 2. Architecture des couches, ports/adaptateurs et règles `import-linter`
