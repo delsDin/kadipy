@@ -196,7 +196,7 @@ def write_excel(
   - When `header="auto"`:
     - Detection runs independently on the selected sheet only.
     - Scanning is bounded to the first 15 rows (`_MAX_HEADER_SCAN_ROWS = 15`).
-    - Each candidate row is scored by its count of non-empty cells; the row with the highest non-empty cell count is selected as the header, breaking ties deterministically in favor of the first encountered row.
+    - Each candidate row is scored by its count of non-empty cells; the row with the highest non-empty cell count is selected as the header, breaking ties deterministically in favor of the first encountered row. A cell is empty if it is a blank/empty Excel cell (`openpyxl` `None`, `xlrd` `XL_CELL_EMPTY` / `XL_CELL_BLANK`) or a missing value per `dataframe-contracts.md` section 2.4 (`None`, `NaN`, `pd.NA`, `NaT`); explicit text cells (including `""` or whitespace strings) are non-empty per `dataframe-contracts.md` section 2.4.
     - Rows preceding the selected header row are ignored in the returned `DataFrame`.
     - If all rows in the scan window are empty (or the sheet is empty), `read_excel` raises `DataError`.
     - Automatic detection is a heuristic; callers who know the exact header row index should pass `header=<int>`.
@@ -205,7 +205,7 @@ def write_excel(
   - Merged-cell propagation applies **only** to true merged cell ranges recorded in a `.xlsx` workbook: for each merged range, the top-left cell value is propagated exclusively into the empty cells belonging to that same merged range.
   - Global forward-fill (`ffill`) across the DataFrame is strictly forbidden; ordinary empty cells outside any merged range MUST remain empty.
   - When `fill_merged_cols=None`, merged-cell propagation applies across all columns covered by merged ranges in `.xlsx`.
-  - When `fill_merged_cols` is provided (a sequence of column names), propagation is restricted exclusively to the listed columns while all other columns remain unchanged. Any column name in `fill_merged_cols` absent from the read `DataFrame` raises `ValidationError(argument="fill_merged_cols")`.
+  - When `fill_merged_cols` is provided (a sequence of column names), propagation is restricted exclusively to the listed columns while all other columns remain unchanged. Any column name in `fill_merged_cols` absent from the read `DataFrame`, or matching more than one duplicated column name in the read `DataFrame`, raises `ValidationError(argument="fill_merged_cols")` (eliminating positional ambiguity; callers with duplicated headers may use `fill_merged_cols=None` to propagate all `.xlsx` merged ranges by cell coordinates).
   - Merged-cell propagation is restricted to `.xlsx` in Phase 3 (`T3`). Reading `.xls` with `fill_merged_cols=None` performs no merged-cell propagation; passing a non-empty `fill_merged_cols` for a `.xls` file raises `ValidationError(argument="fill_merged_cols")` (no silent no-op).
 - **Writing scope (`FR-IO-15`, `CC-14`):**
   - `write_excel` writes **only** `.xlsx` files via `openpyxl`. Any other extension (including `.xls`) raises `ValidationError(argument="path")`. The `xlrd` dependency and `xls` extra are read-only and do not enable `.xls` writing.
@@ -214,7 +214,7 @@ def write_excel(
 - **Error translation boundary (`kadi.errors`):**
   - Missing file, directory path, or OS read/write failure -> `SourceUnavailableError(source=str(path))` (preserving safe `__cause__`).
   - Unreadable or corrupted workbook, or empty header scan window -> `DataError`.
-  - Invalid `path`, unsupported extension, unknown/out-of-range `sheet`, invalid/out-of-range/boolean `header`, unknown `fill_merged_cols` column or `.xls` with non-empty `fill_merged_cols`, non-`DataFrame` `data` -> `ValidationError(argument=...)`.
+  - Invalid `path`, unsupported extension, unknown/out-of-range `sheet`, invalid/out-of-range/boolean `header`, unknown or ambiguous/duplicated `fill_merged_cols` column or `.xls` with non-empty `fill_merged_cols`, non-`DataFrame` `data` -> `ValidationError(argument=...)`.
   - Missing `xlrd` when reading or listing `.xls` -> `ConfigurationError(key="xlrd", extra="xls")`.
   - Engine-specific exceptions (`openpyxl`, `xlrd`, `zipfile`, `pandas`) are never leaked directly through the public API.
 
