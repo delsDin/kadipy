@@ -1,24 +1,22 @@
-# -*- coding: utf-8 -*-
-"""
-Tests pour le point d'entrée racine kadi et le module kadi.io.
+"""Tests for the top-level ``kadi`` package exports and progressive ``kadi.io`` facade.
 
-Ce fichier vérifie l'export des classes principales, les fonctions d'aide read_*, write_*,
-les fonctions I/O génériques (write, info, ping), ainsi que l'émission des avertissements
-de déprécation lors de l'accès aux anciens noms.
+Verifies that root non-I/O exports (Weather, Market, legacy KIDAS classes and
+their transitional deprecated aliases) remain intact during Phase 3 while I/O
+root exports track the v2 functions delivered so far (``read_csv``,
+``write_csv`` in T2; generic ``write``/``info``/``ping`` scheduled for T6).
 """
 
-import warnings
-import pytest
+from __future__ import annotations
+
 import pandas as pd
+import pytest
+
 import kadi
 import kadi.io
 
 
-def test_root_exports_new_names():
-    """
-    Vérifie l'exportation des nouveaux noms de classes depuis la racine kadi.
-    """
-    # Vérification des classes principales
+def test_root_exports_new_names() -> None:
+    """Verify non-I/O top-level exports remain available from ``kadi``."""
     assert kadi.Weather is not None
     assert kadi.Market is not None
     assert kadi.Cleaner is not None
@@ -27,113 +25,58 @@ def test_root_exports_new_names():
     assert kadi.Pipeline is not None
     assert kadi.Cache is not None
 
-    # Vérification des classes de sources
-    assert kadi.CSVSource is not None
-    assert kadi.ExcelSource is not None
-    assert kadi.JSONSource is not None
-    assert kadi.NetCDFSource is not None
-    assert kadi.APISource is not None
 
-
-def test_io_module_exports():
-    """
-    Vérifie l'exportation des classes et fonctions du module kadi.io.
-    """
-    # Vérification des classes du module io
-    assert kadi.io.CSVSource is kadi.CSVSource
-    assert kadi.io.ExcelSource is kadi.ExcelSource
-    assert kadi.io.JSONSource is kadi.JSONSource
-    assert kadi.io.NetCDFSource is kadi.NetCDFSource
-    assert kadi.io.APISource is kadi.APISource
-
-    # Vérification des fonctions de lecture du module io
+def test_io_module_progressive_exports() -> None:
+    """Verify ``kadi.io`` exposes only delivered v2 CSV functions and no v1 sources."""
+    assert kadi.io.__all__ == ["read_csv", "write_csv"]
     assert callable(kadi.io.read_csv)
-    assert callable(kadi.io.read_excel)
-    assert callable(kadi.io.read_json)
-    assert callable(kadi.io.read_netcdf)
-    assert callable(kadi.io.read_api)
-
-    # Vérification des fonctions d'écriture du module io
     assert callable(kadi.io.write_csv)
-    assert callable(kadi.io.write_excel)
-    assert callable(kadi.io.write_json)
-    assert callable(kadi.io.write_netcdf)
-    assert callable(kadi.io.write_api)
 
-    # Vérification des fonctions génériques du module io
-    assert callable(kadi.io.write)
-    assert callable(kadi.io.info)
-    assert callable(kadi.io.ping)
+    for removed_v1_symbol in (
+        "Source",
+        "CSVSource",
+        "ExcelSource",
+        "JSONSource",
+        "NetCDFSource",
+        "APISource",
+    ):
+        assert not hasattr(kadi.io, removed_v1_symbol)
+        assert not hasattr(kadi, removed_v1_symbol)
 
 
-def test_root_io_functions():
-    """
-    Vérifie que les fonctions E/S sont disponibles à la racine de kadi.
-    """
-    # Contrôle des fonctions de lecture à la racine
+def test_root_io_functions_match_delivered_v2_surface(tmp_path) -> None:
+    """Verify delivered v2 CSV helpers are re-exported at root and work end-to-end."""
     assert kadi.read_csv is kadi.io.read_csv
-    assert kadi.read_excel is kadi.io.read_excel
-    assert kadi.read_json is kadi.io.read_json
-    assert kadi.read_netcdf is kadi.io.read_netcdf
-    assert kadi.read_api is kadi.io.read_api
-
-    # Contrôle des fonctions d'écriture et génériques à la racine
     assert kadi.write_csv is kadi.io.write_csv
-    assert kadi.write_excel is kadi.io.write_excel
-    assert kadi.write_json is kadi.io.write_json
-    assert kadi.write is kadi.io.write
-    assert kadi.info is kadi.io.info
-    assert kadi.ping is kadi.io.ping
+
+    data = pd.DataFrame({"crop": ["maize", "rice"], "yield_t_ha": [2.5, 3.8]})
+    csv_file = tmp_path / "root_roundtrip.csv"
+
+    written = kadi.write_csv(data, csv_file)
+    assert written == csv_file.resolve()
+
+    reloaded = kadi.read_csv(written)
+    assert list(reloaded.columns) == ["crop", "yield_t_ha"]
+    assert len(reloaded) == 2
 
 
-def test_generic_io_operations(tmp_path):
-    """
-    Vérifie le fonctionnement des fonctions génériques write, info et ping avec détection de format.
-
-    Args:
-        tmp_path (pathlib.Path): Dossier temporaire fourni par pytest.
-    """
-    # Création d'un DataFrame de données de test
-    data = pd.DataFrame({"culture": ["Mais", "Riz"], "rendement": [2.5, 3.8]})
-    csv_file = str(tmp_path / "test_data.csv")
-
-    # Écriture générique avec détection de l'extension .csv
-    success = kadi.io.write(data, csv_file)
-    assert success is True
-
-    # Récupération des métadonnées avec la fonction générique info
-    meta = kadi.io.info(csv_file)
-    assert isinstance(meta, dict)
-    assert meta["kind"] == "csv"
-
-    # Vérification d'accessibilité avec la fonction générique ping
-    assert kadi.io.ping(csv_file) is True
-
-    # Relecture des données écrites pour valider le contenu
-    df_read = kadi.io.read_csv(csv_file)
-    assert len(df_read) == 2
+def test_removed_io_deprecated_aliases_raise_attribute_error() -> None:
+    """Legacy v1 I/O aliases are removed per ADR-0004."""
+    for removed_alias in (
+        "DataSource",
+        "CSVDataSource",
+        "ExcelDataSource",
+        "JSONDataSource",
+        "NetCDFDataSource",
+        "APIDataSource",
+    ):
+        with pytest.raises(AttributeError):
+            getattr(kadi, removed_alias)
 
 
-def test_detect_source_unsupported_extension():
-    """
-    Vérifie qu'une extension inconnue lève une exception ValueError.
-    """
-    # Tentative d'utilisation d'une extension non supportée
-    with pytest.raises(ValueError, match="Impossible de déterminer automatiquement"):
-        kadi.io.ping("fichier.extension_inconnue")
-
-
-def test_deprecated_aliases_warning():
-    """
-    Vérifie que l'accès aux anciens noms émet un avertissement DeprecationWarning.
-    """
-    # Liste des couples d'anciens noms et de leurs nouvelles classes attendues
+def test_deprecated_aliases_warning() -> None:
+    """Non-I/O transitional deprecated aliases still emit DeprecationWarning."""
     deprecated_mapping = [
-        ("CSVDataSource", kadi.CSVSource),
-        ("ExcelDataSource", kadi.ExcelSource),
-        ("JSONDataSource", kadi.JSONSource),
-        ("NetCDFDataSource", kadi.NetCDFSource),
-        ("APIDataSource", kadi.APISource),
         ("DataCleaner", kadi.Cleaner),
         ("DataValidator", kadi.Validator),
         ("DataNormalizer", kadi.Normalizer),
@@ -141,17 +84,13 @@ def test_deprecated_aliases_warning():
         ("MarketSession", kadi.Market),
     ]
 
-    # Test de chaque nom obsolète pour valider l'avertissement et la classe retournée
     for old_name, expected_cls in deprecated_mapping:
         with pytest.deprecated_call():
             cls = getattr(kadi, old_name)
             assert cls is expected_cls
 
 
-def test_invalid_attribute_error():
-    """
-    Vérifie qu'un attribut inexistant lève bien une exception AttributeError.
-    """
-    # Tentative d'accès à un attribut inconnu
+def test_invalid_attribute_error() -> None:
+    """Unknown top-level attribute raises AttributeError."""
     with pytest.raises(AttributeError):
         _ = kadi.AttributInexistant

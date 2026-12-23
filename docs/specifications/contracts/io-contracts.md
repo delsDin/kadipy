@@ -35,7 +35,7 @@ kadi/io/
 └── api.py        # HttpResponseLike, HttpRequester, read_api, write_api
 ```
 
-Official `kadi.io.__all__`:
+Official final target `kadi.io.__all__` (once all Phase 3 I/O lots `T2` through `T6` are implemented):
 
 ```python
 __all__ = [
@@ -60,6 +60,11 @@ __all__ = [
     "write_netcdf",
 ]
 ```
+
+**Progressive Export Policy during Phase 3 Migration:**
+
+- During incremental Phase 3 lots (`T2` to `T6`), `kadi.io.__all__` exposes **only** the v2 symbols that are actually implemented in that lot (for example, `["read_csv", "write_csv"]` in lot `T2`). No placeholder functions or broken exports may appear in `__all__`.
+- **Root package synchronization (`kadi/__init__.py`):** the root facade lazily re-exports only the v2 I/O functions currently delivered by `kadi.io` (starting with `read_csv` and `write_csv` in `T2`), removing legacy `*Source` classes, unmigrated I/O helpers, and deprecated I/O aliases (`DataSource`, `CSVDataSource`, `ExcelDataSource`, `JSONDataSource`, `NetCDFDataSource`, `APIDataSource`) per `ADR-0004`. Non-I/O root exports (`Weather`, `Market`, legacy `kadi.kidas` classes) remain untouched until their respective migration phases.
 
 ## 2. Shared Types, Path Conventions, and Error Taxonomy
 
@@ -136,12 +141,22 @@ def write_csv(
 ```
 
 - **Auto-detection (`encoding="auto"`, `sep="auto"`, `decimal="auto"`):**
-  - `encoding="auto"` probes UTF-8 (including UTF-8-SIG), Latin-1, and CP1252 deterministically (`FR-IO-02`). Explicit unknown codec names raise `ValidationError(argument="encoding")` (`FR-IO-06`).
-  - `sep="auto"` detects among `,`, `;`, `\t`, and `|` from header/sample lines (`FR-IO-03`).
-  - `decimal="auto"` detects `.` vs `,` when unambiguous and produces `float` values (`FR-IO-04`). Explicit arguments always override auto-detection.
-- **Row slicing (`FR-IO-07`):** `nrows` must be `None` or `>= 0` (`ValidationError(argument="nrows")`); `skip_rows` must be `>= 0` (`ValidationError(argument="skip_rows")`).
-- **Missing file (`FR-IO-05`):** raises `SourceUnavailableError(source=str(path))`.
-- **Writing (`FR-IO-08`, `CC-14`):** writes UTF-8 CSV with `\n` line endings, returns the resolved `Path`, and is byte-for-byte idempotent for identical inputs.
+  - `encoding="auto"` probes a bounded sample (up to 64 KiB) deterministically (`FR-IO-02`):
+    1. UTF-8 BOM (`0xEF 0xBB 0xBF`) selects `utf-8-sig` (stripping the BOM from the first column header).
+    2. Otherwise strict UTF-8 decoding (including pure ASCII) selects `utf-8`.
+    3. Otherwise presence of printable CP1252-specific bytes (`0x80..0x9F` excluding unassigned bytes `0x81, 0x8D, 0x8F, 0x90, 0x9D`) selects `cp1252`.
+    4. Otherwise selects `latin-1` (noting that `0xA0..0xFF` bytes decode to identical Unicode code points in both Latin-1 and CP1252).
+    Explicit unknown codec names raise `ValidationError(argument="encoding")` (`FR-IO-06`); explicit known codecs that fail to decode file bytes raise `DataError` without silent fallback.
+  - `sep` explicit must be a single non-empty character other than `\r` or `\n` (`ValidationError(argument="sep")` otherwise) and is not restricted to the four auto-detection candidates. `sep="auto"` evaluates `,`, `;`, `\t`, and `|` over up to the first 50 non-empty parsed records using standard CSV quoting so delimiters inside quoted fields are ignored (`FR-IO-03`): a unique candidate with the highest consistent column count (`>= 2`) is selected; if zero candidates yield `>= 2` columns (single-column CSV), `,` is used; if two or more candidates tie at the highest consistent count (`>= 2`), `DataError` is raised (zero arbitrary fallback).
+  - `decimal` explicit must be `"."` or `","` (`ValidationError(argument="decimal")` otherwise) and cannot equal `","` when the resolved column separator is `","` (`ValidationError(argument="decimal")`). `decimal="auto"` inspects parsed data cells in the sample for unambiguous numeric decimal tokens (`^[+-]?\d+\.\d+$` vs `^[+-]?\d+,\d+$`): exclusively comma-decimals (with `sep != ","`) selects `","`; exclusively dot-decimals or no decimals selects `"."`; mixed dot-decimal and comma-decimal tokens in the same file raise `DataError` (`FR-IO-04`). Explicit arguments always override auto-detection.
+- **Row slicing and header (`FR-IO-07`):** `nrows` must be `None` or a non-bool `int >= 0` (`ValidationError(argument="nrows")`), limiting the number of **data rows** returned after the header (`nrows=0` returns an empty `DataFrame` with parsed columns and `RangeIndex(0)`). `skip_rows` must be a non-bool `int >= 0` (`ValidationError(argument="skip_rows")`), skipping the first `skip_rows` physical lines from the beginning of the file (before the header); the first non-skipped line is parsed as the column header.
+- **Empty, header-only, malformed files, and missing values:**
+  - A 0-byte or whitespace-only file (or one where all lines are skipped by `skip_rows`) raises `DataError`.
+  - A header-only file (1 header line, 0 data rows) returns a valid empty `DataFrame` with the parsed columns and `RangeIndex(0)`.
+  - Malformed CSV content (unclosed quotes, inconsistent field counts across rows) raises `DataError` strictly (`on_bad_lines="error"`), with zero silent row drops.
+  - Empty strings `""`, whitespace-only strings, and sentinels (`-999`, `"N/A"`, `"unknown"`) are preserved verbatim (`keep_default_na=False`) per `dataframe-contracts.md` section 2.4.
+- **Missing file (`FR-IO-05`):** raises `SourceUnavailableError(source=str(path))` (also when `path` is a directory or unreadable due to OS permissions).
+- **Writing (`FR-IO-08`, `CC-14`):** validates `isinstance(data, pd.DataFrame)` (`ValidationError(argument="data")`) and non-blank `PathInput` (`ValidationError(argument="path")`) before touching the filesystem; writes comma-separated UTF-8 without BOM with `\n` line endings and `na_rep=""`; does not mutate `data`; returns `Path(path).resolve()`, and is byte-for-byte idempotent for identical inputs.
 
 ### 3.2 `kadi.io.excel` (`FR-IO-10` to `FR-IO-15`, `CC-14`)
 

@@ -58,7 +58,11 @@ def test_scenario_01_single_migrated_module() -> None:
     assert result.mypy_modules == ("kadi.io",)
     assert result.mypy_targets == ("kadi/io",)
     assert result.run_tests is True
-    assert result.test_targets == ("tests/test_kidas",)
+    assert result.test_targets == (
+        "tests/unit/io",
+        "tests/property/io",
+        "tests/security/io",
+    )
     assert result.run_config_validation is False
 
 
@@ -94,7 +98,12 @@ def test_scenario_03_two_migrated_modules() -> None:
     assert result.ruff_targets == ("kadi/io", "kadi/market")
     assert result.mypy_modules == ("kadi.io", "kadi.market")
     assert result.mypy_targets == ("kadi/io", "kadi/market")
-    assert result.test_targets == ("tests/test_kidas", "tests/test_market")
+    assert result.test_targets == (
+        "tests/unit/io",
+        "tests/property/io",
+        "tests/security/io",
+        "tests/test_market",
+    )
 
 
 def test_scenario_04_module_and_shared_module() -> None:
@@ -161,6 +170,9 @@ def test_scenario_07_rename_and_deletion() -> None:
         "kadi/kidas",
         "kadi/io",
         "kadi/market",
+        "tests/unit/io",
+        "tests/property/io",
+        "tests/security/io",
         "tests/test_kidas",
         "tests/test_market",
     }
@@ -169,7 +181,13 @@ def test_scenario_07_rename_and_deletion() -> None:
     assert result.detected_modules == ("kadi.io", "kadi.kidas", "kadi.market")
     assert result.ruff_targets == ("kadi/io",)
     assert result.mypy_targets == ("kadi/io",)
-    assert result.test_targets == ("tests/test_kidas", "tests/test_market")
+    assert result.test_targets == (
+        "tests/unit/io",
+        "tests/property/io",
+        "tests/security/io",
+        "tests/test_kidas",
+        "tests/test_market",
+    )
 
 
 def test_scenario_transversal_kadi_init_change() -> None:
