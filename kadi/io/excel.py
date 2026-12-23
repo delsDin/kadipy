@@ -253,6 +253,10 @@ def _extract_xlrd_cell(cell: Any, xlrd_mod: Any, datemode: int) -> _CellEntry:
         return (xlrd_mod.xldate_as_datetime(cell.value, datemode), False)
     if ctype == xlrd_mod.XL_CELL_BOOLEAN:
         return (bool(cell.value), False)
+    if ctype == xlrd_mod.XL_CELL_ERROR:
+        error_map: dict[int, str] = xlrd_mod.biffh.error_text_from_code
+        error_code = int(cell.value)
+        return (error_map.get(error_code, f"#ERROR({error_code})"), False)
     return (None, True)
 
 
@@ -792,6 +796,8 @@ def write_excel(
     _ensure_writable_parent(file_path, create_parents=create_parents)
 
     openpyxl = _import_openpyxl()
+    illegal_char_exc = openpyxl.utils.exceptions.IllegalCharacterError
+    sheet_title_exc = openpyxl.utils.exceptions.SheetTitleException
     wb = openpyxl.Workbook()
     try:
         ws = wb.active
@@ -803,7 +809,12 @@ def write_excel(
             f"Unable to write Excel file '{file_path}'",
             source=str(file_path),
         ) from exc
-    except (ValueError, TypeError) as exc:
+    except sheet_title_exc as exc:
+        raise ValidationError(
+            f"Invalid Excel sheet name '{validated_sheet}'",
+            argument="sheet",
+        ) from exc
+    except (ValueError, TypeError, illegal_char_exc) as exc:
         raise DataError(
             f"Failed to serialize DataFrame to Excel file '{file_path}'"
         ) from exc

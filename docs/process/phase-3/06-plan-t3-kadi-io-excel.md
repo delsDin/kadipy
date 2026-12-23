@@ -7,7 +7,7 @@
 | Branche cible | `refactor/v2.0.0` |
 | Phase | 3 — `kadi.io` et `kadi.processing` |
 | Tâche | T3 — `kadi.io.excel` |
-| Statut | Implémentation locale vérifiée sur `feat/io-excel` ; revue PR et CI Python 3.12/3.13/3.14 en attente |
+| Statut | Implémentation et correctifs de revue PR #333 vérifiés localement sur `feat/io-excel` ; CI sur le commit de correctif et fusion en attente |
 | Environnement de référence | `.kadi_venv` |
 | Plan parent | `01-plan-implementation-io-processing.md` |
 | Tâche précédente | T2 — `kadi.io.csv` |
@@ -788,7 +788,7 @@ T3 est terminée lorsque tous les critères applicables sont démontrés et que 
 - [x] `kadi.io.__all__` contient les symboles effectivement livrés, sans placeholders.
 - [x] `kadi.__all__` et `_LAZY_EXPORTS` exposent les trois fonctions Excel sans casser les exports CSV T2.
 - [x] Aucun shim `ExcelSource` ou API de compatibilité v1.x n’est ajouté.
-- [x] `pyproject.toml` et `uv.lock` n’ont pas changé pour introduire une dépendance non approuvée (seul l'override `mypy` `ignore_missing_imports = true` pour `openpyxl.*` et `xlrd.*` a été approuvé ; `uv.lock` inchangé).
+- [x] `pyproject.toml` et `uv.lock` n’ont pas changé pour introduire une dépendance non approuvée (aucune modification de `pyproject.toml` ni de `uv.lock` dans la PR #333).
 
 ### Exigences fonctionnelles
 
@@ -814,7 +814,7 @@ T3 est terminée lorsque tous les critères applicables sont démontrés et que 
 - [x] Mypy strict passe sur `kadi/io`.
 - [x] Import-linter passe sans violation.
 - [x] Tests ciblés, `tests/test_root_api.py`, doctests et suite complète passent.
-- [ ] CI Python 3.12, 3.13 et 3.14 vérifiée ; les intégrations réseau sont rapportées séparément, sans assimiler une erreur tolérée à un succès.
+- [x] CI Python 3.12, 3.13 et 3.14 vérifiée sur PR #333 (`3aa1c19`, à re-vérifier après push du commit de correctifs) ; les intégrations réseau sont rapportées séparément, sans assimiler une erreur tolérée à un succès.
 - [x] Le registre qualité reflète l’état livré et conserve `kadi.io` à `in_progress` jusqu’à la fin des lots I/O restants.
 - [x] Aucun fichier historique hors périmètre ni oracle gelé n’a été modifié.
 
@@ -833,7 +833,7 @@ T3 ne doit pas modifier le contrat JSON ni anticiper l’implémentation de T4. 
 
 ## 16. Fiche de clôture T3 — à compléter après exécution
 
-**Statut :** implémentation locale terminée et vérifiée sur `feat/io-excel` ; revue PR, CI Python 3.12/3.13/3.14 et fusion dans `refactor/v2.0.0` en attente.
+**Statut :** implémentation et correctifs de revue PR #333 vérifiés localement sur `feat/io-excel` ; re-vérification CI sur le commit de correctif et fusion dans `refactor/v2.0.0` en attente.
 
 | Élément | Résultat / preuve |
 |---|---|
@@ -856,16 +856,16 @@ T3 ne doit pas modifier le contrat JSON ni anticiper l’implémentation de T4. 
 | Cellules fusionnées `.xlsx` | Vérifié : vraies plages fusionnées uniquement (verticales et horizontales), zéro `ffill` global, coordonnées pour `None`, rejet `ValidationError` pour noms absents/dupliqués |
 | Fusions `.xls` | Vérifié : `None`/`[]` sans propagation ; séquence non vide rejetée par `ValidationError(argument="fill_merged_cols")` |
 | Écriture `.xlsx` | Vérifié : `.xlsx` via `openpyxl.Workbook()`, `index=False/True`, `create_parents`, retour `Path.resolve()`, non-mutation, rejet `.xls`/extensions invalides |
-| Tests unitaires | `tests/unit/io/test_excel.py` : 27 passés avec `--extra xls` (couverture `kadi/io/excel.py` : 92 % lignes+branches) ; 26 passés, 1 skip attendu (`importorskip("xlrd")`) en dev standard |
+| Tests unitaires | `tests/unit/io/test_excel.py` : 28 passés avec `--extra xls` (couverture `kadi/io/excel.py` : 92 % lignes+branches, incluant `IllegalCharacterError -> DataError` et cellules `XL_CELL_ERROR` `#DIV/0!`/`#VALUE!`) ; 27 passés, 1 skip attendu (`importorskip("xlrd")`) en dev standard |
 | Tests property/security | `tests/property/io/test_excel_properties.py` (1 propriété Hypothesis `derandomize=True`) et `tests/security/io/test_excel_security.py` (4 tests : `CC-07` en sous-processus, absence d'import `xlrd` sur `.xlsx`, AST sans `pickle`/`eval`/`exec`/`ffill`/`bfill`, non-fuite `CC-15`) : 5/5 passés |
 | Ruff / format | `ruff check`, `ruff format --check` et `ruff check --select C901 --config "lint.mccabe.max-complexity=10" kadi/io` : 0 erreur |
 | Mypy strict | `mypy kadi/io` et `mypy --strict kadi/io` : 0 erreur sur 3 fichiers source |
 | Import-linter | `lint-imports` : 48 fichiers, 97 dépendances, 4 contrats respectés, 0 violation |
-| Tests ciblés et doctests | `tests/unit/io`, `tests/property/io`, `tests/security/io`, `tests/test_root_api.py`, `tests/test_ci_quality_scope.py`, `--doctest-modules kadi/io` : 112 passés, 1 skip attendu (`xlrd`) |
-| Suite complète Python 3.12 / 3.13 / 3.14 | Locale Python 3.14.4 (`--extra dev`, sans `xlrd`) : 792 passés, 1 skip attendu (`xlrd`), 4 désélectionnés, 0 échec ; CI GitHub Python 3.12 / 3.13 / 3.14 en attente d'ouverture de PR |
-| Résultats d’intégration réseau | Non exécutés localement (marqueur `integration` désélectionné par défaut) ; à relever séparément après CI |
-| `uv lock --check` | Réussi (93 paquets résolus, `uv.lock` inchangé) |
+| Tests ciblés et doctests | `tests/unit/io`, `tests/property/io`, `tests/security/io`, `tests/test_root_api.py`, `tests/test_ci_quality_scope.py`, `--doctest-modules kadi/io` : 113 passés, 1 skip attendu (`xlrd`) |
+| Suite complète Python 3.12 / 3.13 / 3.14 | CI GitHub Actions sur PR #333 (`3aa1c19`) : Python 3.12 (`792 passed, 1 skipped, 4 deselected`), Python 3.13 (`792 passed, 1 skipped, 4 deselected`), Python 3.14 (`792 passed, 1 skipped, 4 deselected`), Secrets Scan, Quality, Import-linter, Ruff, Mypy et CodeQL réussis ; suite locale après correctifs (`--extra dev`, Python 3.14.4) : `793 passed, 1 skipped, 4 deselected` (CI à re-vérifier après push) |
+| Résultats d’intégration réseau | Rapportés séparément sur PR #333 (`3aa1c19`) : 2 réussites et 2 échecs par timeout 60 s sur les tests météo réseau (préexistants, tolérés par `continue-on-error`, non imputables à T3) ; envoi Codecov non bloquant sans token |
+| `uv lock --check` | Réussi (93 paquets résolus, `pyproject.toml` et `uv.lock` inchangés) |
 | Registre `kadi.io` | `in_progress` dans `module-migration-registry.json` (`v2.0.0_io_csv_excel_in_progress`) et `module-migration-status.md` ; ne pas passer à `quality_validated` avant T4-T6 |
-| Réserves et écarts | Aucune divergence contractuelle. Note technique : `mypy` signale les overrides `openpyxl.*` et `xlrd.*` comme non utilisés en raison du chargement dynamique via `importlib.import_module` (comportement identique à `chardet.*`, `netCDF4.*`, `shapely.*`). |
+| Réserves et écarts | Aucune divergence contractuelle. Réserve externe préexistante sur les timeouts réseau météo (séparée des contrôles bloquants) et envoi Codecov sans token. |
 
 **T3 n’est clôturée qu’après revue de la PR et acceptation des preuves.** Les tests de lecture seuls ne suffisent pas : les trois fonctions, les exports, les cas d’erreur, l’extra optionnel et les règles de fusion doivent être vérifiés.

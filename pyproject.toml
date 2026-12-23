@@ -211,7 +211,6 @@ files = ["kadi"]
 module = [
     "chardet.*",
     "netCDF4.*",
-    "openpyxl.*",
     "pandas.*",
     "pyarrow.*",
     "rasterio.*",
@@ -219,7 +218,6 @@ module = [
     "scipy.*",
     "shapely.*",
     "sklearn.*",
-    "xlrd.*",
 ]
 ignore_missing_imports = true
 

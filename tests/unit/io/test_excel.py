@@ -31,6 +31,13 @@ class _CustomPath:
         return str(self._target)
 
 
+class _BiffErrorCell:
+    """Sentinel representing a BIFF5 ``BOOLERR`` Excel error cell code."""
+
+    def __init__(self, code: int) -> None:
+        self.code = code
+
+
 def _biff_record(opcode: int, payload: bytes) -> bytes:
     """Encode a single BIFF5 binary record."""
     return struct.pack("<HH", opcode, len(payload)) + payload
@@ -44,6 +51,8 @@ def _build_biff5_sheet(rows: list[list[object]]) -> bytes:
         for c, val in enumerate(row):
             if val is None:
                 out += _biff_record(0x0201, struct.pack("<HHH", r, c, 0))
+            elif isinstance(val, _BiffErrorCell):
+                out += _biff_record(0x0205, struct.pack("<HHHBB", r, c, 0, val.code, 1))
             elif isinstance(val, bool):
                 out += _biff_record(0x0205, struct.pack("<HHHBB", r, c, 0, int(val), 0))
             elif isinstance(val, (int, float)):
@@ -557,6 +566,27 @@ def test_xls_list_and_read_with_xlrd_extra_installed(tmp_path: Path) -> None:
     df_no_merge = read_excel(xls_path, sheet="Markets", fill_merged_cols=[])
     assert df_no_merge.equals(df_markets)
 
+    # XL_CELL_ERROR cells preserve Excel error text (matching .xlsx openpyxl behavior)
+    # and are never silently dropped as empty cells.
+    err_xls = tmp_path / "errors.xls"
+    err_xls.write_bytes(
+        _build_minimal_xls(
+            [
+                (
+                    "Errors",
+                    [
+                        ["crop", "ratio", "status"],
+                        ["maize", _BiffErrorCell(0x07), _BiffErrorCell(0x0F)],
+                    ],
+                )
+            ]
+        )
+    )
+    df_errors = read_excel(err_xls)
+    assert list(df_errors.columns) == ["crop", "ratio", "status"]
+    assert df_errors.loc[0, "ratio"] == "#DIV/0!"
+    assert df_errors.loc[0, "status"] == "#VALUE!"
+
     corrupt_xls = tmp_path / "corrupt.xls"
     corrupt_xls.write_bytes(b"corrupted biff payload")
     with pytest.raises(DataError):
@@ -682,3 +712,20 @@ def test_write_excel_os_error_raises_source_unavailable(
         write_excel(df, target)
     assert exc_info.value.source == str(target)
     assert isinstance(exc_info.value.__cause__, PermissionError)
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-IO-15")
+def test_write_excel_illegal_character_raises_data_error(tmp_path: Path) -> None:
+    """Translate openpyxl IllegalCharacterError into public DataError."""
+    illegal_exc = openpyxl.utils.exceptions.IllegalCharacterError
+
+    bad_value_df = pd.DataFrame({"value": ["bad\x01value"]})
+    with pytest.raises(DataError) as err_val:
+        write_excel(bad_value_df, tmp_path / "bad_val.xlsx")
+    assert isinstance(err_val.value.__cause__, illegal_exc)
+
+    bad_header_df = pd.DataFrame({"col\x01name": [1]})
+    with pytest.raises(DataError) as err_hdr:
+        write_excel(bad_header_df, tmp_path / "bad_hdr.xlsx")
+    assert isinstance(err_hdr.value.__cause__, illegal_exc)
