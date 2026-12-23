@@ -4,8 +4,9 @@
 # sur la branche principale. Il garantit que le code ne casse pas avant
 # toute fusion ou publication.
 #
-# Deux jobs distincts :
-#   - tests       : tests unitaires (sans appels réseau réels)
+# Trois jobs distincts :
+#   - tests       : tests unitaires standard (sans appels réseau réels, sans extra xls)
+#   - tests-xls   : tests Excel avec l'extra optionnel xls (xlrd<2.0)
 #   - integration : tests d'intégration (vrais appels API, bloquants tolérés)
 
 name: Tests
@@ -88,6 +89,45 @@ jobs:
         with:
           files: coverage.xml
           fail_ci_if_error: false
+
+  # Job dédié à l'extra optionnel xls (xlrd<2.0, ADR-0009)
+  # La matrice principale teste l'environnement standard sans xlrd (ConfigurationError) ;
+  # ce job garantit en continu la lecture .xls positive avec xlrd installé.
+  tests-xls:
+    name: "Excel optional extra (.xls, Python 3.12)"
+    runs-on: ubuntu-latest
+
+    env:
+      UV_PROJECT_ENVIRONMENT: .kadi_venv
+
+    steps:
+      - name: Récupération du dépôt
+        uses: actions/checkout@v4
+
+      - name: Installation de uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.16"
+          enable-cache: true
+
+      - name: Configuration de Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Synchronisation verrouillée avec extra xls (.kadi_venv)
+        run: |
+          uv lock --check
+          uv sync --locked --group dev --extra xls
+
+      - name: Exécution des tests Excel avec xlrd
+        run: |
+          uv run --locked --no-sync python -c "import xlrd; print('xlrd', xlrd.__version__)"
+          uv run --locked --no-sync python -m pytest \
+            tests/unit/io/test_excel.py \
+            tests/property/io/test_excel_properties.py \
+            tests/security/io/test_excel_security.py \
+            -v --tb=short
 
   # Job séparé pour les tests d'intégration (vrais appels réseau)
   # Exécuté uniquement sur Python 3.12 pour limiter la consommation de minutes CI.
