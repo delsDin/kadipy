@@ -564,3 +564,44 @@ def test_write_json_parents_atomic_failure_and_os_error(
     assert json.loads(existing.read_text(encoding="utf-8")) == [{"a": 99}]
     leftovers = [p for p in tmp_path.iterdir() if p.name.endswith(".tmp")]
     assert leftovers == []
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-IO-22")
+@pytest.mark.requirement("CC-14")
+def test_write_json_unencodable_surrogate_raises_data_error_without_temp_leak(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Unencodable UTF-8 surrogates raise DataError with intact target and zero .tmp."""
+    surrogate_df = pd.DataFrame({"text": ["bad\ud800value"]})
+
+    # Existing target file must stay completely intact and no .tmp file may remain.
+    existing = tmp_path / "existing_utf8.json"
+    existing.write_text('[{"text": "original"}]', encoding="utf-8")
+
+    with pytest.raises(DataError) as err_surrogate:
+        write_json(surrogate_df, existing)
+    assert isinstance(err_surrogate.value.__cause__, UnicodeEncodeError)
+    assert json.loads(existing.read_text(encoding="utf-8")) == [{"text": "original"}]
+    assert [p for p in tmp_path.iterdir() if p.name.endswith(".tmp")] == []
+
+    # Missing parent directory must not be created if UTF-8 encoding fails in memory.
+    absent_target = tmp_path / "never_created" / "out.json"
+    with pytest.raises(DataError):
+        write_json(surrogate_df, absent_target, create_parents=True)
+    assert not absent_target.parent.exists()
+
+    # Non-OSError exception during atomic replacement still cleans up the temp file.
+    ok_df = pd.DataFrame({"a": [1]})
+    safe_target = tmp_path / "safe_target.json"
+    safe_target.write_text('[{"a": 0}]', encoding="utf-8")
+
+    def _fail_unexpected(src: object, dst: object) -> None:
+        raise RuntimeError("unexpected failure during replace")
+
+    monkeypatch.setattr("kadi.io.json.os.replace", _fail_unexpected)
+    with pytest.raises(RuntimeError, match="unexpected failure"):
+        write_json(ok_df, safe_target)
+    assert json.loads(safe_target.read_text(encoding="utf-8")) == [{"a": 0}]
+    assert [p for p in tmp_path.iterdir() if p.name.endswith(".tmp")] == []

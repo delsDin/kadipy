@@ -7,7 +7,7 @@
 | Branche cible | `refactor/v2.0.0` |
 | Phase | 3 — `kadi.io` et `kadi.processing` |
 | Tâche | T4 — `kadi.io.json` |
-| Statut du document | Implémentation locale vérifiée sur `feat/io-json` ; revue PR, CI Python 3.12/3.13/3.14 et fusion en attente |
+| Statut du document | Implémentation et correctif UTF-8 atomique vérifiés localement sur `feat/io-json` ; re-vérification CI du commit de correctif et fusion en attente |
 | Baseline de préparation | `a30d76140af02a1706fa4d762197ae502727ab26` — fusion de la PR #333 (T3), le 24 décembre 2026 |
 | Environnement de référence | `.kadi_venv` |
 | Plan parent | `01-plan-implementation-io-processing.md` |
@@ -657,7 +657,7 @@ La revue doit vérifier en priorité :
 - [x] Mypy strict passe sur `kadi/io`.
 - [x] Import-linter passe sans violation.
 - [x] Doctests et API racine passent.
-- [ ] Suite complète passe sur Python 3.12, 3.13 et 3.14 (Python 3.14.4 vérifié localement : `820 passed, 1 skipped, 4 deselected` ; matrice CI 3.12/3.13/3.14 en attente).
+- [x] Suite complète passe sur Python 3.12, 3.13 et 3.14 (vérifiée en CI sur `f412bb7` : `820 passed, 1 skipped, 4 deselected` sur chaque version et `33 passed` sur `tests-xls` ; re-vérification CI en attente sur le commit de correctif UTF-8).
 - [x] Aucune dépendance ni modification de lockfile non approuvée.
 - [x] Aucun oracle gelé modifié.
 - [x] Registre maintenu à `in_progress` jusqu’à l’achèvement des lots I/O restants.
@@ -675,7 +675,7 @@ Le lot suivant du plan parent est **T5 — `kadi.io.netcdf`**. Il ne commence qu
 
 ## 16. Fiche de clôture T4 — à compléter après exécution
 
-**Statut :** implémentation locale terminée et vérifiée sur `feat/io-json` ; revue PR, CI Python 3.12/3.13/3.14 et fusion dans `refactor/v2.0.0` en attente.
+**Statut :** implémentation et correctif UTF-8 atomique vérifiés localement sur `feat/io-json` ; CI vérifiée sur `f412bb7` (16/16 checks verts) et à re-vérifier sur le commit de correctif avant fusion dans `refactor/v2.0.0`.
 
 | Élément | Résultat / preuve |
 |---|---|
@@ -691,19 +691,19 @@ Le lot suivant du plan parent est **T5 — `kadi.io.netcdf`**. Il ne commence qu
 | Collisions et clés JSON dupliquées | Vérifié : collisions de chemins aplatis et clés JSON dupliquées dans un objet rejetées par `DataError` |
 | Orientations `records`, `index`, `columns`, `values` | Vérifié : 4 orientations testées via `json.loads`, collisions de labels rejetées selon `orient`, écriture atomique UTF-8 sans BOM (`ensure_ascii=False`), non-mutation |
 | Encodage UTF-8 et erreurs de parsing | Vérifié : UTF-8 strict (zéro `errors="replace"`), rejet JSON vide/malformé, rejet `NaN`/`Infinity` non RFC 8259 et `RecursionError` -> `DataError` |
-| Tests unitaires | `tests/unit/io/test_json.py` : 21 tests passés (`FR-IO-20..23`, `CC-01`, `CC-03`, `CC-11`, `CC-14`), couverture `kadi/io/json.py` : **95 %** (lignes et branches) |
+| Tests unitaires | `tests/unit/io/test_json.py` : 22 tests passés (`FR-IO-20..23`, `CC-01`, `CC-03`, `CC-11`, `CC-14`, incluant surrogate UTF-8 isolé -> `DataError` et nettoyage temporaire garanti), couverture `kadi/io/json.py` : **96 %** (lignes et branches) |
 | Tests property | `tests/property/io/test_json_properties.py` : 2 propriétés Hypothesis (`derandomize=True`) passées (aplatissement déterministe/non-mutant et round-trip `records` reproductible) |
 | Tests security | `tests/security/io/test_json_security.py` : 4 tests passés (`CC-07` en sous-processus, scan AST anti-`pickle`/`eval`/`exec`/`json_normalize`/`errors="replace"`, imbrication profonde/`RecursionError`, non-fuite `CC-15`) |
 | Exports `kadi.io` et `kadi` | `kadi.io.__all__` inclut `JsonOrient`, `read_json`, `write_json` ; `kadi.__all__` et `_LAZY_EXPORTS` exposent `read_json` et `write_json` ; aucun `JSONSource` ni alias v1 |
 | Ruff / format | `ruff check`, `ruff format --check` (15 fichiers) et `ruff check --select C901 --config "lint.mccabe.max-complexity=10" kadi/io` : 0 erreur |
 | Mypy strict | `mypy kadi/io` et `mypy --strict kadi/io` : 0 erreur sur 4 fichiers source |
 | Import-linter | `lint-imports` : 49 fichiers, 99 dépendances, 4 contrats respectés, 0 violation |
-| Doctests et tests API racine | `tests/unit/io`, `tests/property/io`, `tests/security/io`, `tests/test_root_api.py`, `tests/test_ci_quality_scope.py`, `--doctest-modules kadi/io` : `142 passed, 1 skipped` (`xlrd`) |
-| Suite complète Python 3.12 / 3.13 / 3.14 | Locale Python 3.14.4 (`--extra dev`, sans `xlrd`) : `820 passed, 1 skipped, 4 deselected` ; matrice CI 3.12 / 3.13 / 3.14 en attente d'ouverture de PR |
-| CI Secrets Scan / Quality / Tests | En attente d'ouverture de la PR T4 |
+| Doctests et tests API racine | `tests/unit/io`, `tests/property/io`, `tests/security/io`, `tests/test_root_api.py`, `tests/test_ci_quality_scope.py`, `--doctest-modules kadi/io` : `143 passed, 1 skipped` (`xlrd`) |
+| Suite complète Python 3.12 / 3.13 / 3.14 | CI GitHub Actions vérifiée sur PR #334 (`f412bb7`, 16/16 checks verts) : Python 3.12 / 3.13 / 3.14 à `820 passed, 1 skipped, 4 deselected` (couverture globale **80,34 %**), `Excel optional extra (.xls, Python 3.12)` à `33 passed` ; suite locale après correctif UTF-8 (`--extra dev`, Python 3.14.4) : `821 passed, 1 skipped, 4 deselected` (re-vérification CI attendue après push) |
+| CI Secrets Scan / Quality / Tests | Vérifiés sur `f412bb7` : Secrets Scan, Quality, Import contracts, Ruff, Mypy, Tests ciblés, Python 3.12/3.13/3.14, `tests-xls` et CodeQL tous réussis ; intégrations réseau rapportées séparément (2 réussies, 2 timeouts CHIRPS tolérés par `continue-on-error`, non imputables à T4) ; Codecov non bloquant sans jeton |
 | Dépendances / lockfile | `uv lock --check` réussi (93 paquets), aucune modification de `pyproject.toml` ni de `uv.lock` |
 | Registre `kadi.io` | `in_progress` (`v2.0.0_io_csv_excel_json_in_progress`) dans `module-migration-registry.json` et `module-migration-status.md` |
-| Réserves et écarts | Aucune divergence contractuelle constatée localement ; validation CI multi-versions Python 3.12/3.13/3.14 et revue PR en attente |
-| Revue PR et fusion | En attente d'approbation de commit, push et ouverture de la PR T4 |
+| Réserves et écarts | Aucune divergence contractuelle. Réserves externes non bloquantes : timeouts réseau CHIRPS préexistants et absence de jeton Codecov. |
+| Revue PR et fusion | PR #334 ouverte ; re-vérification CI sur le commit de correctif UTF-8 et fusion en attente |
 
 **T4 n’est clôturée qu’après acceptation des preuves, revue de PR et fusion dans `refactor/v2.0.0`.** La réussite de quelques lectures nominales ne suffit pas : les quatre orientations d’écriture, les structures imbriquées, les erreurs, les exports et les règles de représentation doivent être vérifiés.

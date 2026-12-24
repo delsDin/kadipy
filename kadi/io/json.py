@@ -346,14 +346,13 @@ def _serialize_dataframe(data: pd.DataFrame, *, orient: JsonOrient) -> Any:
     }
 
 
-def _write_text_atomic(file_path: Path, content: str) -> None:
-    """Write UTF-8 text atomically via a temporary file in ``file_path.parent``."""
+def _write_bytes_atomic(file_path: Path, content: bytes) -> None:
+    """Write UTF-8 bytes atomically via a temporary file in ``file_path.parent``."""
     tmp_path: Path | None = None
+    replaced = False
     try:
         with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            newline="\n",
+            mode="wb",
             dir=file_path.parent,
             prefix=f".{file_path.name}.",
             suffix=".tmp",
@@ -362,16 +361,18 @@ def _write_text_atomic(file_path: Path, content: str) -> None:
             tmp_path = Path(handle.name)
             handle.write(content)
         os.replace(tmp_path, file_path)
+        replaced = True
     except OSError as exc:
-        if tmp_path is not None:
-            try:
-                tmp_path.unlink(missing_ok=True)
-            except OSError:
-                pass
         raise SourceUnavailableError(
             f"Unable to write JSON file '{file_path}'",
             source=str(file_path),
         ) from exc
+    finally:
+        if not replaced and tmp_path is not None:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
 
 
 def read_json(
@@ -489,19 +490,19 @@ def write_json(
 
     payload = _serialize_dataframe(df, orient=validated_orient)
     try:
-        serialized = json.dumps(
+        serialized_bytes = json.dumps(
             payload,
             ensure_ascii=False,
             indent=validated_indent,
             allow_nan=False,
-        )
-    except (TypeError, ValueError, RecursionError) as exc:
+        ).encode("utf-8")
+    except (TypeError, ValueError, RecursionError, UnicodeEncodeError) as exc:
         raise DataError(
             f"Failed to serialize DataFrame to JSON file '{file_path}'"
         ) from exc
 
     _ensure_writable_parent(file_path, create_parents=validated_create_parents)
-    _write_text_atomic(file_path, serialized)
+    _write_bytes_atomic(file_path, serialized_bytes)
 
     resolved = file_path.resolve()
     logger.debug(
