@@ -856,3 +856,81 @@ def test_validate_rejects_invalid_arguments_upfront(
         validate(df, ranges={"a": (10.0, 1.0)})
     with pytest.raises(ValidationError, match="references"):
         validate(df, references="not-a-mapping")  # type: ignore[arg-type]
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-DA-21")
+@pytest.mark.requirement("FR-DA-22")
+@pytest.mark.requirement("FR-DA-25")
+@pytest.mark.requirement("CC-03")
+def test_complex_dtypes_and_complex_bounds_are_rejected_as_real_numerics() -> None:
+    """Complex columns and complex scalar bounds are never treated as real numerics."""
+    df = pd.DataFrame(
+        {
+            "z_lat": pd.Series([6.37 + 100j, 9.34 + 0j], dtype="complex128"),
+            "lon": pd.Series([2.43, 2.63], dtype="float64"),
+            "x": pd.Series([1.0, 2.0], dtype="float64"),
+        }
+    )
+
+    with pytest.raises(ValidationError, match="bounds"):
+        check_ranges(df, {"z_lat": (0.0, 20.0)})
+    with pytest.raises(ValidationError, match="bounds"):
+        check_ranges(df, {"x": (np.complex128(0 + 1j), 10.0)})  # type: ignore[dict-item]
+    with pytest.raises(ValidationError, match="lat_col"):
+        check_coordinates(df, lat_col="z_lat", lon_col="lon")
+    with pytest.raises(ValidationError, match="lat_bounds"):
+        check_coordinates(
+            df,
+            lat_col="x",
+            lon_col="lon",
+            lat_bounds=(1 + 2j, 10.0),  # type: ignore[arg-type]
+        )
+
+    # Standalone score excludes complex columns from real numeric accuracy without casting
+    complex_only = pd.DataFrame(
+        {"z": pd.Series([1 + 2j, complex(float("inf"), 1.0)], dtype="complex128")}
+    )
+    assert score(complex_only).accuracy == 1.0
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-DA-24")
+@pytest.mark.requirement("FR-DA-25")
+def test_unhashable_numpy_arrays_are_compared_safely_in_reference_and_score() -> None:
+    """Multi-element NumPy arrays in object columns never trigger ambiguous truth-value errors."""
+    df = pd.DataFrame(
+        {
+            "vec": pd.Series(
+                [
+                    np.array([1, 2]),
+                    np.array([1, 3]),
+                    np.array([1, 2, 3]),
+                    [1, 2],
+                    None,
+                ],
+                dtype="object",
+            )
+        }
+    )
+
+    res = check_reference(df, column="vec", allowed_values=[np.array([1, 2])])
+    assert res.passed is False
+    # Only row 0 matches np.array([1, 2]); rows 1, 2, 3 fail; row 4 (None) is ignored
+    assert res.failing_rows == (1, 2, 3)
+
+    # Comparing a non-array cell against an ndarray candidate also stays safe
+    res_list = check_reference(df, column="vec", allowed_values=[[1, 2]])
+    assert res_list.failing_rows == (0, 1, 2)
+
+    # Standalone score on a DataFrame with multi-element NumPy arrays stays safe
+    arr_df = pd.DataFrame(
+        {
+            "vec": pd.Series(
+                [np.array([1, 2]), np.array([1, 2]), np.array([3, 4])],
+                dtype="object",
+            )
+        }
+    )
+    qs = score(arr_df)
+    assert 0.0 <= qs.overall <= 1.0

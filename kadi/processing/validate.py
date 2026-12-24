@@ -180,9 +180,11 @@ def _ensure_unique_df_columns(df: pd.DataFrame, target_cols: Sequence[object]) -
 
 
 def _is_numeric_non_bool_dtype(dtype: Any) -> bool:
-    """Return ``True`` for numeric dtypes excluding boolean dtypes."""
+    """Return ``True`` for real numeric dtypes excluding boolean and complex dtypes."""
     return bool(
-        pd.api.types.is_numeric_dtype(dtype) and not pd.api.types.is_bool_dtype(dtype)
+        pd.api.types.is_numeric_dtype(dtype)
+        and not pd.api.types.is_bool_dtype(dtype)
+        and not pd.api.types.is_complex_dtype(dtype)
     )
 
 
@@ -198,8 +200,8 @@ def _is_scalar_missing(value: object) -> bool:
 
 
 def _is_finite_real(value: object) -> bool:
-    """Return ``True`` for finite real numbers, strictly rejecting booleans."""
-    if isinstance(value, (bool, np.bool_)):
+    """Return ``True`` for finite real numbers, rejecting booleans and complex values."""
+    if isinstance(value, (bool, np.bool_, complex, np.complexfloating)):
         return False
     if not isinstance(value, (int, float, np.number)):
         return False
@@ -492,6 +494,23 @@ def _partition_allowed_values(
     return (allowed_bools, allowed_hashable, allowed_unhashable)
 
 
+def _values_equal(left: object, right: object) -> bool:
+    """Safely compare two arbitrary values without NumPy array truth-value errors."""
+    if isinstance(left, (bool, np.bool_)) != isinstance(right, (bool, np.bool_)):
+        return False
+    if isinstance(left, np.ndarray) or isinstance(right, np.ndarray):
+        if not (isinstance(left, np.ndarray) and isinstance(right, np.ndarray)):
+            return False
+        return bool(np.array_equal(left, right))
+    try:
+        result = left == right
+    except (TypeError, ValueError):
+        return False
+    if isinstance(result, (bool, np.bool_)):
+        return bool(result)
+    return False
+
+
 def _is_value_allowed(
     value: object,
     allowed_bools: set[bool],
@@ -506,7 +525,7 @@ def _is_value_allowed(
             return True
     except TypeError:
         pass
-    return any(value == candidate for candidate in allowed_unhashable)
+    return any(_values_equal(value, candidate) for candidate in allowed_unhashable)
 
 
 def _validate_checks_arg(
@@ -554,9 +573,7 @@ def _rows_equal(row_a: tuple[object, ...], row_b: tuple[object, ...]) -> bool:
             continue
         if miss_a != miss_b:
             return False
-        if isinstance(val_a, (bool, np.bool_)) != isinstance(val_b, (bool, np.bool_)):
-            return False
-        if val_a != val_b:
+        if not _values_equal(val_a, val_b):
             return False
     return True
 
