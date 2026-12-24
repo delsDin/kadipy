@@ -253,7 +253,8 @@
       "tests": [
         "tests/unit/processing",
         "tests/property/processing",
-        "tests/security/processing"
+        "tests/security/processing",
+        "tests/integration/processing"
       ],
       "transversal": false,
       "shared": false,
@@ -262,7 +263,7 @@
         "ruff_errors": 0,
         "ruff_format_files_to_reformat": 0,
         "mypy_strict_status": "passing",
-        "functional_status": "v2.0.0_processing_clean_in_progress"
+        "functional_status": "v2.0.0_processing_clean_validate_in_progress"
       }
     },
     "kadi.kidas": {

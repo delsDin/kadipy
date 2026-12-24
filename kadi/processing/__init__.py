@@ -19,15 +19,37 @@ from kadi.processing.clean import (
     parse_dates,
     strip_chars,
 )
+from kadi.processing.validate import (
+    CheckResult,
+    QualityScore,
+    ValidationReport,
+    check_coordinates,
+    check_ranges,
+    check_reference,
+    check_schema,
+    check_unique,
+    score,
+    validate,
+)
 
 __all__ = [
+    "CheckResult",
     "CleaningReport",
     "OutlierResult",
+    "QualityScore",
+    "ValidationReport",
+    "check_coordinates",
+    "check_ranges",
+    "check_reference",
+    "check_schema",
+    "check_unique",
     "clean",
     "drop_duplicates",
     "drop_outliers",
     "impute",
     "normalize_text",
     "parse_dates",
+    "score",
     "strip_chars",
+    "validate",
 ]
