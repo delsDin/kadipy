@@ -11,11 +11,15 @@ from __future__ import annotations
 
 from kadi.io.csv import read_csv, write_csv
 from kadi.io.excel import list_sheets, read_excel, write_excel
+from kadi.io.json import JsonOrient, read_json, write_json
 
 __all__ = [
+    "JsonOrient",
     "list_sheets",
     "read_csv",
     "read_excel",
+    "read_json",
     "write_csv",
     "write_excel",
+    "write_json",
 ]

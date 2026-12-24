@@ -27,19 +27,25 @@ def test_root_exports_new_names() -> None:
 
 
 def test_io_module_progressive_exports() -> None:
-    """Verify ``kadi.io`` exposes only delivered v2 CSV + Excel functions and no v1 sources."""
+    """Verify ``kadi.io`` exposes only delivered v2 CSV + Excel + JSON exports."""
     assert kadi.io.__all__ == [
+        "JsonOrient",
         "list_sheets",
         "read_csv",
         "read_excel",
+        "read_json",
         "write_csv",
         "write_excel",
+        "write_json",
     ]
+    assert kadi.io.JsonOrient is not None
     assert callable(kadi.io.list_sheets)
     assert callable(kadi.io.read_csv)
     assert callable(kadi.io.read_excel)
+    assert callable(kadi.io.read_json)
     assert callable(kadi.io.write_csv)
     assert callable(kadi.io.write_excel)
+    assert callable(kadi.io.write_json)
 
     for removed_v1_symbol in (
         "Source",
@@ -54,12 +60,14 @@ def test_io_module_progressive_exports() -> None:
 
 
 def test_root_io_functions_match_delivered_v2_surface(tmp_path) -> None:
-    """Verify delivered v2 CSV and Excel helpers are re-exported at root."""
+    """Verify delivered v2 CSV, Excel, and JSON helpers are re-exported at root."""
     assert kadi.list_sheets is kadi.io.list_sheets
     assert kadi.read_csv is kadi.io.read_csv
     assert kadi.read_excel is kadi.io.read_excel
+    assert kadi.read_json is kadi.io.read_json
     assert kadi.write_csv is kadi.io.write_csv
     assert kadi.write_excel is kadi.io.write_excel
+    assert kadi.write_json is kadi.io.write_json
 
     data = pd.DataFrame({"crop": ["maize", "rice"], "yield_t_ha": [2.5, 3.8]})
     csv_file = tmp_path / "root_roundtrip.csv"
@@ -76,6 +84,13 @@ def test_root_io_functions_match_delivered_v2_surface(tmp_path) -> None:
     reloaded_xlsx = kadi.read_excel(written_xlsx, sheet="Yields")
     assert list(reloaded_xlsx.columns) == ["crop", "yield_t_ha"]
     assert len(reloaded_xlsx) == 2
+
+    json_file = tmp_path / "root_roundtrip.json"
+    written_json = kadi.write_json(data, json_file, orient="records")
+    assert written_json == json_file.resolve()
+    reloaded_json = kadi.read_json(written_json)
+    assert list(reloaded_json.columns) == ["crop", "yield_t_ha"]
+    assert len(reloaded_json) == 2
 
 
 def test_removed_io_deprecated_aliases_raise_attribute_error() -> None:
