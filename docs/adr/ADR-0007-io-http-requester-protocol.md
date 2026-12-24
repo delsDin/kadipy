@@ -35,8 +35,18 @@ Comment permettre à `kadi.io` d'exécuter des requêtes HTTPS sécurisées en r
 `kadi.io` définit localement deux protocoles structurels minimaux (`HttpResponseLike` et `HttpRequester`) :
 
 ```python
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Protocol
+
+type _JsonValue = (
+    Mapping[str, _JsonValue]
+    | Sequence[_JsonValue]
+    | bool
+    | float
+    | int
+    | str
+    | None
+)
 
 
 class HttpResponseLike(Protocol):
@@ -68,12 +78,13 @@ class HttpRequester(Protocol):
         *,
         params: Mapping[str, str] | None = None,
         headers: Mapping[str, str] | None = None,
-        json_body: object = None,
+        json_body: _JsonValue = None,
         timeout_s: float | None = None,
         expected_content_type: str | None = None,
     ) -> HttpResponseLike: ...
 ```
 
+- L'alias récursif privé `_JsonValue` (défini localement dans `kadi.io.api` sur le même domaine de valeurs que `kadi._http.JsonValue`, sans aucun import de `kadi._http`) garantit la compatibilité structurelle contravariante entre `kadi._http.HttpClient.post` et `HttpRequester.post` sous `mypy --strict` (synchronisation de typage approuvée au lot T6, 2026-12-24, sans modifier le statut `Accepted` ni l'Option A).
 - `kadi._http.HttpClient` satisfait `HttpRequester` structurellement (duck typing vérifié par `mypy --strict` et un test d'intégration de conformité) sans aucun import de `kadi._http` dans `kadi.io`.
 - `read_api(url, *, client: HttpRequester, ...)` et `write_api(data, url, *, client: HttpRequester, ...)` exigent `client` (keyword-only).
 - `ping(source, *, client: HttpRequester | None = None, timeout_s: float | None = None, token: str | None = None) -> bool` retourne `False` pour une URL distante inaccessible ou en erreur réseau, et lève `ValidationError(argument="client")` si une URL distante est fournie avec `client=None`.

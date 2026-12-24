@@ -35,7 +35,6 @@ def test_io_progressive_exports_and_explicit_signatures() -> None:
     assert "read_csv" in kadi.io.__all__
     assert "write_csv" in kadi.io.__all__
     assert not hasattr(kadi.io, "CSVSource")
-    assert not hasattr(kadi.io, "read_api")
 
     for fn in (read_csv, write_csv):
         sig = inspect.signature(fn)

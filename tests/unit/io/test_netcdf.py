@@ -82,7 +82,6 @@ def test_netcdf_public_exports_and_explicit_signatures() -> None:
         assert name in kadi.io.__all__
     assert not hasattr(kadi.io, "NetCDFSource")
     assert not hasattr(kadi.io, "NetCDFDataSource")
-    assert not hasattr(kadi.io, "read_api")
 
     for fn in (read_netcdf, write_netcdf):
         sig = inspect.signature(fn)

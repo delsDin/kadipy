@@ -228,12 +228,12 @@
       ],
       "transversal": false,
       "shared": false,
-      "status": "in_progress",
+      "status": "quality_validated",
       "baseline": {
         "ruff_errors": 0,
         "ruff_format_files_to_reformat": 0,
         "mypy_strict_status": "passing",
-        "functional_status": "v2.0.0_io_csv_excel_json_netcdf_in_progress"
+        "functional_status": "v2.0.0_io_complete_quality_validated"
       }
     },
     "kadi.kidas": {

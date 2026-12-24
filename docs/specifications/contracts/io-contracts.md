@@ -318,6 +318,17 @@ def write_netcdf(
 ### 3.5 `kadi.io.api` (`FR-IO-40` to `FR-IO-43`, `ADR-0007`)
 
 ```python
+type _JsonValue = (
+    Mapping[str, _JsonValue]
+    | Sequence[_JsonValue]
+    | bool
+    | float
+    | int
+    | str
+    | None
+)
+
+
 class HttpResponseLike(Protocol):
     @property
     def status_code(self) -> int: ...
@@ -347,7 +358,7 @@ class HttpRequester(Protocol):
         *,
         params: Mapping[str, str] | None = None,
         headers: Mapping[str, str] | None = None,
-        json_body: object = None,
+        json_body: _JsonValue = None,
         timeout_s: float | None = None,
         expected_content_type: str | None = None,
     ) -> HttpResponseLike: ...
@@ -374,10 +385,27 @@ def write_api(
 ) -> bool: ...
 ```
 
-- **HTTPS and client injection (`ADR-0007`, `CC-08`, `CC-09`, `CC-10`):** `url` must start with `https://` (`ConfigurationError(key="url")` otherwise); `client` is structurally satisfied by `kadi._http.HttpClient`.
-- **Container keys (`FR-IO-41`):** recognizes top-level JSON list or object containing one of `data`, `results`, `items`, `records`, `features` (in that deterministic priority order), falling back to a 1-row `DataFrame` for a plain JSON object.
-- **Invalid JSON / content-type (`FR-IO-42`):** passes `expected_content_type="application/json"` to `client.get(...)` and surfaces `SourceUnavailableError` including the received `Content-Type` without exposing secrets.
-- **Authentication (`FR-IO-43`, `CC-15`):** when `token` is provided (must be non-blank, else `ValidationError(argument="token")`), passes `{"Authorization": f"Bearer {token}"}` exclusively in headers; `token` never appears in URLs, logs, or exceptions.
+- **Structural `HttpRequester` compatibility (`ADR-0007`):** `kadi.io.api` defines a private recursive JSON type alias `_JsonValue` matching the exact value domain of `kadi._http.JsonValue` without importing `kadi._http`. This guarantees contravariant structural compatibility between `kadi._http.HttpClient.post` and `HttpRequester.post` under `mypy --strict` while keeping `kadi.io.api.__all__` strictly equal to `["HttpRequester", "HttpResponseLike", "read_api", "write_api"]`.
+- **Argument and URL validation (`CC-03`, `CC-08`, `CC-09`, `FR-IO-43`):**
+  - `url`: non-string, empty, or whitespace-only values raise `ValidationError(argument="url")`; non-HTTPS schemes or URLs without a valid hostname raise `ConfigurationError(key="url")`. The URL path and query string are preserved verbatim (never stripped or rewritten).
+  - `client`: must provide callable `get` (for `read_api`) or `post` (for `write_api`), else `ValidationError(argument="client")`.
+  - `params` (`read_api`): `None` or a `Mapping[str, str]` with string keys and string values (`ValidationError(argument="params")` otherwise); never mutated and passed directly to the transport. No token is ever injected into `params`.
+  - `token`: `None` disables authentication; otherwise must be a non-blank `str` (`ValidationError(argument="token")`). Passed exclusively as `headers={"Authorization": f"Bearer {token}"}`; never placed in URLs, query parameters, payloads, logs, or exception messages (`CC-15`).
+  - `timeout_s`: `None` delegates the default timeout to `client`; otherwise must be a finite, non-boolean real number `> 0` (`ValidationError(argument="timeout_s")` for `bool`, `<= 0`, `NaN`, or `inf`).
+  - `flatten` (`read_api`): strict `bool` (`ValidationError(argument="flatten")` otherwise).
+- **GET response handling and tabular normalization (`FR-IO-40`, `FR-IO-41`, `FR-IO-42`):**
+  - `read_api` calls `client.get(url, params=params, headers=headers, timeout_s=timeout_s, expected_content_type="application/json")`.
+  - Requires a `2xx` status code (`200 <= status_code < 300`) and a JSON media type (`application/json` or `application/*+json`, case-insensitive, ignoring parameters such as `; charset=utf-8`). Non-`2xx` statuses, missing/incompatible `Content-Type`, malformed JSON bodies, or transport/network failures raise `SourceUnavailableError` reporting the received `Content-Type` (when relevant) and safe host only (never full URL, query string, headers, or token).
+  - JSON payload extraction:
+    - A top-level JSON array must contain exclusively JSON objects (`dict`); `[]` returns an empty `DataFrame` (`RangeIndex(0)`). Any non-object element raises `DataError`.
+    - A top-level JSON object is checked for container keys in strict priority order: `data` -> `results` -> `items` -> `records` -> `features` (never merging containers or choosing by length). If a container key is present, its value must be either a `dict` (single record) or a `list` of `dict` objects (`[]` -> empty `DataFrame`); any other value raises `DataError`. If none of the five keys is present, the top-level object itself is treated as a single record.
+    - Any scalar JSON root (`int`, `float`, `str`, `bool`, `None`) raises `DataError`.
+  - When `flatten=True`, nested non-empty dictionaries are flattened iteratively with `"."` without exploding lists and preserving `{}` cells; key collisions raise `DataError` (never silent overwrite). When `flatten=False`, nested dictionaries remain cell values. Returns a `pd.DataFrame` with a fresh `RangeIndex`.
+- **POST serialization and response handling (`FR-IO-40`, `FR-IO-43`, `CC-15`):**
+  - `write_api` validates `isinstance(data, pd.DataFrame)` (`ValidationError(argument="data")`) and all other arguments before calling `client.post(...)`.
+  - Serializes `data` as a strict JSON `records` array (omitting the DataFrame index) without mutating `data`: `None`, `NaN`, `pd.NA`, and `pd.NaT` become JSON `null`; JSON-native values, NumPy scalars, and `date`/`datetime`/`pd.Timestamp` (ISO 8601) are converted explicitly; duplicate/colliding column names, non-finite floats (`+inf`, `-inf`), or unsupported Python objects raise `DataError` (no implicit `str()` fallback). DataFrame contents are never logged.
+  - Calls `client.post(url, headers=headers, json_body=payload, timeout_s=timeout_s)`.
+  - Returns `True` on `2xx` status code; non-`2xx` statuses or transport failures raise `SourceUnavailableError` without exposing token, headers, or full URL.
 
 ### 3.6 Generic Dispatch (`FR-IO-50` to `FR-IO-52`)
 
@@ -410,6 +438,25 @@ def ping(
 ) -> bool: ...
 ```
 
-- **`write` (`FR-IO-50`):** dispatches by extension (`.csv`, `.xlsx`, `.xls`, `.json`, `.nc`, `.netcdf`) or HTTPS URL (`format="api"`). Explicit `format` must not contradict a known file extension (contradiction raises `ValidationError(argument="format")`); unknown extensions without `format` raise `ValidationError(argument="target")`.
-- **`info` (`FR-IO-51`):** returns immutable `IOInfo`. For CSV files, counts lines and parses header/sample via streaming without loading the full CSV into memory. Unknown extensions raise `ValidationError(argument="path")` (`UC-E10-a`).
-- **`ping` (`FR-IO-52`):** for local paths, returns `True` if the file exists and is readable, `False` otherwise (never raises for missing or unreadable paths). For `https://` URLs, requires `client` (`ValidationError(argument="client")` if omitted), issues a `GET` via `client`, and returns `True` on `2xx` or `False` on `SourceUnavailableError` (never leaks `token`). Non-HTTPS URLs (`http://`) return `False` or raise `ConfigurationError` only if validated at `read_api`; for `ping`, any non-HTTPS URL returns `False` without issuing any network call.
+- **`write` (`FR-IO-50`):**
+  - Validates `isinstance(data, pd.DataFrame)` (`ValidationError(argument="data")`), non-blank `target` (`ValidationError(argument="target")`), `format` as `None` or one of `{"csv", "excel", "json", "netcdf", "api"}` (`ValidationError(argument="format")`), and strict boolean `index` (`ValidationError(argument="index")`) before performing any I/O.
+  - When `format is None`, infers format from known suffixes (`.csv` -> `"csv"`, `.xlsx`/`.xls` -> `"excel"`, `.json` -> `"json"`, `.nc`/`.netcdf` -> `"netcdf"`) or HTTP/HTTPS URL schemes (`https://`, `http://` -> `"api"`). Unknown extensions or non-URL targets without explicit `format` raise `ValidationError(argument="target")`.
+  - Any contradiction between explicit `format` and a known extension or URL scheme raises `ValidationError(argument="format")`.
+  - `.xls` is recognized as `"excel"` and delegated to `write_excel`, which raises `ValidationError(argument="path")` because `.xls` writing is unsupported (`xlrd` is read-only).
+  - `index=True` is valid only for `"csv"` and `"excel"`; passing `index=True` for `"json"`, `"netcdf"`, or `"api"` raises `ValidationError(argument="index")` rather than silently ignoring it.
+  - API-only arguments (`client`, `token`, `timeout_s`): for `"api"`, `client=None` raises `ValidationError(argument="client")` and non-HTTPS URLs raise `ConfigurationError(key="url")`; for local formats (`"csv"`, `"excel"`, `"json"`, `"netcdf"`), supplying any non-`None` `client`, `token`, or `timeout_s` raises `ValidationError(argument=...)` instead of ignoring it.
+  - Delegates directly to `write_csv`, `write_excel`, `write_json`, `write_netcdf`, or `write_api` without duplicating serialization logic, preserving writer exceptions and returning `Path` (local) or `bool` (API).
+- **`info` (`FR-IO-51`):**
+  - Inspects local files only; remote URLs (`http://`, `https://`, etc.) raise `ValidationError(argument="path")` with zero network calls.
+  - Validates `sheet` unconditionally (non-empty `str` or non-bool `int >= 0`, else `ValidationError(argument="sheet")`); supplying a non-default `sheet` (`sheet != 0`) for non-Excel formats raises `ValidationError(argument="sheet")`.
+  - Returns immutable `IOInfo(format=..., path=str(resolved_path), size_bytes=..., n_rows=..., n_cols=..., columns=..., sheets=..., encoding=...)`, with non-applicable optional fields set to `None`. Unknown extensions raise `ValidationError(argument="path")` (`UC-E10-a`); missing files, directories, or OS errors raise `SourceUnavailableError`.
+  - Format-specific inspection:
+    - **CSV (`.csv`):** resolves encoding and delimiter via bounded sample (same deterministic rules as `read_csv`) and counts logical CSV data records via streaming `csv.reader` (honoring quoted multiline fields) without loading the full `DataFrame` in memory; sets `encoding` to the detected codec and `sheets=None`.
+    - **Excel (`.xlsx`, `.xls`):** populates `sheets` in workbook order, sets `encoding=None`, and inspects the selected `sheet` with `header="auto"` rules (using read-only streaming for `.xlsx` and lazy `xlrd` for `.xls`, raising `ConfigurationError(key="xlrd", extra="xls")` if `xlrd` is missing).
+    - **JSON (`.json`):** parses using `read_json` default rules (`flatten=True`, `sep="."`); sets `encoding="utf-8"` and `sheets=None`.
+    - **NetCDF (`.nc`, `.netcdf`):** lazily imports `xarray` and `netCDF4` (`ConfigurationError(key=..., extra="geospatial")` if missing), inspects dimensions, coordinates, and data variables without calling `.load()` on variable arrays, sets `columns` to materialized dimension/coordinate columns followed by data variables, `n_rows` to the tabular row count (product of used dimension sizes, or `1` for 0-D scalar variables), `n_cols=len(columns)`, `sheets=None`, and `encoding=None`.
+- **`ping` (`FR-IO-52`):**
+  - Validates `source` is a non-blank `PathInput` (`ValidationError(argument="source")`), and validates `token` / `timeout_s` whenever supplied (`ValidationError` on invalid values).
+  - For local paths: returns `True` if the path refers to an existing readable regular file, and `False` if the path is missing, is a directory, or cannot be opened for reading (never raises for unreachable local paths; any supplied `client`, `token`, or `timeout_s` is validated if invalid in type/value and otherwise unused for local I/O).
+  - For `https://` URLs: requires `client` (`ValidationError(argument="client")` if omitted or invalid), issues a `GET` request via `client.get(url, headers=headers, timeout_s=timeout_s)` without `expected_content_type`, and returns `True` on `2xx` or `False` on non-`2xx`, `SourceUnavailableError`, or invalid/missing host (never leaks `token` or full URL).
+  - For any non-HTTPS URL scheme (including `http://`, `ftp://`, `file://`): returns `False` immediately without issuing any network call.
