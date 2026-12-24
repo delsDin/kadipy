@@ -298,7 +298,7 @@ def _serialize_api_records(data: pd.DataFrame) -> _JsonValue:
     payload: _JsonValue = _serialize_dataframe(data, orient="records")
     try:
         json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
-    except (TypeError, ValueError, RecursionError, UnicodeEncodeError) as exc:
+    except (TypeError, ValueError, RecursionError) as exc:
         raise DataError("Failed to serialize DataFrame for API JSON payload") from exc
     return payload
 
