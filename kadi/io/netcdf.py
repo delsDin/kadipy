@@ -604,7 +604,7 @@ def _is_scalar_na(value: object) -> bool:
     if value is None or value is pd.NA or value is pd.NaT:
         return True
     if isinstance(value, (float, np.floating)):
-        return bool(math.isnan(float(value)))
+        return math.isnan(float(value))
     return False
 
 
