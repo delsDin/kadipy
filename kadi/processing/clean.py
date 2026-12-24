@@ -55,6 +55,14 @@ _OUTLIER_DEFAULT_THRESHOLDS: dict[_OutlierMethod, float] = {
     "mad": 3.5,
 }
 _MAD_CONSISTENCY_CONSTANT = 1.4826
+_IMMUTABLE_OBJECT_TYPES: tuple[type, ...] = (
+    str,
+    bytes,
+    int,
+    float,
+    bool,
+    type(None),
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,7 +136,7 @@ def _validate_dataframe(df: object) -> pd.DataFrame:
     return df
 
 
-def _ensure_unique_df_columns(df: pd.DataFrame, target_cols: Sequence[str]) -> None:
+def _ensure_unique_df_columns(df: pd.DataFrame, target_cols: Sequence[object]) -> None:
     """Reject DataFrames containing duplicate labels among targeted columns."""
     if not df.columns.has_duplicates:
         return
@@ -142,16 +150,16 @@ def _ensure_unique_df_columns(df: pd.DataFrame, target_cols: Sequence[str]) -> N
 
 
 def _copy_dataframe(df: pd.DataFrame) -> pd.DataFrame:
-    """Return an independent copy of ``df``, isolating mutable Python containers."""
+    """Return an independent copy of ``df``, isolating nested mutable Python objects."""
     copied = df.copy(deep=True)
     for col_idx in range(len(copied.columns)):
         series = copied.iloc[:, col_idx]
         if not pd.api.types.is_object_dtype(series.dtype):
             continue
         values = series.tolist()
-        if any(isinstance(v, (list, dict, set)) for v in values):
+        if any(type(v) not in _IMMUTABLE_OBJECT_TYPES for v in values):
             isolated = [
-                copy.deepcopy(v) if isinstance(v, (list, dict, set)) else v
+                v if type(v) in _IMMUTABLE_OBJECT_TYPES else copy.deepcopy(v)
                 for v in values
             ]
             copied.iloc[:, col_idx] = pd.Series(
@@ -222,11 +230,31 @@ def _is_numeric_non_bool_dtype(dtype: Any) -> bool:
     )
 
 
-def _select_numeric_columns(df: pd.DataFrame) -> tuple[str, ...]:
-    """Return all numeric (non-boolean) column names in DataFrame order."""
-    cols = [str(col) for col in df.columns if _is_numeric_non_bool_dtype(df[col].dtype)]
+def _select_numeric_columns(df: pd.DataFrame) -> tuple[object, ...]:
+    """Return all numeric (non-boolean) column labels verbatim in DataFrame order."""
+    cols: list[object] = [
+        df.columns[idx]
+        for idx in range(len(df.columns))
+        if _is_numeric_non_bool_dtype(df.iloc[:, idx].dtype)
+    ]
     _ensure_unique_df_columns(df, cols)
     return tuple(cols)
+
+
+def _validate_numeric_columns(
+    df: pd.DataFrame,
+    columns: Sequence[str],
+    *,
+    argument: str,
+    operation: str,
+) -> None:
+    """Ensure every explicitly targeted column has a numeric (non-boolean) dtype."""
+    for col in columns:
+        if not _is_numeric_non_bool_dtype(df[col].dtype):
+            raise ValidationError(
+                f"Column '{col}' is not numeric and cannot be used with {operation}",
+                argument=argument,
+            )
 
 
 def _is_scalar_missing(value: object) -> bool:
@@ -465,15 +493,15 @@ def impute(
         allow_empty=False,
     )
 
+    target_cols: tuple[object, ...]
     if validated_strategy in ("mean", "median"):
         if explicit_cols is not None:
-            for col in explicit_cols:
-                if not _is_numeric_non_bool_dtype(validated_df[col].dtype):
-                    raise ValidationError(
-                        f"Column '{col}' is not numeric and cannot be imputed "
-                        f"with strategy '{validated_strategy}'",
-                        argument="columns",
-                    )
+            _validate_numeric_columns(
+                validated_df,
+                explicit_cols,
+                argument="columns",
+                operation=f"strategy '{validated_strategy}'",
+            )
             target_cols = explicit_cols
         else:
             target_cols = _select_numeric_columns(validated_df)
@@ -481,7 +509,7 @@ def impute(
         if explicit_cols is not None:
             target_cols = explicit_cols
         else:
-            all_cols = [str(c) for c in validated_df.columns]
+            all_cols: list[object] = list(validated_df.columns)
             _ensure_unique_df_columns(validated_df, all_cols)
             target_cols = tuple(all_cols)
 
@@ -631,13 +659,14 @@ def drop_outliers(
         allow_empty=False,
     )
 
+    target_cols: tuple[object, ...]
     if explicit_cols is not None:
-        for col in explicit_cols:
-            if not _is_numeric_non_bool_dtype(validated_df[col].dtype):
-                raise ValidationError(
-                    f"Column '{col}' is not numeric and cannot be evaluated for outliers",
-                    argument="columns",
-                )
+        _validate_numeric_columns(
+            validated_df,
+            explicit_cols,
+            argument="columns",
+            operation="drop_outliers",
+        )
         target_cols = explicit_cols
     else:
         target_cols = _select_numeric_columns(validated_df)
@@ -920,6 +949,34 @@ def strip_chars(
     return result
 
 
+def _validate_clean_column_types(
+    df: pd.DataFrame,
+    *,
+    impute_strategy: _ImputeStrategy | None,
+    impute_cols: tuple[str, ...] | None,
+    outlier_method: _OutlierMethod | None,
+    outlier_cols: tuple[str, ...] | None,
+    text_cols: tuple[str, ...] | None,
+) -> None:
+    """Validate upfront column dtype compatibility for all enabled ``clean()`` steps."""
+    if text_cols is not None:
+        _validate_text_columns(df, text_cols, argument="text_columns")
+    if impute_strategy in ("mean", "median") and impute_cols is not None:
+        _validate_numeric_columns(
+            df,
+            impute_cols,
+            argument="impute_columns",
+            operation=f"strategy '{impute_strategy}'",
+        )
+    if outlier_method is not None and outlier_cols is not None:
+        _validate_numeric_columns(
+            df,
+            outlier_cols,
+            argument="outlier_columns",
+            operation=f"method '{outlier_method}'",
+        )
+
+
 def _validate_clean_options(
     df: pd.DataFrame,
     *,
@@ -1000,8 +1057,14 @@ def _validate_clean_options(
         allow_empty=False,
     )
     validated_text_case = _validate_text_case(text_case, argument="text_case")
-    if validated_text_cols is not None:
-        _validate_text_columns(df, validated_text_cols, argument="text_columns")
+    _validate_clean_column_types(
+        df,
+        impute_strategy=validated_impute_strategy,
+        impute_cols=validated_impute_cols,
+        outlier_method=validated_outlier_method,
+        outlier_cols=validated_outlier_cols,
+        text_cols=validated_text_cols,
+    )
 
     return (
         deduplicate,

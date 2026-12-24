@@ -154,14 +154,25 @@ def test_drop_duplicates_empty_nested_mutation_isolation_and_validation() -> Non
     out_empty, removed_empty = drop_duplicates(empty, subset=["a"])
     assert len(out_empty) == 0 and removed_empty == 0 and out_empty is not empty
 
-    # Nested mutable container isolation (§9.4).
-    nested = pd.DataFrame({"id": [1, 2], "meta": [["x"], {"k": 1}]})
+    # Nested mutable container isolation (§9.4), including lists/dicts inside tuples.
+    nested = pd.DataFrame(
+        {
+            "id": [1, 2],
+            "name": ["  Bénin ", " Parakou "],
+            "meta": [(["maize"], {"k": 1}), ({"nested": ["x"]},)],
+        }
+    )
     cleaned, removed = drop_duplicates(nested, subset=["id"])
     assert removed == 0
-    cleaned.loc[0, "meta"].append("mutated")
-    cleaned.loc[1, "meta"]["k"] = 999
-    assert nested.loc[0, "meta"] == ["x"]
-    assert nested.loc[1, "meta"] == {"k": 1}
+    cleaned.loc[0, "meta"][0].append("rice")
+    cleaned.loc[0, "meta"][1]["k"] = 999
+    cleaned.loc[1, "meta"][0]["nested"].append("y")
+    assert nested.loc[0, "meta"] == (["maize"], {"k": 1})
+    assert nested.loc[1, "meta"] == ({"nested": ["x"]},)
+
+    normed = normalize_text(nested, columns=["name"])
+    normed.loc[0, "meta"][0].append("sorghum")
+    assert nested.loc[0, "meta"] == (["maize"], {"k": 1})
 
     # Validation errors.
     with pytest.raises(ValidationError) as exc_df:
@@ -267,6 +278,29 @@ def test_impute_all_null_no_missing_empty_and_validation_errors() -> None:
     with pytest.raises(ValidationError) as exc_strat:
         impute(complete, strategy="mode")  # type: ignore[arg-type]
     assert exc_strat.value.argument == "strategy"
+
+    # Non-string integer column labels are preserved verbatim when columns=None.
+    int_col_df = pd.DataFrame(
+        {
+            1: [10.0, np.nan, 11.0, 10.5, 999.0],
+            2: ["a", None, "b", "c", "d"],
+        }
+    )
+    imp_mean_int, n_mean_int = impute(int_col_df, strategy="mean")
+    assert n_mean_int == 1
+    assert list(imp_mean_int.columns) == [1, 2]
+    assert pd.notna(imp_mean_int.loc[1, 1])
+
+    imp_ff_int, n_ff_int = impute(int_col_df, strategy="ffill")
+    assert n_ff_int == 2
+    assert imp_ff_int.loc[1, 2] == "a"
+
+    imp_drop_int, n_drop_int = impute(int_col_df, strategy="drop")
+    assert n_drop_int == 1 and len(imp_drop_int) == 4
+
+    out_int = drop_outliers(int_col_df, method="iqr")
+    assert list(out_int.excluded.index) == [4]
+    assert list(out_int.cleaned.columns) == [1, 2]
 
     # Duplicate columns in DataFrame rejected when targeted.
     dup_df = pd.DataFrame([[1.0, 2.0]], columns=["x", "x"])
@@ -705,3 +739,37 @@ def test_clean_drop_imputation_disabled_steps_empty_and_validation() -> None:
     with pytest.raises(ValidationError) as exc_thresh:
         clean(df, outlier_threshold=-2.0)
     assert exc_thresh.value.argument == "outlier_threshold"
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-DA-11")
+@pytest.mark.requirement("CC-03")
+def test_clean_validates_numeric_column_types_before_running_any_step(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Upfront validation rejects non-numeric impute/outlier columns before normalize_text runs."""
+    clean_module = importlib.import_module("kadi.processing.clean")
+    df = pd.DataFrame({"city": ["Bénin", "Parakou"], "price": [100.0, 200.0]})
+
+    def _forbid_normalize(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("normalize_text must not execute when validation fails")
+
+    monkeypatch.setattr(clean_module, "normalize_text", _forbid_normalize)
+
+    with pytest.raises(ValidationError) as exc_imp:
+        clean(
+            df,
+            text_columns=["city"],
+            impute_strategy="mean",
+            impute_columns=["city"],
+        )
+    assert exc_imp.value.argument == "impute_columns"
+
+    with pytest.raises(ValidationError) as exc_out:
+        clean(
+            df,
+            text_columns=["city"],
+            outlier_method="iqr",
+            outlier_columns=["city"],
+        )
+    assert exc_out.value.argument == "outlier_columns"

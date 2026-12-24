@@ -219,8 +219,7 @@
         "kadi.core"
       ],
       "consumers": [
-        "kadi.root",
-        "kadi.processing"
+        "kadi.root"
       ],
       "tests": [
         "tests/unit/io",
@@ -248,8 +247,7 @@
         "kadi.processing.*"
       ],
       "internal_dependencies": [
-        "kadi.core",
-        "kadi.io"
+        "kadi.core"
       ],
       "consumers": [],
       "tests": [

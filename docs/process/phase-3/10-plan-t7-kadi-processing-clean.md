@@ -751,27 +751,27 @@ T7 seul ne valide pas UC-1 de bout en bout, UC-7, UC-10, la couverture globale d
 |---|---|
 | SHA réel de départ `refactor/v2.0.0` | `ce5ae50c7d4b60f173cf9bd14afa1eb6e4df2e5f` (merge PR #337 après PR #336 `44e9fb3`) |
 | État de fusion T6 / PR #336 | Fusionnée (`44e9fb3`) ; PR #337 également fusionnée (`ce5ae50`) |
-| Branche T7 et SHA initial | `feat/processing-clean` créée depuis `ce5ae50c7d4b60f173cf9bd14afa1eb6e4df2e5f` |
-| PR T7 | À renseigner après ouverture (`feat/processing-clean` -> `refactor/v2.0.0`) |
+| Branche T7 et SHA initial | `feat/processing-clean` depuis `ce5ae50` (commit initial `1f36998`, suivi du commit correctif PR #338) |
+| PR T7 | PR #338 (`https://github.com/delsDin/kadipy/pull/338`, `feat/processing-clean` -> `refactor/v2.0.0`) |
 | Décisions D1–D7 | Ratifiées par le mainteneur (D1 Option B `rows_dropped_by_imputation: int = 0` ; D2–D7 Option A) et inscrites dans `docs/specifications/contracts/processing-contracts.md` §§2 et 3.1 |
-| `drop_duplicates` / FR-DA-01/02 | Livré dans `kadi/processing/clean.py`, index/ordre préservés, isolation des conteneurs mutables vérifiée |
-| `impute` / FR-DA-03/04 | Livré (`mean`, `median`, `ffill` strict sans `bfill`, `drop`), élargissement sûr de `Int64` vers `Float64`, rejet explicite non-numérique/booléen |
-| `drop_outliers` / FR-DA-05/06/07 | Livré (`iqr`, `zscore` `ddof=0`, `mad` `1.4826`, `±inf` conforme `dataframe-contracts.md` §2.6, nulls jamais exclus vérifié par Hypothesis) |
+| `drop_duplicates` / FR-DA-01/02 | Livré dans `kadi/processing/clean.py`, index/ordre préservés, isolation profonde de tous objets mutables imbriqués (y compris `tuple` contenant `list`/`dict`) vérifiée |
+| `impute` / FR-DA-03/04 | Livré (`mean`, `median`, `ffill` strict sans `bfill`, `drop`), élargissement sûr de `Int64` vers `Float64`, préservation des labels de colonnes non-`str`, rejet explicite non-numérique/booléen |
+| `drop_outliers` / FR-DA-05/06/07 | Livré (`iqr`, `zscore` `ddof=0`, `mad` `1.4826`, `±inf` conforme `dataframe-contracts.md` §2.6, préservation des labels de colonnes non-`str`, nulls jamais exclus vérifié par Hypothesis) |
 | `parse_dates` / FR-DA-08 | Livré (UTC timezone-aware, formats mixtes + explicites, invalides vers `NaT`) |
 | `normalize_text` / FR-DA-09 | Livré (`NFKD` sans perte non-latine, titre Unicode idempotent `_unicode_title` vérifié sur 24 576 cas dont `İ`, `ǰ`, `¸`, rejet colonnes non-texte) |
 | `strip_chars` / FR-DA-10 | Livré (`isalnum()` Unicode + `keep`, espaces retirés sauf si dans `keep`) |
-| `clean` / `CleaningReport` / FR-DA-11 | Livré (ordre fixe 5 étapes, `CleaningReport` figé/slotted avec `rows_dropped_by_imputation` et `to_dict()` JSON-safe) |
-| Tests unitaires | `tests/unit/processing/test_clean.py` (18 tests) |
+| `clean` / `CleaningReport` / FR-DA-11 | Livré (validation préalable complète incluant types numériques avant toute étape, ordre fixe 5 étapes, `CleaningReport` figé/slotted avec `rows_dropped_by_imputation` et `to_dict()` JSON-safe) |
+| Tests unitaires | `tests/unit/processing/test_clean.py` (19 tests) |
 | Tests Hypothesis | `tests/property/processing/test_clean_properties.py` (7 propriétés) |
 | Tests sécurité / import-linter | `tests/security/processing/test_clean_security.py` (3 tests : sous-processus, AST, non-fuite) + `lint-imports` 5/5 contrats (53 fichiers, 107 dépendances) |
 | Doctests | 7 doctests dans `kadi/processing/clean.py` passés |
 | Ruff / format | `ruff check`, `ruff format --check` (7 fichiers) et `C901 <= 10` : 0 erreur |
 | Mypy strict | `mypy kadi/processing` et `mypy --strict kadi/processing` (2 fichiers) : 0 erreur |
-| Couverture lignes + branches `kadi.processing.clean` | **99 %** (`kadi/processing/__init__.py` 100 %, `clean.py` 99 %, 384 instructions, 154 branches) |
-| Tests ciblés + suite complète | Ciblés + doctests + scope CI : `51 passed in 2.08s` ; suite complète `.kadi_venv` (Python 3.14.4) : `988 passed, 1 skipped, 4 deselected in 41.97s` (+29 tests) |
-| CI Python 3.12 / 3.13 / 3.14 | En attente après push de la PR T7 |
+| Couverture lignes + branches `kadi.processing.clean` | **99 %** (`kadi/processing/__init__.py` 100 %, `clean.py` 99 %, 391 instructions, 154 branches) |
+| Tests ciblés + suite complète | Ciblés + doctests + scope CI : `52 passed in 3.14s` ; suite complète `.kadi_venv` (Python 3.14.4) : `989 passed, 1 skipped, 4 deselected in 50.86s` (+30 tests) |
+| CI Python 3.12 / 3.13 / 3.14 | Sur `1f36998` : 16/16 check runs `completed` / `success` (`CodeQL`, `Analyze`, `Gitleaks`, `quality-gate`, Python 3.12/3.13/3.14, `.xls`) ; nouveau run déclenché sur le commit correctif |
 | Détecteur de portée CI | `tests/integrations/` ajouté dans `scripts/ci_detect_quality_scope.py` ; `tests/test_ci_quality_scope.py` : `16 passed` |
-| Registre de migration | `kadi.processing` enregistré au statut `in_progress` dans `module-migration-registry.json` et `module-migration-status.md` (T8-T10 restants) |
+| Registre de migration | `kadi.processing` enregistré au statut `in_progress` dans `module-migration-registry.json` (`internal_dependencies: ["kadi.core"]` effectif en T7) et `module-migration-status.md` (T8-T10 restants) |
 | Réserves restantes / DC | Aucune nouvelle dépendance (`uv.lock` inchangé, `uv lock --check` OK) ; `kadi.kidas` et `tests/reference/` intacts |
 | Approbation du mainteneur | Décisions D1-D7 et outillage approuvées ; revue PR et CI en attente |
 
