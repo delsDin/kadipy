@@ -773,3 +773,40 @@ def test_clean_validates_numeric_column_types_before_running_any_step(
             outlier_columns=["city"],
         )
     assert exc_out.value.argument == "outlier_columns"
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-DA-11")
+@pytest.mark.requirement("CC-03")
+def test_clean_rejects_date_columns_overlapping_numeric_steps_before_execution(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Overlap between date_columns and numeric impute/outlier columns fails before parse_dates."""
+    clean_module = importlib.import_module("kadi.processing.clean")
+    df = pd.DataFrame({"value": [100, 200, 300, 400, 500]})
+
+    def _forbid_parse_dates(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("parse_dates must not execute when validation fails")
+
+    monkeypatch.setattr(clean_module, "parse_dates", _forbid_parse_dates)
+
+    for strat in ("mean", "median"):
+        with pytest.raises(ValidationError) as exc_imp:
+            clean(
+                df,
+                date_columns=["value"],
+                impute_strategy=strat,  # type: ignore[arg-type]
+                impute_columns=["value"],
+            )
+        assert exc_imp.value.argument == "impute_columns"
+        assert "value" in str(exc_imp.value)
+
+    with pytest.raises(ValidationError) as exc_out:
+        clean(
+            df,
+            date_columns=["value"],
+            outlier_method="iqr",
+            outlier_columns=["value"],
+        )
+    assert exc_out.value.argument == "outlier_columns"
+    assert "value" in str(exc_out.value)

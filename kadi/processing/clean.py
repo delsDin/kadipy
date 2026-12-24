@@ -949,9 +949,29 @@ def strip_chars(
     return result
 
 
+def _reject_date_numeric_overlap(
+    date_cols: tuple[str, ...] | None,
+    numeric_cols: tuple[str, ...],
+    *,
+    argument: str,
+    operation: str,
+) -> None:
+    """Reject columns converted to UTC datetime by ``parse_dates`` before a numeric step."""
+    if not date_cols:
+        return
+    date_set = set(date_cols)
+    overlap = [col for col in numeric_cols if col in date_set]
+    if overlap:
+        raise ValidationError(
+            f"Columns {overlap} are parsed as dates and cannot be used with {operation}",
+            argument=argument,
+        )
+
+
 def _validate_clean_column_types(
     df: pd.DataFrame,
     *,
+    date_cols: tuple[str, ...] | None,
     impute_strategy: _ImputeStrategy | None,
     impute_cols: tuple[str, ...] | None,
     outlier_method: _OutlierMethod | None,
@@ -962,6 +982,12 @@ def _validate_clean_column_types(
     if text_cols is not None:
         _validate_text_columns(df, text_cols, argument="text_columns")
     if impute_strategy in ("mean", "median") and impute_cols is not None:
+        _reject_date_numeric_overlap(
+            date_cols,
+            impute_cols,
+            argument="impute_columns",
+            operation=f"strategy '{impute_strategy}'",
+        )
         _validate_numeric_columns(
             df,
             impute_cols,
@@ -969,6 +995,12 @@ def _validate_clean_column_types(
             operation=f"strategy '{impute_strategy}'",
         )
     if outlier_method is not None and outlier_cols is not None:
+        _reject_date_numeric_overlap(
+            date_cols,
+            outlier_cols,
+            argument="outlier_columns",
+            operation=f"method '{outlier_method}'",
+        )
         _validate_numeric_columns(
             df,
             outlier_cols,
@@ -1059,6 +1091,7 @@ def _validate_clean_options(
     validated_text_case = _validate_text_case(text_case, argument="text_case")
     _validate_clean_column_types(
         df,
+        date_cols=validated_date_cols,
         impute_strategy=validated_impute_strategy,
         impute_cols=validated_impute_cols,
         outlier_method=validated_outlier_method,
