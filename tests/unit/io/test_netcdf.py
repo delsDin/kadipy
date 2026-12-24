@@ -575,3 +575,115 @@ def test_netcdf_validation_data_and_atomic_os_errors(
         p for p in tmp_path.iterdir() if p.name.startswith(".existing.nc.")
     ]
     assert tmp_leftovers == []
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-IO-30")
+@pytest.mark.requirement("CC-14")
+def test_write_and_read_netcdf_preserves_missing_strings_distinct_from_empty(
+    tmp_path: Path,
+) -> None:
+    """Missing strings (None / pd.NA) stay missing and never collapse into ''."""
+    df = pd.DataFrame(
+        {
+            "str_dtype": pd.Series(
+                ["", pd.NA, "Cotonou", "__kadi_na__"], dtype="string"
+            ),
+            "obj_dtype": pd.Series(["", None, pd.NA, "Parakou"], dtype=object),
+        }
+    )
+    out = write_netcdf(df, tmp_path / "strings_na.nc")
+    reloaded = read_netcdf(out)
+
+    assert reloaded.loc[0, "str_dtype"] == ""
+    assert pd.isna(reloaded.loc[1, "str_dtype"])
+    assert reloaded.loc[2, "str_dtype"] == "Cotonou"
+    assert reloaded.loc[3, "str_dtype"] == "__kadi_na__"
+
+    assert reloaded.loc[0, "obj_dtype"] == ""
+    assert pd.isna(reloaded.loc[1, "obj_dtype"])
+    assert pd.isna(reloaded.loc[2, "obj_dtype"])
+    assert reloaded.loc[3, "obj_dtype"] == "Parakou"
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-IO-30")
+@pytest.mark.requirement("CC-14")
+def test_write_and_read_netcdf_preserves_nullable_int64_and_uint64_above_2_53(
+    tmp_path: Path,
+) -> None:
+    """Int64 and UInt64 values > 2**53 with pd.NA round-trip with exact precision."""
+    big_int = 9007199254740993  # 2**53 + 1 (not exactly representable in float64)
+    max_i64 = (1 << 63) - 1
+    big_uint = (1 << 64) - 2
+
+    df = pd.DataFrame(
+        {
+            "signed_big": pd.Series([big_int, pd.NA, max_i64], dtype="Int64"),
+            "unsigned_big": pd.Series([big_int, pd.NA, big_uint], dtype="UInt64"),
+        }
+    )
+    out = write_netcdf(df, tmp_path / "big_ints.nc")
+    reloaded = read_netcdf(out)
+
+    assert reloaded["signed_big"].dtype == pd.Int64Dtype()
+    assert reloaded.loc[0, "signed_big"] == big_int
+    assert pd.isna(reloaded.loc[1, "signed_big"])
+    assert reloaded.loc[2, "signed_big"] == max_i64
+
+    assert reloaded["unsigned_big"].dtype == pd.UInt64Dtype()
+    assert reloaded.loc[0, "unsigned_big"] == big_int
+    assert pd.isna(reloaded.loc[1, "unsigned_big"])
+    assert reloaded.loc[2, "unsigned_big"] == big_uint
+
+    # Exhausted Int8 domain (all 256 values + pd.NA) has no free sentinel -> DataError.
+    full_i8 = pd.DataFrame(
+        {"tiny": pd.Series([*range(-128, 128), pd.NA], dtype="Int8")}
+    )
+    with pytest.raises(DataError):
+        write_netcdf(full_i8, tmp_path / "exhausted_i8.nc")
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-IO-31")
+@pytest.mark.requirement("CC-14")
+def test_write_and_read_netcdf_sparse_multi_index_grid_fills_missing_cells(
+    tmp_path: Path,
+) -> None:
+    """Sparse multi-column index_cols builds sorted Cartesian grid with exact NA fill."""
+    big_val_a = 9007199254740993
+    big_val_b = 9007199254740995
+
+    df_sparse = pd.DataFrame(
+        {
+            "lat": [9.0, 7.0],  # intentionally unsorted input
+            "lon": [3.0, 1.0],
+            "rain_mm": [10.0, 5.0],
+            "big_id": pd.Series([big_val_b, big_val_a], dtype="Int64"),
+            "note": pd.Series(["Parakou", ""], dtype="string"),
+        }
+    )
+    out = write_netcdf(
+        df_sparse, tmp_path / "sparse_grid.nc", index_cols=("lat", "lon")
+    )
+    reloaded = read_netcdf(out)
+
+    assert len(reloaded) == 4
+    assert list(reloaded.columns) == ["lat", "lon", "rain_mm", "big_id", "note"]
+    assert reloaded["lat"].tolist() == [7.0, 7.0, 9.0, 9.0]
+    assert reloaded["lon"].tolist() == [1.0, 3.0, 1.0, 3.0]
+
+    # Populated cells preserve exact values (including "" and Int64 > 2**53).
+    assert reloaded.loc[0, "rain_mm"] == pytest.approx(5.0)
+    assert reloaded.loc[0, "big_id"] == big_val_a
+    assert reloaded.loc[0, "note"] == ""
+
+    assert reloaded.loc[3, "rain_mm"] == pytest.approx(10.0)
+    assert reloaded.loc[3, "big_id"] == big_val_b
+    assert reloaded.loc[3, "note"] == "Parakou"
+
+    # Absent grid cells (7, 3) and (9, 1) are missing across all columns.
+    for missing_row in (1, 2):
+        assert pd.isna(reloaded.loc[missing_row, "rain_mm"])
+        assert pd.isna(reloaded.loc[missing_row, "big_id"])
+        assert pd.isna(reloaded.loc[missing_row, "note"])

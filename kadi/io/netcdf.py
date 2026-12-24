@@ -46,6 +46,12 @@ _LAT_ALIASES: frozenset[str] = frozenset({"lat", "latitude"})
 _LON_ALIASES: frozenset[str] = frozenset({"lon", "longitude"})
 _TIME_ALIASES: frozenset[str] = frozenset({"time"})
 _DEFAULT_ROW_DIM = "row"
+_MAX_INT_FILL_PROBES = 1024
+
+type _PreparedColumn = tuple[
+    np.ndarray[Any, Any], object | None
+]  # (values, fill_value)
+type _SliceSpec = tuple[str, np.ndarray[Any, Any]]
 
 
 def _import_optional_module(module_name: str) -> Any:
@@ -326,7 +332,7 @@ def _slice_numeric_axis(
     label: str,
     low: float,
     high: float,
-) -> Any:
+) -> tuple[Any, _SliceSpec]:
     """Apply inclusive range slicing on an ascending or descending 1D numeric axis."""
     coord_name = _find_coordinate_name(ds, aliases, label=label)
     coord = ds.coords[coord_name]
@@ -343,7 +349,7 @@ def _slice_numeric_axis(
     _verify_strictly_monotonic_1d(vals, coord_name=coord_name)
     mask = (vals >= low) & (vals <= high)
     dim_name = str(coord.dims[0])
-    return ds.isel({dim_name: mask})
+    return (ds.isel({dim_name: mask}), (dim_name, mask))
 
 
 def _extract_utc_time_index(
@@ -379,7 +385,7 @@ def _slice_time_axis(
     *,
     start_utc: pd.Timestamp,
     end_utc: pd.Timestamp,
-) -> Any:
+) -> tuple[Any, _SliceSpec]:
     """Apply inclusive UTC temporal slicing preserving source axis order."""
     coord_name = _find_coordinate_name(ds, _TIME_ALIASES, label="time")
     coord = ds.coords[coord_name]
@@ -392,10 +398,70 @@ def _slice_time_axis(
     _verify_strictly_monotonic_1d(ns_vals, coord_name=coord_name)
     mask = (ts_index >= start_utc) & (ts_index <= end_utc)
     dim_name = str(coord.dims[0])
-    return ds.isel({dim_name: mask})
+    return (ds.isel({dim_name: mask}), (dim_name, mask))
 
 
-def _dataset_to_dataframe(ds: Any, *, variable: str | None) -> pd.DataFrame:
+def _find_unscaled_int64_fill_vars(
+    ds: Any,
+    selected_vars: list[str],
+) -> dict[str, tuple[np.dtype[Any], object]]:
+    """Identify unscaled ``int64`` / ``uint64`` variables carrying ``_FillValue``."""
+    targets: dict[str, tuple[np.dtype[Any], object]] = {}
+    for name in selected_vars:
+        enc = ds[name].encoding
+        orig_dtype = enc.get("dtype")
+        if orig_dtype not in (np.dtype("int64"), np.dtype("uint64")):
+            continue
+        if "_FillValue" not in enc:
+            continue
+        if "scale_factor" in enc or "add_offset" in enc:
+            continue
+        targets[name] = (orig_dtype, enc["_FillValue"])
+    return targets
+
+
+def _restore_exact_int64_columns(
+    df: pd.DataFrame,
+    *,
+    file_path: Path,
+    xr: Any,
+    slices: list[_SliceSpec],
+    loaded_template: Any,
+    int64_vars: dict[str, tuple[np.dtype[Any], object]],
+) -> pd.DataFrame:
+    """Restore lossless nullable ``Int64`` / ``UInt64`` columns from raw NetCDF4."""
+    if not int64_vars:
+        return df
+    with xr.open_dataset(
+        file_path,
+        engine=_NETCDF_ENGINE,
+        mask_and_scale=False,
+        decode_times=False,
+    ) as raw_ds:
+        raw_sub = raw_ds
+        for dim_name, mask in slices:
+            if dim_name in raw_sub.dims:
+                raw_sub = raw_sub.isel({dim_name: mask})
+        target_dims = tuple(loaded_template.dims)
+        for name, (orig_dtype, fill_val) in int64_vars.items():
+            var_da = raw_sub[name].load()
+            if tuple(var_da.dims) != target_dims:
+                _, var_da = xr.broadcast(loaded_template, var_da)
+                var_da = var_da.transpose(*target_dims)
+            flat = np.asarray(var_da.values, dtype=orig_dtype).ravel().copy()
+            na_mask = flat == np.asarray(fill_val, dtype=orig_dtype).item()
+            df[name] = pd.arrays.IntegerArray(flat, mask=na_mask)
+    return df
+
+
+def _dataset_to_dataframe(
+    ds: Any,
+    *,
+    variable: str | None,
+    file_path: Path,
+    xr: Any,
+    slices: list[_SliceSpec],
+) -> pd.DataFrame:
     """Materialize selected dataset variables into an independent tabular DataFrame."""
     all_vars = [str(name) for name in ds.data_vars]
     if not all_vars:
@@ -422,35 +488,92 @@ def _dataset_to_dataframe(ds: Any, *, variable: str | None) -> pd.DataFrame:
             f"Name collision between NetCDF coordinates and variables: {sorted(collisions)}"
         )
 
+    int64_vars = _find_unscaled_int64_fill_vars(selected, selected_vars)
     loaded = selected.load()
     df: pd.DataFrame = loaded.to_dataframe().reset_index()
     coord_cols = [col for col in df.columns if col not in selected_vars]
     ordered_cols = coord_cols + [col for col in selected_vars if col in df.columns]
-    result = df.loc[:, ordered_cols].reset_index(drop=True)
-    return result.copy(deep=True)
+    result = df.loc[:, ordered_cols].reset_index(drop=True).copy(deep=True)
+    return _restore_exact_int64_columns(
+        result,
+        file_path=file_path,
+        xr=xr,
+        slices=slices,
+        loaded_template=loaded,
+        int64_vars=int64_vars,
+    )
+
+
+def _pick_unused_str_fill(non_null_strings: list[str]) -> str:
+    """Choose a collision-free printable ASCII string sentinel for NetCDF ``_FillValue``."""
+    existing = set(non_null_strings)
+    candidate = "__kadi_na__"
+    suffix = 1
+    while candidate in existing:
+        candidate = f"__kadi_na_{suffix}__"
+        suffix += 1
+    return candidate
+
+
+def _pick_unused_int_fill(
+    non_null_values: np.ndarray[Any, Any],
+    *,
+    np_dtype: np.dtype[Any],
+    col_name: str,
+) -> Any:
+    """Choose an unused integer sentinel for NetCDF ``_FillValue`` or raise ``DataError``."""
+    info = np.iinfo(np_dtype)
+    existing = set(non_null_values.tolist())
+    candidates: list[int] = (
+        [info.max, 0] if info.min == 0 else [info.min, info.max, -1, 0]
+    )
+    for cand in candidates:
+        if cand not in existing:
+            return np_dtype.type(cand)
+    step = -1 if info.min == 0 else 1
+    current = info.max - 1 if info.min == 0 else info.min + 1
+    for _ in range(_MAX_INT_FILL_PROBES):
+        if current < info.min or current > info.max:
+            break
+        if current not in existing:
+            return np_dtype.type(current)
+        current += step
+    raise DataError(
+        f"Column '{col_name}' ({np_dtype}) has no free integer sentinel "
+        "for NetCDF _FillValue"
+    )
 
 
 def _prepare_object_column(
     values: list[Any],
     *,
     col_name: str,
-) -> np.ndarray[Any, Any]:
+    needs_missing_fill: bool,
+) -> _PreparedColumn:
     """Validate and convert a Python ``object`` column to a NetCDF-compatible array."""
     non_null = [v for v in values if not _is_scalar_na(v)]
+    has_missing = len(non_null) < len(values) or needs_missing_fill
     if not non_null:
-        return np.full(len(values), np.nan, dtype=np.float64)
+        return (np.full(len(values), np.nan, dtype=np.float64), None)
 
     if all(isinstance(v, str) for v in non_null):
-        return np.array(
-            ["" if _is_scalar_na(v) else v for v in values],
-            dtype=object,
-        )
+        if has_missing:
+            fill_str = _pick_unused_str_fill(non_null)
+            arr = np.array(
+                [fill_str if _is_scalar_na(v) else v for v in values],
+                dtype=object,
+            )
+            return (arr, fill_str)
+        return (np.array(values, dtype=object), None)
     if all(isinstance(v, bool) for v in non_null):
-        if len(non_null) == len(values):
-            return np.array(values, dtype=bool)
-        return np.array(
-            [np.nan if _is_scalar_na(v) else float(v) for v in values],
-            dtype=np.float64,
+        if not has_missing:
+            return (np.array(values, dtype=bool), None)
+        return (
+            np.array(
+                [np.nan if _is_scalar_na(v) else float(v) for v in values],
+                dtype=np.float64,
+            ),
+            None,
         )
     if all(
         isinstance(v, (date, datetime)) and not isinstance(v, bool) for v in non_null
@@ -461,7 +584,7 @@ def _prepare_object_column(
             else _parse_utc_timestamp(v, argument="data").tz_localize(None)
             for v in values
         ]
-        return np.asarray(pd.to_datetime(converted).to_numpy(copy=True))
+        return (np.asarray(pd.to_datetime(converted).to_numpy(copy=True)), None)
     raise DataError(
         f"Column '{col_name}' contains unsupported Python object values "
         "for NetCDF serialization"
@@ -477,34 +600,139 @@ def _is_scalar_na(value: object) -> bool:
     return False
 
 
+def _prepare_integer_column(
+    series: pd.Series[Any],
+    *,
+    col_name: str,
+    needs_missing_fill: bool,
+) -> _PreparedColumn:
+    """Convert an integer Series losslessly, preserving NA via native integer ``_FillValue``."""
+    np_dtype = (
+        np.dtype(series.dtype.numpy_dtype)
+        if hasattr(series.dtype, "numpy_dtype")
+        else np.dtype(series.dtype)
+    )
+    na_mask = np.asarray(series.isna().to_numpy(dtype=bool, copy=True))
+    has_missing = bool(na_mask.any()) or needs_missing_fill
+    if not has_missing:
+        return (np.asarray(series.to_numpy(dtype=np_dtype, copy=True)), None)
+
+    non_null_vals = np.asarray(series[~na_mask].to_numpy(dtype=np_dtype, copy=True))
+    fill_val = _pick_unused_int_fill(
+        non_null_vals,
+        np_dtype=np_dtype,
+        col_name=col_name,
+    )
+    arr = np.full(len(series), fill_val, dtype=np_dtype)
+    arr[~na_mask] = non_null_vals
+    return (arr, fill_val)
+
+
 def _prepare_column_array(
     series: pd.Series[Any],
     *,
     col_name: str,
-) -> np.ndarray[Any, Any]:
-    """Convert one pandas ``Series`` into a NetCDF4-compatible NumPy array."""
+    needs_missing_fill: bool = False,
+) -> _PreparedColumn:
+    """Convert one pandas ``Series`` into ``(numpy_array, optional_fill_value)``."""
     dtype = series.dtype
     if isinstance(dtype, pd.DatetimeTZDtype):
-        return np.asarray(
-            series.dt.tz_convert("UTC").dt.tz_localize(None).to_numpy(copy=True)
+        return (
+            np.asarray(
+                series.dt.tz_convert("UTC").dt.tz_localize(None).to_numpy(copy=True)
+            ),
+            None,
         )
     if pd.api.types.is_datetime64_any_dtype(dtype):
-        return np.asarray(series.to_numpy(copy=True))
+        return (np.asarray(series.to_numpy(copy=True)), None)
     if pd.api.types.is_bool_dtype(dtype):
-        if bool(series.isna().any()):
-            return np.asarray(series.astype("float64").to_numpy(copy=True))
-        return np.asarray(series.to_numpy(dtype=bool, copy=True))
+        if bool(series.isna().any()) or needs_missing_fill:
+            return (np.asarray(series.astype("float64").to_numpy(copy=True)), None)
+        return (np.asarray(series.to_numpy(dtype=bool, copy=True)), None)
     if pd.api.types.is_integer_dtype(dtype):
-        if bool(series.isna().any()):
-            return np.asarray(series.astype("float64").to_numpy(copy=True))
-        return np.asarray(series.to_numpy(copy=True))
+        return _prepare_integer_column(
+            series,
+            col_name=col_name,
+            needs_missing_fill=needs_missing_fill,
+        )
     if pd.api.types.is_float_dtype(dtype):
-        return np.asarray(series.to_numpy(dtype=np.float64, copy=True))
+        return (np.asarray(series.to_numpy(dtype=np.float64, copy=True)), None)
     if isinstance(dtype, pd.StringDtype) or pd.api.types.is_object_dtype(dtype):
-        return _prepare_object_column(series.tolist(), col_name=col_name)
+        return _prepare_object_column(
+            series.tolist(),
+            col_name=col_name,
+            needs_missing_fill=needs_missing_fill,
+        )
     raise DataError(
         f"Unsupported dtype '{dtype}' on column '{col_name}' for NetCDF serialization"
     )
+
+
+def _allocate_grid_array(
+    values_1d: np.ndarray[Any, Any],
+    *,
+    fill_value: object | None,
+    shape: tuple[int, ...],
+    positions: tuple[np.ndarray[Any, Any], ...],
+) -> np.ndarray[Any, Any]:
+    """Scatter 1D column values into a rectilinear N-D grid with exact fill semantics."""
+    if fill_value is not None:
+        grid = np.full(shape, fill_value, dtype=values_1d.dtype)
+    elif np.issubdtype(values_1d.dtype, np.datetime64):
+        grid = np.full(shape, np.datetime64("NaT"), dtype=values_1d.dtype)
+    elif np.issubdtype(values_1d.dtype, np.floating):
+        grid = np.full(shape, np.nan, dtype=values_1d.dtype)
+    else:
+        grid = np.empty(shape, dtype=values_1d.dtype)
+    if len(values_1d) > 0:
+        grid[positions] = values_1d
+    return grid
+
+
+def _build_indexed_dataset(
+    data: pd.DataFrame,
+    *,
+    col_names: list[str],
+    index_cols: tuple[str, ...],
+    xr: Any,
+) -> Any:
+    """Build a rectilinear NetCDF Dataset from explicit ``index_cols`` without dtype loss."""
+    coords: dict[str, np.ndarray[Any, Any]] = {}
+    pos_list: list[np.ndarray[Any, Any]] = []
+    for col in index_cols:
+        coord_arr, _ = _prepare_column_array(data[col], col_name=col)
+        unique_sorted = pd.Index(coord_arr).unique().sort_values()
+        coords[col] = np.asarray(unique_sorted.to_numpy(copy=True))
+        pos_list.append(np.asarray(unique_sorted.get_indexer(coord_arr)))
+
+    shape = tuple(len(coords[col]) for col in index_cols)
+    is_sparse = len(data) < math.prod(shape)
+    positions = tuple(pos_list)
+
+    data_vars: dict[str, Any] = {}
+    fill_encodings: dict[str, object] = {}
+    for col in col_names:
+        if col in index_cols:
+            continue
+        vals_1d, fill_val = _prepare_column_array(
+            data[col],
+            col_name=col,
+            needs_missing_fill=is_sparse,
+        )
+        grid = _allocate_grid_array(
+            vals_1d,
+            fill_value=fill_val,
+            shape=shape,
+            positions=positions,
+        )
+        data_vars[col] = (index_cols, grid)
+        if fill_val is not None:
+            fill_encodings[col] = fill_val
+
+    ds = xr.Dataset(data_vars, coords=coords)
+    for col, fill_val in fill_encodings.items():
+        ds[col].encoding["_FillValue"] = fill_val
+    return ds
 
 
 def _validate_dataframe_columns(data: pd.DataFrame) -> list[str]:
@@ -542,14 +770,20 @@ def _build_output_dataset(
                 f"Column name '{_DEFAULT_ROW_DIM}' collides with default row dimension; "
                 "pass index_cols explicitly"
             )
-        data_vars = {
-            col: (_DEFAULT_ROW_DIM, _prepare_column_array(data[col], col_name=col))
-            for col in col_names
-        }
-        return xr.Dataset(
+        data_vars: dict[str, Any] = {}
+        fill_encodings: dict[str, object] = {}
+        for col in col_names:
+            arr, fill_val = _prepare_column_array(data[col], col_name=col)
+            data_vars[col] = (_DEFAULT_ROW_DIM, arr)
+            if fill_val is not None:
+                fill_encodings[col] = fill_val
+        ds = xr.Dataset(
             data_vars,
             coords={_DEFAULT_ROW_DIM: np.arange(len(data), dtype=np.int64)},
         )
+        for col, fill_val in fill_encodings.items():
+            ds[col].encoding["_FillValue"] = fill_val
+        return ds
 
     missing_idx = [col for col in index_cols if col not in seen_cols]
     if missing_idx:
@@ -571,11 +805,12 @@ def _build_output_dataset(
             "Duplicate coordinate tuples in index_cols cannot be represented in NetCDF"
         )
 
-    prepared_cols = {
-        col: _prepare_column_array(data[col], col_name=col) for col in col_names
-    }
-    work_df = pd.DataFrame(prepared_cols).set_index(list(index_cols))
-    return xr.Dataset.from_dataframe(work_df)
+    return _build_indexed_dataset(
+        data,
+        col_names=col_names,
+        index_cols=index_cols,
+        xr=xr,
+    )
 
 
 def _write_dataset_atomic(ds: Any, file_path: Path) -> None:
@@ -690,29 +925,39 @@ def read_netcdf(
     try:
         with xr.open_dataset(file_path, engine=_NETCDF_ENGINE) as ds:
             subset = ds
+            slices: list[_SliceSpec] = []
             if validated_lat is not None:
-                subset = _slice_numeric_axis(
+                subset, lat_slice = _slice_numeric_axis(
                     subset,
                     aliases=_LAT_ALIASES,
                     label="latitude",
                     low=validated_lat[0],
                     high=validated_lat[1],
                 )
+                slices.append(lat_slice)
             if validated_lon is not None:
-                subset = _slice_numeric_axis(
+                subset, lon_slice = _slice_numeric_axis(
                     subset,
                     aliases=_LON_ALIASES,
                     label="longitude",
                     low=validated_lon[0],
                     high=validated_lon[1],
                 )
+                slices.append(lon_slice)
             if validated_time is not None:
-                subset = _slice_time_axis(
+                subset, time_slice = _slice_time_axis(
                     subset,
                     start_utc=validated_time[0],
                     end_utc=validated_time[1],
                 )
-            df = _dataset_to_dataframe(subset, variable=validated_var)
+                slices.append(time_slice)
+            df = _dataset_to_dataframe(
+                subset,
+                variable=validated_var,
+                file_path=file_path,
+                xr=xr,
+                slices=slices,
+            )
     except (ValidationError, DataError, SourceUnavailableError):
         raise
     except PermissionError as exc:
