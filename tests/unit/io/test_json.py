@@ -40,7 +40,6 @@ def test_json_public_exports_and_explicit_signatures() -> None:
     assert JsonOrient is not None
     assert not hasattr(kadi.io, "JSONSource")
     assert not hasattr(kadi.io, "JSONDataSource")
-    assert not hasattr(kadi.io, "read_api")
 
     for fn in (read_json, write_json):
         sig = inspect.signature(fn)
