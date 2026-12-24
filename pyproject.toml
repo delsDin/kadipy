@@ -235,6 +235,8 @@ module = [
     "kadi._types",
     "kadi.io",
     "kadi.io.*",
+    "kadi.processing",
+    "kadi.processing.*",
 ]
 strict = true
 
@@ -297,6 +299,27 @@ forbidden_modules = [
     "kadi.exceptions",
     "kadi.kidas",
     "kadi.market",
+    "kadi.processing",
+    "kadi.weather",
+]
+
+[[tool.importlinter.contracts]]
+id = "processing-must-import-only-io-and-errors"
+name = "kadi.processing must import only kadi.io and kadi.errors among internal modules"
+type = "forbidden"
+source_modules = [
+    "kadi.processing",
+]
+forbidden_modules = [
+    "kadi._http",
+    "kadi._legacy",
+    "kadi._sources",
+    "kadi._types",
+    "kadi.cache",
+    "kadi.config",
+    "kadi.exceptions",
+    "kadi.kidas",
+    "kadi.market",
     "kadi.weather",
 ]
 
@@ -315,6 +338,7 @@ forbidden_modules = [
     "kadi._legacy",
     "kadi.io",
     "kadi.kidas",
+    "kadi.processing",
     "kadi.weather",
     "kadi.market",
 ]

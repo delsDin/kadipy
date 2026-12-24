@@ -220,10 +220,41 @@ def test_scenario_11_no_python_changes() -> None:
 def test_scenario_12_unregistered_module_raises_explicit_error() -> None:
     """Scenario 12a: Unregistered kadi/ file fails explicitly instead of skipping."""
     reg = load_registry(DEFAULT_REGISTRY_PATH)
-    changes = [FileChange(status="A", path="kadi/processing/cleaner.py")]
+    changes = [FileChange(status="A", path="kadi/unregistered_pkg/demo.py")]
 
     with pytest.raises(ScopeDetectionError, match="Unregistered production file"):
         compute_scope(changes, reg)
+
+
+def test_processing_module_and_plural_integration_test_prefixes_are_detected() -> None:
+    """Verify kadi.processing and both singular/plural integration test paths trigger checks."""
+    reg = load_registry(DEFAULT_REGISTRY_PATH)
+    existing = {
+        "kadi/processing",
+        "tests/unit/processing",
+        "tests/property/processing",
+        "tests/security/processing",
+        "tests/integration/test_sample.py",
+        "tests/integrations/io_processing/test_uc1.py",
+    }
+    changes = [
+        FileChange(status="A", path="kadi/processing/clean.py"),
+        FileChange(status="A", path="tests/integration/test_sample.py"),
+        FileChange(status="A", path="tests/integrations/io_processing/test_uc1.py"),
+    ]
+
+    result = compute_scope(changes, reg, path_exists=lambda p: p in existing)
+
+    assert result.detected_modules == ("kadi.processing",)
+    assert result.run_ruff is True
+    assert "kadi/processing" in result.ruff_targets
+    assert "tests/integration/test_sample.py" in result.ruff_targets
+    assert "tests/integrations/io_processing/test_uc1.py" in result.ruff_targets
+    assert result.run_mypy is True
+    assert result.mypy_targets == ("kadi/processing",)
+    assert "tests/unit/processing" in result.test_targets
+    assert "tests/property/processing" in result.test_targets
+    assert "tests/security/processing" in result.test_targets
 
 
 def test_scenario_12_invalid_git_refs_raise_explicit_error() -> None:

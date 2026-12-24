@@ -239,6 +239,7 @@ _V2_TEST_PREFIXES: tuple[str, ...] = (
     "tests/security/",
     "tests/property/",
     "tests/integration/",
+    "tests/integrations/",
     "tests/system/",
 )
 _V2_TEST_FILES: frozenset[str] = frozenset(

@@ -104,6 +104,7 @@ class CleaningReport:
     dates_parsed: int
     text_columns_normalized: tuple[str, ...]
     steps_applied: tuple[str, ...]
+    rows_dropped_by_imputation: int = 0
 
     def to_dict(self) -> dict[str, object]: ...
 
@@ -256,12 +257,34 @@ def clean(
 ) -> tuple[pd.DataFrame, CleaningReport]: ...
 ```
 
-- **`drop_duplicates` (`FR-DA-01`, `FR-DA-02`):** returns `(cleaned_df, removed_count)`. Unknown column in `subset` raises `ValidationError(argument="subset")`.
-- **`impute` (`FR-DA-03`, `FR-DA-04`):** returns `(imputed_df, imputed_or_dropped_count)`. Requesting `mean` or `median` on an explicit non-numeric column raises `ValidationError(argument="columns")`.
-- **`drop_outliers` (`FR-DA-05`, `FR-DA-06`, `FR-DA-07`):** default thresholds: `1.5` for `iqr`, `3.0` for `zscore`, `3.5` for `mad`. Always satisfies `len(res.cleaned) + len(res.excluded) == len(df)`. Missing values (`NaN`, `pd.NA`) are NEVER flagged as outliers (`FR-DA-07`, verified by Hypothesis).
-- **`parse_dates` (`FR-DA-08`, `CC-12`):** converts specified columns to timezone-aware UTC (`datetime64[ns, UTC]` or pandas UTC dtype); unparseable values become `pd.NaT` without raising.
-- **`normalize_text` (`FR-DA-09`) & `strip_chars` (`FR-DA-10`):** preserve null entries (`None`, `NaN`, `pd.NA`); strip leading/trailing whitespace, remove Unicode combining accents when `strip_accents=True`, apply target case, or retain only alphanumeric characters plus characters in `keep`.
-- **`clean` (`FR-DA-11`):** applies enabled steps in fixed documented order: (1) `normalize_text`, (2) `parse_dates`, (3) `drop_duplicates`, (4) `impute`, (5) `drop_outliers`.
+- **Common validation and purity rules (D7, `CC-02`, `CC-03`):**
+  - Every function validates `isinstance(df, pd.DataFrame)` (`ValidationError(argument="df")`) and rejects duplicate column labels when targeted (`ValidationError(argument="df")`).
+  - Column sequence parameters (`subset`, `columns`, `deduplicate_subset`, `impute_columns`, `outlier_columns`, `date_columns`, `text_columns`) reject bare `str`/`bytes`, non-string column names, duplicated names in the selection, unknown columns absent from `df.columns`, and empty sequences where columns are mandatory (`parse_dates`, `normalize_text`, `strip_chars`), raising `ValidationError(argument=...)`.
+  - No function mutates `df` in place; output DataFrames are independent copies preserving index semantics and row order per `dataframe-contracts.md` §§2.3, 2.8, and 2.9.
+- **`drop_duplicates` (`FR-DA-01`, `FR-DA-02`):** validates `keep` in `{"first", "last", False}` (strictly rejecting `True` or other values with `ValidationError(argument="keep")`) and returns `(cleaned_df, removed_count)` preserving original index labels and relative row order. On an empty DataFrame, validates all arguments and returns `(df.copy(deep=True), 0)`.
+- **`impute` (`FR-DA-03`, `FR-DA-04`, D1, D3):**
+  - Validates `strategy` in `{"mean", "median", "ffill", "drop"}` (`ValidationError(argument="strategy")`).
+  - Default target selection when `columns=None` (D3): `mean` and `median` select numeric columns only (excluding `bool`/`boolean` dtypes); `ffill` and `drop` select all columns.
+  - Explicit `columns` containing a non-numeric (or boolean) column for `mean`/`median` raises `ValidationError(argument="columns")`.
+  - `ffill` propagates strictly forward in the DataFrame's current row order with zero implicit `bfill` fallback.
+  - Return counter unit (D1): returns `(imputed_df, count)` where `count` is the exact number of missing cells filled for `mean`/`median`/`ffill` (all-NA columns remain NA and contribute `0`), and the exact number of rows removed for `drop`.
+- **`drop_outliers` (`FR-DA-05`, `FR-DA-06`, `FR-DA-07`, D2, D3):**
+  - Validates `method` in `{"iqr", "zscore", "mad"}` (`ValidationError(argument="method")`) and `threshold` as `None` or a finite non-boolean number `> 0` (`ValidationError(argument="threshold")`). Default thresholds: `1.5` (`iqr`), `3.0` (`zscore`), `3.5` (`mad`).
+  - When `columns=None`, targets numeric columns only (excluding `bool`/`boolean`); explicit non-numeric (or boolean) columns raise `ValidationError(argument="columns")`.
+  - Multi-column union rule: a row is excluded if at least one selected column flags its value as an outlier. Missing values (`None`, `NaN`, `pd.NA`) are NEVER flagged as outliers (`FR-DA-07`).
+  - Distribution statistics per column are computed over finite non-missing values only; per `dataframe-contracts.md` §2.6, non-finite `±inf` values are flagged as outliers whenever the column has at least one finite value (if a column has zero finite values, zero entries are flagged):
+    - `iqr`: `q1 = Q(0.25)`, `q3 = Q(0.75)`, `iqr = q3 - q1`; values strictly outside `[q1 - threshold * iqr, q3 + threshold * iqr]` are flagged (zero outliers on constant columns).
+    - `zscore`: population standard deviation (`ddof=0`); if `std == 0`, zero finite values are flagged; otherwise `|x - mean| / std > threshold`.
+    - `mad`: `med = median`, `mad = median(|x - med|)`, scaled by `1.4826`; if `mad == 0`, zero finite values are flagged; otherwise `|x - med| / (1.4826 * mad) > threshold`.
+  - Always preserves original index labels and relative order on both `cleaned` and `excluded`, satisfying `len(res.cleaned) + len(res.excluded) == len(df)`.
+- **`parse_dates` (`FR-DA-08`, `CC-12`):** requires non-empty `columns` (`ValidationError(argument="columns")`), optional non-empty `str` `date_format` (`ValidationError(argument="date_format")`), converts target columns to timezone-aware UTC (`utc=True`; naive datetimes interpreted as UTC, tz-aware converted to UTC), maps unparseable values to `pd.NaT` without raising, and preserves index and untouched columns.
+- **`normalize_text` (`FR-DA-09`, D4) & `strip_chars` (`FR-DA-10`, D4, D5):**
+  - Require non-empty `columns`; every target column must have a string dtype (`StringDtype` / Arrow string) or `object` dtype containing exclusively `str` and missing values, else `ValidationError(argument="columns")` (zero implicit `astype(str)` coercion).
+  - `normalize_text`: validates `case` in `{"lower", "upper", "title"}` (`ValidationError(argument="case")`) and `strip_accents` as strict `bool` (`ValidationError(argument="strip_accents")`); strips leading/trailing whitespace, removes Unicode combining diacritical marks (`NFKD` + drop category `"Mn"` + `NFC`) when `strip_accents=True` without stripping non-Latin letters, applies target case, and preserves missing values.
+  - `strip_chars`: validates `keep` as `str` (`ValidationError(argument="keep")`); retains characters where `ch.isalnum()` is `True` (full Unicode alphanumeric) or `ch in keep` (spaces are removed unless `" "` is in `keep`), preserves `""` as `""` and missing values verbatim.
+- **`clean` (`FR-DA-11`, D1, D6):**
+  - Validates all options and any supplied column selections up front before running transformations, and applies enabled steps in fixed documented order: (1) `normalize_text`, (2) `parse_dates`, (3) `drop_duplicates`, (4) `impute`, (5) `drop_outliers`.
+  - `CleaningReport` distinguishes `values_imputed` (cells filled by `mean`/`median`/`ffill`) from `rows_dropped_by_imputation` (rows dropped by `impute(strategy="drop")`) (D1), and records `dates_parsed` as the count of non-missing source entries across `date_columns` producing valid non-`NaT` UTC timestamps (D6). `to_dict()` returns a fresh JSON-serializable dictionary with lists for tuple fields.
 
 ### 3.2 `kadi.processing.validate` (`FR-DA-20` to `FR-DA-26`)
 
