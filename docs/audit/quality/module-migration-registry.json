@@ -219,7 +219,8 @@
         "kadi.core"
       ],
       "consumers": [
-        "kadi.root"
+        "kadi.root",
+        "kadi.processing"
       ],
       "tests": [
         "tests/unit/io",
@@ -234,6 +235,36 @@
         "ruff_format_files_to_reformat": 0,
         "mypy_strict_status": "passing",
         "functional_status": "v2.0.0_io_complete_quality_validated"
+      }
+    },
+    "kadi.processing": {
+      "qualified_name": "kadi.processing",
+      "role": "In-memory tabular cleaning, validation, normalization, and declarative pipelines (ADR-0003; imports kadi.io and kadi.errors only).",
+      "paths": [
+        "kadi/processing"
+      ],
+      "mypy_modules": [
+        "kadi.processing",
+        "kadi.processing.*"
+      ],
+      "internal_dependencies": [
+        "kadi.core",
+        "kadi.io"
+      ],
+      "consumers": [],
+      "tests": [
+        "tests/unit/processing",
+        "tests/property/processing",
+        "tests/security/processing"
+      ],
+      "transversal": false,
+      "shared": false,
+      "status": "in_progress",
+      "baseline": {
+        "ruff_errors": 0,
+        "ruff_format_files_to_reformat": 0,
+        "mypy_strict_status": "passing",
+        "functional_status": "v2.0.0_processing_clean_in_progress"
       }
     },
     "kadi.kidas": {
