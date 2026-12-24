@@ -569,6 +569,23 @@ def test_ping_local_files_https_urls_and_non_https_schemes(
         ping("https://api.example.org:99999/bad-port", client=_SimpleClient()) is False
     )
 
+    malformed_spy = _SimpleClient(status_code=200)
+    assert ping("https://[", client=malformed_spy) is False
+    assert not malformed_spy.get_calls
+
+    # Valid client passed with local path succeeds without network call; invalid client raises.
+    local_spy = _SimpleClient(status_code=200)
+    assert ping(existing, client=local_spy) is True
+    assert not local_spy.get_calls
+
+    with pytest.raises(ValidationError) as exc_local_client:
+        ping(existing, client=object())  # type: ignore[arg-type]
+    assert exc_local_client.value.argument == "client"
+
+    with pytest.raises(ValidationError) as exc_http_client:
+        ping("http://api.example.org/health", client=object())  # type: ignore[arg-type]
+    assert exc_http_client.value.argument == "client"
+
     # Non-HTTPS URLs -> False with ZERO network calls.
     spy_client = _SimpleClient(status_code=200)
     for blocked in (

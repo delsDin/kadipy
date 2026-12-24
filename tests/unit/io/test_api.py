@@ -115,7 +115,7 @@ def test_api_module_exports_exact_contract_symbols() -> None:
 @pytest.mark.requirement("CC-03")
 @pytest.mark.parametrize(
     "bad_url",
-    ["", "   ", 123, None, "https://api.example.org:999999/v1"],
+    ["", "   ", 123, None, "https://api.example.org:999999/v1", "https://["],
 )
 def test_read_and_write_api_reject_malformed_or_blank_urls(bad_url: Any) -> None:
     """Blank, non-string, or invalid-port URLs raise ValidationError(argument='url')."""
@@ -474,12 +474,14 @@ def test_read_api_rejects_non_json_content_type_with_source_unavailable_error(
 def test_read_api_translates_invalid_json_body_to_source_unavailable_error(
     json_exc: Exception,
 ) -> None:
-    """JSON decode failures raise SourceUnavailableError."""
+    """JSON decode failures raise SourceUnavailableError with received Content-Type."""
     client = _RecordingClient(
         _StubResponse(content_type="application/json", json_error=json_exc)
     )
-    with pytest.raises(SourceUnavailableError):
+    with pytest.raises(SourceUnavailableError) as exc_info:
         read_api("https://api.example.org/v1/broken", client=client)
+    assert "application/json" in str(exc_info.value)
+    assert exc_info.value.__cause__ is json_exc
 
 
 @pytest.mark.unit

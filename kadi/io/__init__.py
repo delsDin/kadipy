@@ -766,12 +766,12 @@ def _ping_https_url(
     """Check reachability of an HTTPS URL via ``client.get`` without body checks."""
     validated_client: HttpRequester = _validate_client(client, method="get")
     cleaned = url.strip()
-    parsed = urlsplit(cleaned)
-    if not parsed.hostname:
-        return False
     try:
+        parsed = urlsplit(cleaned)
         _ = parsed.port
     except ValueError:
+        return False
+    if not parsed.hostname:
         return False
 
     headers = _build_auth_headers(token)
@@ -836,6 +836,8 @@ def ping(
     raw_source = _validate_path_string(source, argument="source")
     validated_token = _validate_token(token)
     validated_timeout = _validate_timeout_s(timeout_s)
+    if client is not None:
+        _validate_client(client, method="get")
 
     scheme = _extract_url_scheme(raw_source)
     if scheme is None:

@@ -148,6 +148,31 @@ def test_http_client_html_response_surfaces_source_unavailable_with_content_type
 
 @pytest.mark.unit
 @pytest.mark.requirement("ADR-0007")
+@pytest.mark.requirement("FR-IO-42")
+def test_http_client_invalid_json_body_preserves_content_type_and_cause() -> None:
+    """Malformed JSON decoded via real HttpClient includes received Content-Type and cause."""
+    transport = _InMemoryTransport(
+        [
+            HttpResponse(
+                status_code=200,
+                url="https://api.example.org/v1/prices",
+                headers={"Content-Type": "application/json; charset=utf-8"},
+                content=b"{not-valid-json",
+                content_type="application/json; charset=utf-8",
+            )
+        ]
+    )
+    client = HttpClient(_make_settings(max_retries=0), transport=transport)
+
+    with pytest.raises(SourceUnavailableError) as exc_info:
+        read_api("https://api.example.org/v1/prices", client=client)
+    assert "application/json; charset=utf-8" in str(exc_info.value)
+    assert exc_info.value.status_code == 200
+    assert isinstance(exc_info.value.__cause__, SourceUnavailableError)
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("ADR-0007")
 @pytest.mark.requirement("FR-IO-40")
 @pytest.mark.requirement("CC-10")
 def test_http_client_satisfies_http_requester_for_write_api_without_post_retry() -> (

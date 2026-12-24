@@ -115,7 +115,10 @@ class HttpRequester(Protocol):
 
 def _safe_host(url: str) -> str:
     """Extract ``host`` or ``host:port`` without embedded credentials or query strings."""
-    parsed = urlsplit(url)
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return "<unknown-host>"
     hostname = parsed.hostname
     if not hostname:
         return "<unknown-host>"
@@ -135,7 +138,13 @@ def _validate_https_url(url: object) -> str:
             argument="url",
         )
     cleaned = url.strip()
-    parsed = urlsplit(cleaned)
+    try:
+        parsed = urlsplit(cleaned)
+    except ValueError as exc:
+        raise ValidationError(
+            "url is malformed",
+            argument="url",
+        ) from exc
     if parsed.scheme.lower() != "https" or not parsed.hostname:
         raise ConfigurationError(
             f"Only HTTPS URLs with a valid host are allowed "
@@ -387,9 +396,12 @@ def read_api(
 
     try:
         payload = response.json()
-    except SourceUnavailableError:
-        raise
-    except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
+    except (
+        SourceUnavailableError,
+        json.JSONDecodeError,
+        UnicodeDecodeError,
+        ValueError,
+    ) as exc:
         raise SourceUnavailableError(
             f"Invalid JSON response from '{host}' "
             f"(Content-Type: '{response.content_type}').",
