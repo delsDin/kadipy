@@ -104,7 +104,7 @@ def test_excel_public_exports_and_explicit_signatures() -> None:
     for name in ("list_sheets", "read_excel", "write_excel"):
         assert name in kadi.io.__all__
     assert not hasattr(kadi.io, "ExcelSource")
-    assert not hasattr(kadi.io, "read_netcdf")
+    assert not hasattr(kadi.io, "read_api")
 
     for fn in (list_sheets, read_excel, write_excel):
         sig = inspect.signature(fn)

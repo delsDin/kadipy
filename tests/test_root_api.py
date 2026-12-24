@@ -27,25 +27,29 @@ def test_root_exports_new_names() -> None:
 
 
 def test_io_module_progressive_exports() -> None:
-    """Verify ``kadi.io`` exposes only delivered v2 CSV + Excel + JSON exports."""
+    """Verify ``kadi.io`` exposes only delivered v2 CSV + Excel + JSON + NetCDF exports."""
     assert kadi.io.__all__ == [
         "JsonOrient",
         "list_sheets",
         "read_csv",
         "read_excel",
         "read_json",
+        "read_netcdf",
         "write_csv",
         "write_excel",
         "write_json",
+        "write_netcdf",
     ]
     assert kadi.io.JsonOrient is not None
     assert callable(kadi.io.list_sheets)
     assert callable(kadi.io.read_csv)
     assert callable(kadi.io.read_excel)
     assert callable(kadi.io.read_json)
+    assert callable(kadi.io.read_netcdf)
     assert callable(kadi.io.write_csv)
     assert callable(kadi.io.write_excel)
     assert callable(kadi.io.write_json)
+    assert callable(kadi.io.write_netcdf)
 
     for removed_v1_symbol in (
         "Source",
@@ -60,14 +64,16 @@ def test_io_module_progressive_exports() -> None:
 
 
 def test_root_io_functions_match_delivered_v2_surface(tmp_path) -> None:
-    """Verify delivered v2 CSV, Excel, and JSON helpers are re-exported at root."""
+    """Verify delivered v2 CSV, Excel, JSON, and NetCDF helpers are re-exported at root."""
     assert kadi.list_sheets is kadi.io.list_sheets
     assert kadi.read_csv is kadi.io.read_csv
     assert kadi.read_excel is kadi.io.read_excel
     assert kadi.read_json is kadi.io.read_json
+    assert kadi.read_netcdf is kadi.io.read_netcdf
     assert kadi.write_csv is kadi.io.write_csv
     assert kadi.write_excel is kadi.io.write_excel
     assert kadi.write_json is kadi.io.write_json
+    assert kadi.write_netcdf is kadi.io.write_netcdf
 
     data = pd.DataFrame({"crop": ["maize", "rice"], "yield_t_ha": [2.5, 3.8]})
     csv_file = tmp_path / "root_roundtrip.csv"
@@ -91,6 +97,13 @@ def test_root_io_functions_match_delivered_v2_surface(tmp_path) -> None:
     reloaded_json = kadi.read_json(written_json)
     assert list(reloaded_json.columns) == ["crop", "yield_t_ha"]
     assert len(reloaded_json) == 2
+
+    nc_file = tmp_path / "root_roundtrip.nc"
+    written_nc = kadi.write_netcdf(data, nc_file)
+    assert written_nc == nc_file.resolve()
+    reloaded_nc = kadi.read_netcdf(written_nc)
+    assert list(reloaded_nc.columns) == ["row", "crop", "yield_t_ha"]
+    assert len(reloaded_nc) == 2
 
 
 def test_removed_io_deprecated_aliases_raise_attribute_error() -> None:
