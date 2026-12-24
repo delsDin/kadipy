@@ -46,7 +46,6 @@ _LAT_ALIASES: frozenset[str] = frozenset({"lat", "latitude"})
 _LON_ALIASES: frozenset[str] = frozenset({"lon", "longitude"})
 _TIME_ALIASES: frozenset[str] = frozenset({"time"})
 _DEFAULT_ROW_DIM = "row"
-_MAX_INT_FILL_PROBES = 1024
 
 type _PreparedColumn = tuple[
     np.ndarray[Any, Any], object | None
@@ -521,23 +520,28 @@ def _pick_unused_int_fill(
     np_dtype: np.dtype[Any],
     col_name: str,
 ) -> Any:
-    """Choose an unused integer sentinel for NetCDF ``_FillValue`` or raise ``DataError``."""
+    """Find an unused integer sentinel across the full domain or raise ``DataError``."""
     info = np.iinfo(np_dtype)
-    existing = set(non_null_values.tolist())
-    candidates: list[int] = (
-        [info.max, 0] if info.min == 0 else [info.min, info.max, -1, 0]
-    )
-    for cand in candidates:
-        if cand not in existing:
-            return np_dtype.type(cand)
-    step = -1 if info.min == 0 else 1
-    current = info.max - 1 if info.min == 0 else info.min + 1
-    for _ in range(_MAX_INT_FILL_PROBES):
-        if current < info.min or current > info.max:
-            break
-        if current not in existing:
-            return np_dtype.type(current)
-        current += step
+    unique_sorted = np.unique(non_null_values)
+    if len(unique_sorted) == 0:
+        return np_dtype.type(info.max if info.min == 0 else info.min)
+
+    if info.min == 0:
+        if int(unique_sorted[-1]) < info.max:
+            return np_dtype.type(info.max)
+        if int(unique_sorted[0]) > info.min:
+            return np_dtype.type(info.min)
+    else:
+        if int(unique_sorted[0]) > info.min:
+            return np_dtype.type(info.min)
+        if int(unique_sorted[-1]) < info.max:
+            return np_dtype.type(info.max)
+
+    one = np_dtype.type(1)
+    gaps = np.flatnonzero(unique_sorted[1:] > (unique_sorted[:-1] + one))
+    if len(gaps) > 0:
+        return np_dtype.type(int(unique_sorted[int(gaps[0])]) + 1)
+
     raise DataError(
         f"Column '{col_name}' ({np_dtype}) has no free integer sentinel "
         "for NetCDF _FillValue"
@@ -549,11 +553,15 @@ def _prepare_object_column(
     *,
     col_name: str,
     needs_missing_fill: bool,
+    is_string_dtype: bool = False,
 ) -> _PreparedColumn:
-    """Validate and convert a Python ``object`` column to a NetCDF-compatible array."""
+    """Validate and convert a Python ``object`` or ``StringDtype`` column."""
     non_null = [v for v in values if not _is_scalar_na(v)]
     has_missing = len(non_null) < len(values) or needs_missing_fill
     if not non_null:
+        if is_string_dtype:
+            fill_str = "__kadi_na__"
+            return (np.full(len(values), fill_str, dtype=object), fill_str)
         return (np.full(len(values), np.nan, dtype=np.float64), None)
 
     if all(isinstance(v, str) for v in non_null):
@@ -657,7 +665,14 @@ def _prepare_column_array(
         )
     if pd.api.types.is_float_dtype(dtype):
         return (np.asarray(series.to_numpy(dtype=np.float64, copy=True)), None)
-    if isinstance(dtype, pd.StringDtype) or pd.api.types.is_object_dtype(dtype):
+    if isinstance(dtype, pd.StringDtype):
+        return _prepare_object_column(
+            series.tolist(),
+            col_name=col_name,
+            needs_missing_fill=needs_missing_fill,
+            is_string_dtype=True,
+        )
+    if pd.api.types.is_object_dtype(dtype):
         return _prepare_object_column(
             series.tolist(),
             col_name=col_name,

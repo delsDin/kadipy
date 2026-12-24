@@ -7,7 +7,7 @@
 | Branche cible | `refactor/v2.0.0` |
 | Phase | 3 — `kadi.io` et `kadi.processing` |
 | Tâche | T5 — `kadi.io.netcdf` |
-| Statut du document | Implémentation et correctifs de fidélité (`""` vs NA, `Int64`/`UInt64`, grilles clairsemées) vérifiés localement sur `feat/io-netcdf` ; re-vérification CI du commit de correctif et fusion en attente |
+| Statut du document | Implémentation et correctifs finaux (P2 `StringDtype` tout-NA et P3 recherche exacte de sentinelle) vérifiés localement sur `feat/io-netcdf` ; CI vérifiée sur `ea66aba` (re-vérification sur le dernier commit avant fusion) |
 | Baseline de préparation | `6722af2474510e21900d06baf9319b366f68060c` — tête de `refactor/v2.0.0` vérifiée après fusion de la PR #334 (T4), le 24 décembre 2026 |
 | Environnement de référence | `.kadi_venv` |
 | Plan parent | `docs/process/phase-3/01-plan-implementation-io-processing.md` |
@@ -786,7 +786,7 @@ T5 ne peut être déclaré terminé que si toutes les conditions suivantes sont 
 - [x] `kadi.io` et la façade `kadi` exportent les deux fonctions de façon cohérente et paresseuse.
 - [x] `kadi.io` ne dépend que de `kadi.errors` parmi les modules internes.
 - [x] Les tests unitaires et, lorsque justifiés, propriété/sécurité couvrent les exigences et cas limites.
-- [x] Ruff, Mypy strict, import-linter, tests ciblés, tests complets et CI bloquante passent sur le commit exact (CI vérifiée sur `944eeff` : 16/16 checks verts sur Python 3.12/3.13/3.14 et `tests-xls` ; re-vérification CI attendue sur le commit de correctifs de sérialisation).
+- [x] Ruff, Mypy strict, import-linter, tests ciblés, tests complets et CI bloquante passent sur le commit exact (CI vérifiée sur `ea66aba` : 16/16 checks verts sur Python 3.12/3.13/3.14 à `844 passed` et `tests-xls` à `33 passed` ; re-vérification CI attendue sur le correctif P2/P3).
 - [x] `pyproject.toml` et `uv.lock` restent inchangés, conformément à ADR-0009.
 - [x] Le statut `kadi.io` reste `in_progress` jusqu’à l’achèvement du lot T6.
 - [x] D6 demeure `Open` ; aucune décision CHIRPS ou géospatial de Phase 4 n’est prise implicitement.
@@ -816,7 +816,7 @@ T5 ne peut être déclaré terminé que si toutes les conditions suivantes sont 
 | Élément | Résultat réel |
 |---|---|
 | SHA de base T5 | `6722af2474510e21900d06baf9319b366f68060c` |
-| Branche et SHA final T5 | `feat/io-netcdf` (commit initial `944eeff`, correctif de fidélité en cours de push) |
+| Branche et SHA final T5 | `feat/io-netcdf` (`944eeff` -> `ea66aba` -> correctif P2/P3 en cours de push) |
 | PR T5 | [#335](https://github.com/delsDin/kadipy/pull/335) (`feat/io-netcdf` -> `refactor/v2.0.0`) |
 | Décisions ajoutées à `io-contracts.md` | §3.4 complétée (extensions `.nc`/`.netcdf`, `engine="netcdf4"`, multi-variables, alias stricts, axes monotones/inclusifs, UTC/calendriers `cftime`, contrat `write_netcdf`, chaînes NA via `_FillValue` sans collision, `Int64`/`UInt64` exacts > 2^53, grilles clairsemées `index_cols` triées et atomicité) + alignement `UC-9` A1 dans `USE-CASE.md` |
 | `read_netcdf` | Vérifié : 1D/2D/3D, multi-variables, sélection `variable`, `RangeIndex`, valeurs manquantes, zéro emprise Bénin implicite |
@@ -826,17 +826,17 @@ T5 ne peut être déclaré terminé que si toutes les conditions suivantes sont 
 | Axes ascendants/descendants | Vérifiés (paramétrés + propriété Hypothesis réversibilité axe) : inclusifs, ordre source préservé |
 | Bornes temporelles UTC | Vérifiées : ISO 8601, `date`, `datetime` naïf/fuseau convertis UTC, calendrier non-`datetime64` rejeté par `DataError` |
 | Fermeture des ressources | Vérifiée (`xr.Dataset.close` appelé même en cas d'erreur + suppression du fichier `.nc` après lecture) |
-| Tests unitaires | `tests/unit/io/test_netcdf.py` : 16 tests passés (`FR-IO-30..33`, `CC-01`, `CC-03`, `CC-04`, `CC-11`, `CC-12`, `CC-14`, incluant `""` vs `None`/`pd.NA`, `Int64`/`UInt64` > 2^53 et grilles clairsemées `index_cols`), couverture `kadi/io/netcdf.py` : **90 %** (couverture globale `kadi/io` : **90 %**) |
+| Tests unitaires | `tests/unit/io/test_netcdf.py` : 16 tests passés (`FR-IO-30..33`, `CC-01`, `CC-03`, `CC-04`, `CC-11`, `CC-12`, `CC-14`, incluant `""` vs `None`/`pd.NA`, `StringDtype` tout-NA, `Int64`/`UInt64` > 2^53, recherche exacte de sentinelle entière et grilles clairsemées `index_cols`), couverture `kadi/io/netcdf.py` : **89 %** (couverture globale `kadi/io` : **90 %**) |
 | Tests de propriétés | `tests/property/io/test_netcdf_properties.py` : 2 propriétés Hypothesis (`derandomize=True`) passées (invariance axe croissant/décroissant et round-trip sémantique/non-mutation) |
 | Tests de sécurité/import | `tests/security/io/test_netcdf_security.py` : 5 tests passés (`CC-07` en sous-processus, blocage isolé `xarray`/`netCDF4`, scan AST, non-fuite `CC-15`) |
 | Ruff / format | `ruff check`, `ruff format --check` (19 fichiers) et `ruff check --select C901 --config "lint.mccabe.max-complexity=10" kadi/io` : 0 erreur |
 | Mypy strict | `mypy kadi/io` et `mypy --strict kadi/io` : 0 erreur sur 5 fichiers source |
 | Import-linter | `lint-imports` : 50 fichiers, 101 dépendances, 4 contrats respectés, 0 violation |
-| Suite complète | Locale Python 3.14.4 (`--extra dev`) après correctifs : `844 passed, 1 skipped, 4 deselected` ; tests ciblés + doctests `kadi/io` : `168 passed, 1 skipped` |
-| CI Python 3.12 / 3.13 / 3.14 | Vérifiée sur PR #335 (`944eeff`, 16/16 checks verts) : Python 3.12 / 3.13 / 3.14 à `841 passed, 1 skipped, 4 deselected`, `Excel optional extra (.xls, Python 3.12)` à `33 passed`, Secrets Scan, Quality, Import contracts, Ruff, Mypy, Tests ciblés et CodeQL tous réussis ; re-vérification CI attendue après push du correctif |
+| Suite complète | Locale Python 3.14.4 (`--extra dev`) après P2/P3 : `844 passed, 1 skipped, 4 deselected` ; tests ciblés + doctests `kadi/io` : `168 passed, 1 skipped` |
+| CI Python 3.12 / 3.13 / 3.14 | Vérifiée sur PR #335 (`ea66aba`, 16/16 checks verts) : Python 3.12 / 3.13 / 3.14 à `844 passed, 1 skipped, 4 deselected`, `Excel optional extra (.xls, Python 3.12)` à `33 passed`, Secrets Scan, Quality, Import contracts, Ruff, Mypy, Tests ciblés et CodeQL tous réussis ; re-vérification CI attendue après push du correctif P2/P3 |
 | Changements `pyproject.toml` / `uv.lock` | Aucun (vérifié par `git diff` et `uv lock --check`) |
 | Registre qualité | `kadi.io` maintenu à `in_progress` (`v2.0.0_io_csv_excel_json_netcdf_in_progress`) |
-| Réserves réseau ou non bloquantes | Rapportées séparément sur `944eeff` : 2 réussites et 2 timeouts 60 s sur les tests météo/hydrologie CHIRPS (tolérés par `continue-on-error`, non imputables à T5) ; envoi Codecov non bloquant sans jeton |
+| Réserves réseau ou non bloquantes | Rapportées séparément sur `ea66aba` : 2 réussites et 2 timeouts 60 s sur les tests météo/hydrologie CHIRPS (tolérés par `continue-on-error`, non imputables à T5) ; envoi Codecov non bloquant sans jeton |
 | Statut final de `kadi.io` | `in_progress` (lot T6 restant) |
 | Statut D6 | `Open` |
 

@@ -605,6 +605,18 @@ def test_write_and_read_netcdf_preserves_missing_strings_distinct_from_empty(
     assert pd.isna(reloaded.loc[2, "obj_dtype"])
     assert reloaded.loc[3, "obj_dtype"] == "Parakou"
 
+    # Explicit all-NA StringDtype column stays a NetCDF4 string variable (not float64).
+    import netCDF4
+
+    all_na_str_df = pd.DataFrame(
+        {"all_na_str": pd.Series([pd.NA, pd.NA], dtype="string")}
+    )
+    out_all_na = write_netcdf(all_na_str_df, tmp_path / "all_na_str.nc")
+    with netCDF4.Dataset(out_all_na) as nc_handle:
+        assert nc_handle.variables["all_na_str"].dtype is str
+    reloaded_all_na = read_netcdf(out_all_na)
+    assert bool(reloaded_all_na["all_na_str"].isna().all())
+
 
 @pytest.mark.unit
 @pytest.mark.requirement("FR-IO-30")
@@ -642,6 +654,15 @@ def test_write_and_read_netcdf_preserves_nullable_int64_and_uint64_above_2_53(
     )
     with pytest.raises(DataError):
         write_netcdf(full_i8, tmp_path / "exhausted_i8.nc")
+
+    # Exact gap search finds a free sentinel even when > 1024 values occupy both ends.
+    occupied_edges = [*range(-32768, -32768 + 1500), *range(32767 - 1500, 32768), pd.NA]
+    wide_i16 = pd.DataFrame({"edge_heavy": pd.Series(occupied_edges, dtype="Int16")})
+    out_i16 = write_netcdf(wide_i16, tmp_path / "edge_heavy_i16.nc")
+    reloaded_i16 = read_netcdf(out_i16)
+    assert int(reloaded_i16["edge_heavy"].isna().sum()) == 1
+    assert int(reloaded_i16["edge_heavy"].iloc[0]) == -32768
+    assert int(reloaded_i16["edge_heavy"].iloc[-2]) == 32767
 
 
 @pytest.mark.unit
