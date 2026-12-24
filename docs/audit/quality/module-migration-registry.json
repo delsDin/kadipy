@@ -233,7 +233,7 @@
         "ruff_errors": 0,
         "ruff_format_files_to_reformat": 0,
         "mypy_strict_status": "passing",
-        "functional_status": "v2.0.0_io_csv_in_progress"
+        "functional_status": "v2.0.0_io_csv_excel_in_progress"
       }
     },
     "kadi.kidas": {

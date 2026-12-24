@@ -31,10 +31,11 @@ class _CustomPath:
 @pytest.mark.unit
 @pytest.mark.requirement("CC-11")
 def test_io_progressive_exports_and_explicit_signatures() -> None:
-    """kadi.io exposes only delivered v2 CSV symbols with explicit signatures."""
-    assert kadi.io.__all__ == ["read_csv", "write_csv"]
+    """kadi.io exposes delivered v2 CSV symbols with explicit signatures."""
+    assert "read_csv" in kadi.io.__all__
+    assert "write_csv" in kadi.io.__all__
     assert not hasattr(kadi.io, "CSVSource")
-    assert not hasattr(kadi.io, "read_excel")
+    assert not hasattr(kadi.io, "read_json")
 
     for fn in (read_csv, write_csv):
         sig = inspect.signature(fn)

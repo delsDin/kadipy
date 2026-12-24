@@ -27,10 +27,19 @@ def test_root_exports_new_names() -> None:
 
 
 def test_io_module_progressive_exports() -> None:
-    """Verify ``kadi.io`` exposes only delivered v2 CSV functions and no v1 sources."""
-    assert kadi.io.__all__ == ["read_csv", "write_csv"]
+    """Verify ``kadi.io`` exposes only delivered v2 CSV + Excel functions and no v1 sources."""
+    assert kadi.io.__all__ == [
+        "list_sheets",
+        "read_csv",
+        "read_excel",
+        "write_csv",
+        "write_excel",
+    ]
+    assert callable(kadi.io.list_sheets)
     assert callable(kadi.io.read_csv)
+    assert callable(kadi.io.read_excel)
     assert callable(kadi.io.write_csv)
+    assert callable(kadi.io.write_excel)
 
     for removed_v1_symbol in (
         "Source",
@@ -45,19 +54,28 @@ def test_io_module_progressive_exports() -> None:
 
 
 def test_root_io_functions_match_delivered_v2_surface(tmp_path) -> None:
-    """Verify delivered v2 CSV helpers are re-exported at root and work end-to-end."""
+    """Verify delivered v2 CSV and Excel helpers are re-exported at root."""
+    assert kadi.list_sheets is kadi.io.list_sheets
     assert kadi.read_csv is kadi.io.read_csv
+    assert kadi.read_excel is kadi.io.read_excel
     assert kadi.write_csv is kadi.io.write_csv
+    assert kadi.write_excel is kadi.io.write_excel
 
     data = pd.DataFrame({"crop": ["maize", "rice"], "yield_t_ha": [2.5, 3.8]})
     csv_file = tmp_path / "root_roundtrip.csv"
+    written_csv = kadi.write_csv(data, csv_file)
+    assert written_csv == csv_file.resolve()
+    reloaded_csv = kadi.read_csv(written_csv)
+    assert list(reloaded_csv.columns) == ["crop", "yield_t_ha"]
+    assert len(reloaded_csv) == 2
 
-    written = kadi.write_csv(data, csv_file)
-    assert written == csv_file.resolve()
-
-    reloaded = kadi.read_csv(written)
-    assert list(reloaded.columns) == ["crop", "yield_t_ha"]
-    assert len(reloaded) == 2
+    xlsx_file = tmp_path / "root_roundtrip.xlsx"
+    written_xlsx = kadi.write_excel(data, xlsx_file, sheet="Yields")
+    assert written_xlsx == xlsx_file.resolve()
+    assert kadi.list_sheets(written_xlsx) == ("Yields",)
+    reloaded_xlsx = kadi.read_excel(written_xlsx, sheet="Yields")
+    assert list(reloaded_xlsx.columns) == ["crop", "yield_t_ha"]
+    assert len(reloaded_xlsx) == 2
 
 
 def test_removed_io_deprecated_aliases_raise_attribute_error() -> None:

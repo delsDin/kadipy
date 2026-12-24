@@ -48,8 +48,11 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "Cache": ("kadi.kidas", "Cache"),
     "Pipeline": ("kadi.kidas", "Pipeline"),
     # v2 I/O helpers exposed progressively from kadi.io
+    "list_sheets": ("kadi.io", "list_sheets"),
     "read_csv": ("kadi.io", "read_csv"),
+    "read_excel": ("kadi.io", "read_excel"),
     "write_csv": ("kadi.io", "write_csv"),
+    "write_excel": ("kadi.io", "write_excel"),
 }
 
 # ------------------------------------------------------------------
@@ -71,8 +74,11 @@ __all__ = [
     "Cache",
     "Pipeline",
     # v2 I/O helpers
+    "list_sheets",
     "read_csv",
+    "read_excel",
     "write_csv",
+    "write_excel",
 ]
 
 
