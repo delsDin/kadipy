@@ -262,7 +262,7 @@ def write_json(
   - Supported cell values: missing values (`None`, `NaN`, `pd.NA`, `pd.NaT`) serialize to JSON `null`; finite `bool`, `int`, `float`, `str`, NumPy scalars, `date`/`datetime`/`pd.Timestamp` (ISO 8601), `list`, and `dict` serialize deterministically; non-finite floats (`+inf`, `-inf`) and unsupported arbitrary Python objects raise `DataError` (strict RFC 8259 output, zero permissive `default_handler`).
   - Serializes completely in memory as UTF-8 without BOM (`ensure_ascii=False`) before writing atomically via a temporary file in the destination directory and `os.replace`, does not mutate `data`, creates parent directories only when `create_parents=True` (raising `SourceUnavailableError` if missing when `False`), and returns `Path(path).resolve()`.
 
-### 3.4 `kadi.io.netcdf` (`FR-IO-30` to `FR-IO-33`, `ADR-0009`)
+### 3.4 `kadi.io.netcdf` (`FR-IO-30` to `FR-IO-33`, `CC-07`, `CC-12`, `CC-14`, `ADR-0009`)
 
 ```python
 def read_netcdf(
@@ -284,10 +284,33 @@ def write_netcdf(
 ) -> Path: ...
 ```
 
-- **Lazy dependency guard (`FR-IO-30`, `ADR-0009`):** `xarray` and `netCDF4` are imported lazily inside functions. If unavailable, raises `ConfigurationError(..., key="xarray", extra="geospatial")` (or `key="netCDF4"`).
-- **Tabular return (`FR-IO-31`):** `read_netcdf` always returns a flat tabular `pd.DataFrame` with coordinate dimensions materialized as explicit columns, closing the underlying dataset before returning.
-- **Spatial slicing (`FR-IO-32`):** `lat_bounds=(min_lat, max_lat)` and `lon_bounds=(min_lon, max_lon)` validate `min <= max` (`ValidationError`) and handle both ascending and descending coordinate axes transparently.
-- **Temporal slicing (`FR-IO-33`, `CC-12`):** `time_bounds=(start, end)` accepts ISO 8601 strings, `date`, or `datetime` normalized to UTC, validating `start <= end`.
+- **Path, extension, engine, and lazy dependency guard (`FR-IO-30`, `CC-07`, `ADR-0009`):**
+  - `read_netcdf` and `write_netcdf` accept `.nc` and `.netcdf` paths (case-insensitive; any other suffix or blank path raises `ValidationError(argument="path")`).
+  - `xarray` and `netCDF4` are imported lazily only inside `read_netcdf` / `write_netcdf` (zero eager import on `import kadi`, `kadi.io`, or `kadi.io.netcdf`). If `xarray` is unavailable, raises `ConfigurationError(..., key="xarray", extra="geospatial")`; if `netCDF4` is unavailable, raises `ConfigurationError(..., key="netCDF4", extra="geospatial")`.
+  - Both reading and writing explicitly use `engine="netcdf4"` (no silent fallback to another backend).
+  - Missing files, directory paths, or OS read/write errors raise `SourceUnavailableError(source=str(path))`. Corrupted files or incompatible dataset structures raise `DataError`.
+- **Variable selection and tabular return (`FR-IO-31`):**
+  - When `variable=None`, all data variables in the dataset are preserved in the returned `DataFrame` (never silently selecting only the first variable). A dataset with zero data variables raises `DataError`.
+  - When `variable` is provided, it must be a non-empty `str` naming an existing data variable in the dataset (`ValidationError(argument="variable")` otherwise).
+  - The dataset is opened in a context manager guaranteeing closure on both success and error; all data are materialized in memory into an independent `pd.DataFrame` with dimension/coordinate columns followed by selected data variables, a fresh `RangeIndex(0, n)`, verbatim source column names, and preserved missing values. Name collisions between dimensions/coordinates and data variables raise `DataError`.
+  - No implicit regional bounding box (such as Benin) is applied when `lat_bounds`/`lon_bounds` are `None`.
+- **Spatial slicing (`FR-IO-32`):**
+  - `lat_bounds=(min_lat, max_lat)` and `lon_bounds=(min_lon, max_lon)` must be 2-element tuples/sequences of finite non-boolean numbers with `min <= max` (`ValidationError(argument="lat_bounds" | "lon_bounds")` otherwise).
+  - Unambiguous geographic WGS84 coordinate aliases (case-insensitive exact match): `("lat", "latitude")` for latitude and `("lon", "longitude")` for longitude (projected `x`/`y` axes are not inferred as WGS84). Presence of multiple matching aliases raises `DataError`.
+  - Spatial coordinates are required only when the corresponding bound is supplied; missing, multidimensional (`ndim != 1`), or non-strictly-monotonic (including repeated values) axes raise `DataError`.
+  - Selection is **inclusive** at both endpoints (`[min, max]`), supports both strictly ascending and strictly descending axes transparently without reordering the source axis, and returns an empty `DataFrame` with expected columns and `RangeIndex(0)` when no points match.
+- **Temporal slicing (`FR-IO-33`, `CC-12`):**
+  - `time_bounds=(start, end)` must be a 2-element pair of valid `DateInput` values (`str` ISO 8601, `date`, or `datetime`) normalized to UTC (naive dates/datetimes interpreted as UTC; tz-aware converted to UTC) with `start <= end` (`ValidationError(argument="time_bounds")` otherwise).
+  - Locates the exact case-insensitive `"time"` coordinate (missing or non-1D/non-monotonic when `time_bounds` is supplied raises `DataError`).
+  - Supports UTC-compatible `datetime64` axes with **inclusive** selection preserving source order (empty `DataFrame` with expected columns when out of range). Non-Gregorian `cftime` calendars that cannot be converted losslessly to UTC raise `DataError`.
+- **Writing (`FR-IO-30`, `CC-14`):**
+  - Validates `isinstance(data, pd.DataFrame)` (`ValidationError(argument="data")`), `.nc`/`.netcdf` `path` (`ValidationError(argument="path")`), `index_cols` (`None` or non-empty sequence of distinct existing column names, rejecting bare `str`/`bytes` and requiring at least one remaining data column; `ValidationError(argument="index_cols")`), and boolean `create_parents` (`ValidationError(argument="create_parents")`) before touching the filesystem.
+  - Rejects empty-column DataFrames (`len(data.columns) == 0`), duplicate or non-string/empty column names, and unsupported Python objects in `object` columns (such as `dict`, `list`, arbitrary instances, or mixed types; zero silent `astype(str)`) with `DataError`. Zero-row DataFrames with valid typed columns write a valid 0-length NetCDF dataset.
+  - Dimension model:
+    - `index_cols=None`: creates an explicit `"row"` dimension (`0..n-1`, ignoring any pandas `Index`) and writes every DataFrame column as a data variable over `("row",)`. A DataFrame already containing a column named `"row"` raises `DataError` to prevent collision.
+    - `index_cols=(...)`: turns the listed columns into Dataset dimensions/coordinates and remaining columns into data variables; duplicate coordinate tuples across `index_cols` raise `DataError`.
+  - Supported dtypes: integer/unsigned/float/boolean/string/`datetime64` (tz-aware datetimes normalized to UTC, naive treated as UTC; missing values preserved via floating/NaT/fill semantics).
+  - Writes atomically to a temporary `.nc` file in `path.parent` using `engine="netcdf4"`, closes the backend before `os.replace`, cleans up the temporary file unconditionally on failure, preserves any existing target file on error, never mutates `data`, creates parents only when `create_parents=True` (else `SourceUnavailableError`), and returns `Path(path).resolve()`. Semantic round-trip equality (dimensions, coordinates, variables, values) is guaranteed rather than HDF5 byte-for-byte identity.
 
 ### 3.5 `kadi.io.api` (`FR-IO-40` to `FR-IO-43`, `ADR-0007`)
 

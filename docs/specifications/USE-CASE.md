@@ -314,7 +314,7 @@
 5. Il génère la matrice de traçabilité ; aucune exigence n'est orpheline.
 
 **Scénarios alternatifs**
-- **A1 — Extra absent** : sans l'extra `geo`, l'import du paquet réussit et les fonctions concernées lèvent `ConfigurationError` avec le nom de l'extra (FR-IO-30, FR-WE-13).
+- **A1 — Extra absent** : sans l'extra requis (`geospatial` en Phase 3 conformément à `ADR-0009` ; renommage éventuel en `geo` reporté à la décision `D6`), l'import du paquet réussit et les fonctions concernées lèvent `ConfigurationError` avec le nom de l'extra (FR-IO-30, FR-WE-13).
 
 **Cas d'erreur**
 - **UC-E9-a — Écart de sortie** : la release est bloquée ; une demande de changement est nécessaire pour accepter l'écart (plan, section 10.4).

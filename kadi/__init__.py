@@ -52,9 +52,11 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "read_csv": ("kadi.io", "read_csv"),
     "read_excel": ("kadi.io", "read_excel"),
     "read_json": ("kadi.io", "read_json"),
+    "read_netcdf": ("kadi.io", "read_netcdf"),
     "write_csv": ("kadi.io", "write_csv"),
     "write_excel": ("kadi.io", "write_excel"),
     "write_json": ("kadi.io", "write_json"),
+    "write_netcdf": ("kadi.io", "write_netcdf"),
 }
 
 # ------------------------------------------------------------------
@@ -80,9 +82,11 @@ __all__ = [
     "read_csv",
     "read_excel",
     "read_json",
+    "read_netcdf",
     "write_csv",
     "write_excel",
     "write_json",
+    "write_netcdf",
 ]
 
 
