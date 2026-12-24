@@ -8,7 +8,7 @@
 | Branche de travail proposée | `feat/io-api` |
 | Phase | 3 — `kadi.io` et `kadi.processing` |
 | Tâche | T6 — `kadi.io.api` et façade générique de `kadi.io` |
-| Statut du document | Implémentation locale validée (prêt pour revue et vérification CI sur PR `feat/io-api`) |
+| Statut du document | Clôturé localement et CI verte (16/16 check runs sur `48cf48e`, PR #336 prête pour fusion) |
 | Baseline de préparation | `061cfc34d9d4b07c8ba39bd1a96d30351f505f70` — commit de fusion de la PR #335 dans `refactor/v2.0.0`, le 24 décembre 2026 |
 | Environnement de référence | `.kadi_venv` |
 | Plan parent | `docs/process/phase-3/01-plan-implementation-io-processing.md` |
@@ -767,20 +767,20 @@ T6 ne peut être déclaré terminé que si toutes les conditions suivantes sont 
 
 ---
 
-## 12. Fiche de clôture T6 (résultats locaux vérifiés ; CI à compléter après push)
+## 12. Fiche de clôture T6 (résultats vérifiés)
 
 | Élément | Résultat réel |
 |---|---|
 | SHA de base T6 | `061cfc34d9d4b07c8ba39bd1a96d30351f505f70` (`refactor/v2.0.0`) |
-| Branche et SHA final T6 | `feat/io-api` (commit initial `34acc87`, suivi du commit correctif PR #336 ; CI à confirmer sur le SHA final) |
+| Branche et SHA de code vérifié | `feat/io-api` : `34acc87` (implémentation initiale) -> `18f451c` (3 correctifs de revue) -> `48cf48e` (retrait `UnicodeEncodeError` redondant), suivi du présent commit de synchronisation documentaire |
 | PR T6 | PR #336 (`https://github.com/delsDin/kadipy/pull/336`, `feat/io-api` -> `refactor/v2.0.0`) |
-| Clarifications de `io-contracts.md` | Ratifiées et inscrites dans §§3.5 et 3.6 |
+| Clarifications de `io-contracts.md` | Ratifiées et inscrites dans §§3.5 et 3.6 (incluant la validation explicite de `client` fourni dans `ping` quel que soit le type de source) |
 | ADR-0007 | Synchronisé avec `_JsonValue` sur `HttpRequester.post` (statut `Accepted` et Option A conservés) |
 | `read_api` / `write_api` | Livrés dans `kadi/io/api.py` (`__all__` strict à 4 symboles, import interne limité à `kadi.errors` et `kadi.io.json`, normalisation `Content-Type` sur JSON invalide y compris `HttpResponse.json()`, garde `urlsplit` `ValueError -> ValidationError`) |
 | Conformité `HttpClient` / `HttpRequester` | Vérifiée par `mypy --strict tests/unit/io/test_api_client_conformance.py` (0 erreur) et 5 tests runtime sur transport en mémoire (incluant corps JSON invalide avec `Content-Type` conservé) |
 | `write` | Livré dans `kadi/io/__init__.py` (dispatch par extension / URL HTTPS, rejet contradictions, `.xls` read-only préservé, rejet `index=True` hors CSV/Excel et options API sur local) |
 | `info` | Livré dans `kadi/io/__init__.py` (`IOInfo` `frozen=True, slots=True`, streaming CSV à mémoire bornée vérifié via `tracemalloc`, `.xlsx` read-only, `.xls` paresseux, NetCDF sans `.load()`) |
-| `ping` | Livré dans `kadi/io/__init__.py` (local non levant, validation systématique de `client` si fourni, HTTPS via `GET` sans `expected_content_type`, URL malformée et non-HTTPS retournant `False` sans requête réseau) |
+| `ping` | Livré dans `kadi/io/__init__.py` (local non levant, validation systématique de `client` si fourni pour tout type de source, HTTPS via `GET` sans `expected_content_type`, URL malformée et non-HTTPS retournant `False` sans requête réseau) |
 | Exports `kadi.io` | 19 symboles exacts conformes à `io-contracts.md` §1.2 |
 | Exports racine `kadi` | 14 fonctions I/O en résolution paresseuse PEP 562 (ajout de `info`, `ping`, `read_api`, `write`, `write_api`) |
 | Tests unitaires | `test_api.py` (85), `test_api_client_conformance.py` (5), `test_dispatch.py` (11) |
@@ -792,11 +792,11 @@ T6 ne peut être déclaré terminé que si toutes les conditions suivantes sont 
 | Ruff / format | `ruff check`, `ruff format --check` (27 fichiers) et `C901 <= 10` : 0 erreur |
 | Mypy strict | `mypy kadi/io`, `mypy --strict kadi/io` (6 fichiers) et `mypy --strict tests/unit/io/test_api_client_conformance.py` (1 fichier) : 0 erreur |
 | Import-linter | 51 fichiers analysés, 105 dépendances, 4/4 contrats conservés |
-| CI Python 3.12 / 3.13 / 3.14 | Sur `34acc87` : `957 passed, 1 skipped, 4 deselected` par version et `33 passed` sur `tests-xls` ; nouveau run déclenché sur le commit correctif |
-| Secrets Scan / Quality / CodeQL | Sur `34acc87` : Secrets Scan, Import contracts, Ruff, Mypy, Tests targeted, `quality-gate` verts (CodeQL non observé sur `34acc87`) ; nouveau run déclenché sur le commit correctif |
+| CI Python 3.12 / 3.13 / 3.14 | Vérifiée sur `48cf48e` (`completed` / `success` sur Python 3.12, 3.13, 3.14 et `Excel optional extra (.xls, Python 3.12)` ; `959 passed, 1 skipped, 4 deselected` et `33 passed` sur `.xls` relevés sur `18f451c`, code identique hors retrait de `UnicodeEncodeError` redondant) |
+| Secrets Scan / Quality / CodeQL | Vérifiés 16/16 `completed` / `success` sur `48cf48e` (`Gitleaks secret scan`, `Detect quality scope`, `Import contracts`, `Ruff targeted`, `Mypy targeted`, `Tests targeted`, `quality-gate`, `CodeQL`, `Analyze (python)`, `Analyze (actions)`) |
 | `pyproject.toml` / `uv.lock` | Inchangés (`uv lock --check` : 93 paquets) |
 | Registre qualité | `kadi.io` promu à `quality_validated` (approuvé par le mainteneur ; jamais `integrated` par simple clôture T6) |
-| Réserves réseau / non bloquantes | Tests `.xls` skippés localement sans extra `xls` (vérifiés par le job CI dédié `tests-xls`) ; `Tests d'intégration (réseau réel)` non bloquant |
+| Réserves réseau / non bloquantes | `Global quality advisory (kadi/)` et `Tests d'intégration (réseau réel)` distingués séparément (`continue-on-error` ; timeouts/403 CHIRPS préexistants hors périmètre T6) ; tests `.xls` skippés localement sans extra `xls` mais vérifiés par le job CI dédié `tests-xls` |
 | Statut final de `kadi.io` | `quality_validated` |
 
 ---

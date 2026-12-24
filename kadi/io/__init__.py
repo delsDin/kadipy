@@ -822,7 +822,9 @@ def ping(
 
     Raises:
         ValidationError: If ``source`` is blank, ``token`` or ``timeout_s`` is
-            invalid, or ``client`` is missing/invalid for an HTTPS URL.
+            invalid, a supplied ``client`` does not implement a callable ``get``
+            method (for any source kind), or ``client`` is omitted for an HTTPS
+            URL.
 
     Example:
         >>> import tempfile
