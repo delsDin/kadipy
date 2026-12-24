@@ -239,9 +239,28 @@ def write_json(
 ) -> Path: ...
 ```
 
-- **Root validation (`FR-IO-20`, `FR-IO-23`):** accepts a JSON list of objects or a single JSON object (converted to a 1-row `DataFrame`). Any scalar root (`int`, `float`, `str`, `bool`, `null`) raises `ValidationError(argument="path")` (or `DataError` for malformed JSON syntax).
-- **Flattening (`FR-IO-21`):** when `flatten=True`, nested dictionaries are flattened using dotted notation (`location.lat`); nested lists remain values unless explicitly structured as record containers.
-- **Writing (`FR-IO-22`):** accepts `orient` in `{"records", "index", "columns", "values"}` only (`ValidationError(argument="orient")` otherwise), writes UTF-8 JSON, and returns `Path`.
+- **Path, extension, encoding, and strict RFC 8259 parsing (`FR-IO-20`, `CC-03`):**
+  - `read_json` and `write_json` require a non-blank `PathInput` with a `.json` extension (case-insensitive; any other extension raises `ValidationError(argument="path")`).
+  - `read_json` decodes strictly as UTF-8 (no `errors="replace"` fallback); invalid UTF-8 bytes, empty files, malformed JSON syntax, non-standard JSON constants (`NaN`, `Infinity`, `-Infinity`), or duplicate keys within the same JSON object raise `DataError`.
+  - Missing files, directory paths, or OS read/write errors raise `SourceUnavailableError(source=str(path))`.
+- **Root validation and tabular structure (`FR-IO-20`, `FR-IO-23`):**
+  - Any scalar JSON root (`int`, `float`, `str`, `bool`, `null`) raises `ValidationError(argument="path")`.
+  - A single JSON object root is treated as a 1-row `DataFrame` (`RangeIndex(0, 1)`); an empty object `{}` returns a 1-row, 0-column `DataFrame`.
+  - A JSON array root must contain exclusively JSON objects (`dict`); an empty array `[]` returns a 0-row, 0-column `DataFrame` (`RangeIndex(0)`). Any array root containing a non-object element (scalar, `null`, or nested array) raises `DataError`.
+  - Missing keys across records produce missing values in the resulting `DataFrame`, with column order determined by first appearance across records; JSON `null` maps to missing values while `""`, whitespace strings, and sentinels (`"N/A"`, `"unknown"`, `-999`) are preserved verbatim per `dataframe-contracts.md` §2.4.
+- **Flattening (`FR-IO-21`):**
+  - `flatten` must be a `bool` (`ValidationError(argument="flatten")` otherwise); `sep` must be a non-empty `str` (`sep != ""`, multi-character separators allowed; `ValidationError(argument="sep")` otherwise).
+  - When `flatten=True`, nested non-empty dictionaries are flattened recursively using `sep` without modifying source keys; nested lists (including lists of dictionaries) remain atomic cell values and are never exploded into indexed columns or extra rows; empty nested dictionaries (`{}`) are preserved as `{}` cells without silent omission.
+  - When `flatten=False`, nested dictionaries are preserved verbatim as cell objects (no implicit `pd.json_normalize`).
+  - If two distinct paths flatten to the same column name (for example, literal key `"a.b"` and nested path `a -> b`), `read_json` raises `DataError` (zero silent overwrite).
+- **Writing (`FR-IO-22`, `CC-14`):**
+  - Validates `isinstance(data, pd.DataFrame)` (`ValidationError(argument="data")`), `.json` `path` (`ValidationError(argument="path")`), `orient` in `{"records", "index", "columns", "values"}` (`ValidationError(argument="orient")`), `indent` as `None` or a non-boolean `int >= 0` (`ValidationError(argument="indent")`), and `create_parents` as `bool` (`ValidationError(argument="create_parents")`) before touching the filesystem.
+  - Label representation and collision checks by orientation:
+    - `records`: omits the DataFrame index; duplicate column names or column names colliding after `str(label)` conversion raise `DataError`.
+    - `index` and `columns`: encode row/column labels as JSON object string keys; duplicate labels or collisions after `str(label)` conversion (for example, `1` and `"1"`) on either columns or index raise `DataError`.
+    - `values`: omits both index and column labels, so duplicate labels are permitted.
+  - Supported cell values: missing values (`None`, `NaN`, `pd.NA`, `pd.NaT`) serialize to JSON `null`; finite `bool`, `int`, `float`, `str`, NumPy scalars, `date`/`datetime`/`pd.Timestamp` (ISO 8601), `list`, and `dict` serialize deterministically; non-finite floats (`+inf`, `-inf`) and unsupported arbitrary Python objects raise `DataError` (strict RFC 8259 output, zero permissive `default_handler`).
+  - Serializes completely in memory as UTF-8 without BOM (`ensure_ascii=False`) before writing atomically via a temporary file in the destination directory and `os.replace`, does not mutate `data`, creates parent directories only when `create_parents=True` (raising `SourceUnavailableError` if missing when `False`), and returns `Path(path).resolve()`.
 
 ### 3.4 `kadi.io.netcdf` (`FR-IO-30` to `FR-IO-33`, `ADR-0009`)
 
