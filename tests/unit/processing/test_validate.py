@@ -934,3 +934,37 @@ def test_unhashable_numpy_arrays_are_compared_safely_in_reference_and_score() ->
     )
     qs = score(arr_df)
     assert 0.0 <= qs.overall <= 1.0
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-DA-24")
+@pytest.mark.requirement("FR-DA-25")
+def test_object_numpy_arrays_containing_pd_na_do_not_raise_in_reference_or_score() -> (
+    None
+):
+    """Object NumPy arrays containing pd.NA are compared safely without TypeError."""
+    arr_na = np.array([pd.NA], dtype=object)
+    arr_pair = np.array([1, pd.NA], dtype=object)
+    arr_other = np.array([1, 2], dtype=object)
+    df = pd.DataFrame(
+        {"values": pd.Series([arr_na, arr_pair, arr_other], dtype="object")}
+    )
+
+    res_match = check_reference(
+        df,
+        column="values",
+        allowed_values=[arr_na.copy(), arr_pair.copy()],
+    )
+    assert res_match.passed is False
+    assert res_match.failing_rows == (2,)
+
+    res_int_mismatch = check_reference(
+        df,
+        column="values",
+        allowed_values=[np.array([1], dtype="int64")],
+    )
+    assert res_int_mismatch.passed is False
+    assert res_int_mismatch.failing_rows == (0, 1, 2)
+
+    qs = score(df)
+    assert 0.0 <= qs.overall <= 1.0

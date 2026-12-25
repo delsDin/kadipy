@@ -494,14 +494,34 @@ def _partition_allowed_values(
     return (allowed_bools, allowed_hashable, allowed_unhashable)
 
 
+def _arrays_equal(
+    left: np.ndarray[Any, Any],
+    right: np.ndarray[Any, Any],
+) -> bool:
+    """Compare two NumPy arrays safely, including object arrays containing ``pd.NA``."""
+    if left.shape != right.shape:
+        return False
+    if left.dtype != object and right.dtype != object:
+        try:
+            return bool(np.array_equal(left, right))
+        except (TypeError, ValueError):
+            return False
+    return all(
+        _values_equal(item_a, item_b)
+        for item_a, item_b in zip(left.flat, right.flat, strict=True)
+    )
+
+
 def _values_equal(left: object, right: object) -> bool:
-    """Safely compare two arbitrary values without NumPy array truth-value errors."""
+    """Safely compare two arbitrary values without NumPy or ``pd.NA`` truth-value errors."""
+    if left is pd.NA or right is pd.NA:
+        return left is pd.NA and right is pd.NA
     if isinstance(left, (bool, np.bool_)) != isinstance(right, (bool, np.bool_)):
         return False
     if isinstance(left, np.ndarray) or isinstance(right, np.ndarray):
         if not (isinstance(left, np.ndarray) and isinstance(right, np.ndarray)):
             return False
-        return bool(np.array_equal(left, right))
+        return _arrays_equal(left, right)
     try:
         result = left == right
     except (TypeError, ValueError):
