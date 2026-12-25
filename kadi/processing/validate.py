@@ -503,7 +503,7 @@ def _arrays_equal(
         return False
     if left.dtype != object and right.dtype != object:
         try:
-            return bool(np.array_equal(left, right))
+            return np.array_equal(left, right)
         except (TypeError, ValueError):
             return False
     return all(
@@ -527,7 +527,7 @@ def _values_equal(left: object, right: object) -> bool:
     except (TypeError, ValueError):
         return False
     if isinstance(result, (bool, np.bool_)):
-        return bool(result)
+        return result
     return False
 
 
@@ -598,8 +598,37 @@ def _rows_equal(row_a: tuple[object, ...], row_b: tuple[object, ...]) -> bool:
     return True
 
 
+def _has_ndarray_object_column(df: pd.DataFrame) -> bool:
+    """Return ``True`` if any ``object`` column contains a ``numpy.ndarray``."""
+    for col_idx in range(len(df.columns)):
+        series = df.iloc[:, col_idx]
+        if pd.api.types.is_object_dtype(series.dtype) and any(
+            isinstance(val, np.ndarray) for val in series.tolist()
+        ):
+            return True
+    return False
+
+
+def _count_duplicated_rows_by_value(df: pd.DataFrame) -> int:
+    """Count duplicated rows (``keep='first'``) using safe value-based equality."""
+    rows = [
+        tuple(df.iloc[row_idx, col_idx] for col_idx in range(len(df.columns)))
+        for row_idx in range(len(df))
+    ]
+    seen: list[tuple[object, ...]] = []
+    duplicates = 0
+    for row in rows:
+        if any(_rows_equal(row, prev) for prev in seen):
+            duplicates += 1
+        else:
+            seen.append(row)
+    return duplicates
+
+
 def _count_duplicated_rows(df: pd.DataFrame) -> int:
     """Count duplicated rows (``keep='first'``), handling duplicate labels and unhashables."""
+    if _has_ndarray_object_column(df):
+        return _count_duplicated_rows_by_value(df)
     target = (
         df.set_axis(range(len(df.columns)), axis="columns")
         if df.columns.has_duplicates
@@ -608,18 +637,7 @@ def _count_duplicated_rows(df: pd.DataFrame) -> int:
     try:
         return int(target.duplicated().sum())
     except TypeError:
-        rows = [
-            tuple(df.iloc[row_idx, col_idx] for col_idx in range(len(df.columns)))
-            for row_idx in range(len(df))
-        ]
-        seen: list[tuple[object, ...]] = []
-        duplicates = 0
-        for row in rows:
-            if any(_rows_equal(row, prev) for prev in seen):
-                duplicates += 1
-            else:
-                seen.append(row)
-        return duplicates
+        return _count_duplicated_rows_by_value(df)
 
 
 def _compute_standalone_accuracy(df: pd.DataFrame) -> float:

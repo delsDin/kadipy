@@ -923,7 +923,7 @@ def test_unhashable_numpy_arrays_are_compared_safely_in_reference_and_score() ->
     res_list = check_reference(df, column="vec", allowed_values=[[1, 2]])
     assert res_list.failing_rows == (0, 1, 2)
 
-    # Standalone score on a DataFrame with multi-element NumPy arrays stays safe
+    # Standalone score on a DataFrame with multi-element NumPy arrays detects exact duplicates
     arr_df = pd.DataFrame(
         {
             "vec": pd.Series(
@@ -933,7 +933,9 @@ def test_unhashable_numpy_arrays_are_compared_safely_in_reference_and_score() ->
         }
     )
     qs = score(arr_df)
-    assert 0.0 <= qs.overall <= 1.0
+    # 1 duplicate out of 3 rows -> consistency = 2/3
+    assert qs.consistency == pytest.approx(2 / 3)
+    assert qs.overall == pytest.approx(0.40 * 1.0 + 0.35 * (2 / 3) + 0.25 * 1.0)
 
 
 @pytest.mark.unit
@@ -942,7 +944,7 @@ def test_unhashable_numpy_arrays_are_compared_safely_in_reference_and_score() ->
 def test_object_numpy_arrays_containing_pd_na_do_not_raise_in_reference_or_score() -> (
     None
 ):
-    """Object NumPy arrays containing pd.NA are compared safely without TypeError."""
+    """Object NumPy arrays containing pd.NA are compared safely and deduplicated accurately."""
     arr_na = np.array([pd.NA], dtype=object)
     arr_pair = np.array([1, pd.NA], dtype=object)
     arr_other = np.array([1, 2], dtype=object)
@@ -966,5 +968,21 @@ def test_object_numpy_arrays_containing_pd_na_do_not_raise_in_reference_or_score
     assert res_int_mismatch.passed is False
     assert res_int_mismatch.failing_rows == (0, 1, 2)
 
-    qs = score(df)
-    assert 0.0 <= qs.overall <= 1.0
+    # Two distinct rows with equal pd.NA object arrays -> exactly 1 duplicate out of 3 rows
+    dup_df = pd.DataFrame(
+        {
+            "values": pd.Series(
+                [
+                    np.array([pd.NA], dtype=object),
+                    np.array([pd.NA], dtype=object),
+                    np.array([1, pd.NA], dtype=object),
+                ],
+                dtype="object",
+            )
+        }
+    )
+    qs = score(dup_df)
+    assert qs.completeness == 1.0
+    assert qs.consistency == pytest.approx(2 / 3)
+    assert qs.accuracy == 1.0
+    assert qs.overall == pytest.approx(0.40 * 1.0 + 0.35 * (2 / 3) + 0.25 * 1.0)
