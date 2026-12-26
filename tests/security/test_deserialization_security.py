@@ -1178,22 +1178,89 @@ def _verify_lazy_exports_getattr_provenance(
             allowed_getattr_calls.update(branch_getattr_calls)
             break
 
-    # Allow the stdlib ``getattr(logging, ...)`` lookup inside ``set_verbosity``.
-    logging_mod_aliases: set[str] = {
-        name for name, mods in bindings.module_aliases.items() if mods == {"logging"}
-    }
-    for top_stmt in tree.body:
-        if isinstance(top_stmt, ast.FunctionDef) and top_stmt.name == "set_verbosity":
-            for sub_node in ast.walk(top_stmt):
-                if (
-                    isinstance(sub_node, ast.Call)
-                    and _resolve_dotted_name(sub_node.func) == ("getattr",)
-                    and len(sub_node.args) in {2, 3}
-                    and not sub_node.keywords
-                    and isinstance(sub_node.args[0], ast.Name)
-                    and sub_node.args[0].id in logging_mod_aliases
-                ):
-                    allowed_getattr_calls.add(id(sub_node))
+    # Allow ONLY the exact AST node ``getattr(logging, <level>.upper(), None)``
+    # inside a unique, undecorated top-level ``set_verbosity(level)`` when
+    # top-level ``import logging`` is never reassigned or shadowed anywhere.
+    logging_imported_top_level = any(
+        isinstance(top_node, ast.Import)
+        and any(
+            alias.name == "logging" and alias.asname is None for alias in top_node.names
+        )
+        for top_node in tree.body
+    )
+    logging_rebound = any(
+        (
+            isinstance(n, ast.Name)
+            and n.id == "logging"
+            and isinstance(n.ctx, (ast.Store, ast.Del))
+        )
+        or (
+            isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
+            and "logging" in _extract_arg_names(n.args)
+        )
+        or (
+            isinstance(n, ast.comprehension)
+            and "logging" in _extract_target_names(n.target)
+        )
+        or (isinstance(n, (ast.MatchAs, ast.MatchStar)) and n.name == "logging")
+        or (isinstance(n, ast.MatchMapping) and n.rest == "logging")
+        for n in ast.walk(tree)
+    )
+    all_set_verbosity_defs = [
+        n
+        for n in ast.walk(tree)
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and n.name == "set_verbosity"
+    ]
+    if (
+        logging_imported_top_level
+        and not logging_rebound
+        and len(all_set_verbosity_defs) == 1
+        and isinstance(all_set_verbosity_defs[0], ast.FunctionDef)
+        and all_set_verbosity_defs[0] in tree.body
+        and all_set_verbosity_defs[0].decorator_list == []
+        and len(all_set_verbosity_defs[0].args.args) == 1
+    ):
+        sv_fn = all_set_verbosity_defs[0]
+        level_param = sv_fn.args.args[0].arg
+        if level_param != "logging":
+            sv_exact_getattrs = [
+                sub_node
+                for sub_node in ast.walk(sv_fn)
+                if isinstance(sub_node, ast.Call)
+                and _resolve_dotted_name(sub_node.func) == ("getattr",)
+                and len(sub_node.args) == 3
+                and not sub_node.keywords
+                and isinstance(sub_node.args[0], ast.Name)
+                and sub_node.args[0].id == "logging"
+                and isinstance(sub_node.args[1], ast.Call)
+                and not sub_node.args[1].args
+                and not sub_node.args[1].keywords
+                and isinstance(sub_node.args[1].func, ast.Attribute)
+                and sub_node.args[1].func.attr == "upper"
+                and isinstance(sub_node.args[1].func.value, ast.Name)
+                and sub_node.args[1].func.value.id == level_param
+                and isinstance(sub_node.args[2], ast.Constant)
+                and sub_node.args[2].value is None
+            ]
+            if len(sv_exact_getattrs) == 1:
+                allowed_getattr_calls.add(id(sv_exact_getattrs[0]))
+
+    # Enforce that the single verified ``importlib.import_module(module_path)``
+    # inside ``__getattr__`` is the ONLY dynamic import call in the entire module.
+    all_module_dynamic_imports = [
+        n
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Call)
+        and (parts := _resolve_dotted_name(n.func)) is not None
+        and (
+            _is_importlib_import_module(parts, bindings)
+            or _is_builtin_dunder_import(parts, bindings)
+        )
+    ]
+    assert len(all_module_dynamic_imports) == 1 and (
+        all_module_dynamic_imports[0] is import_call
+    ), "Only the single verified importlib.import_module(module_path) call is allowed"
 
     assert guard_name_node is not None and subscript_name_node is not None, (
         f"importlib.import_module({target_var}) must directly use "
@@ -1427,18 +1494,6 @@ def _verify_lazy_exports_getattr_provenance(
                 raise AssertionError(
                     "Unverified dynamic getattr() introspection is forbidden"
                 )
-            call_parts = _resolve_dotted_name(node.func)
-            if call_parts is not None and (
-                (len(call_parts) == 1 and call_parts[0] in attrgetter_aliases)
-                or (
-                    len(call_parts) == 2
-                    and call_parts[0] in operator_mod_aliases
-                    and call_parts[1] == "attrgetter"
-                )
-            ):
-                raise AssertionError(
-                    "Reflective operator.attrgetter() call is forbidden"
-                )
             if (
                 _is_call_to_builtin(
                     node,
@@ -1483,6 +1538,21 @@ def _verify_lazy_exports_getattr_provenance(
                 raise AssertionError(
                     f"Reflective namespace attribute access '.{node.attr}' is forbidden"
                 )
+            if node.attr in {"modules", "_getframe"}:
+                base = _unwrap_named_expr(node.value)
+                if isinstance(base, ast.Call):
+                    base_parts = _resolve_dotted_name(base.func)
+                    if base_parts is not None and (
+                        _is_importlib_import_module(base_parts, bindings)
+                        or _is_builtin_dunder_import(base_parts, bindings)
+                    ):
+                        mod_targets = _extract_dynamic_import_targets(base, bindings)
+                        if mod_targets is None or "sys" in {
+                            t.split(".")[0] for t in mod_targets
+                        }:
+                            raise AssertionError(
+                                f"Chained dynamic sys.{node.attr} access is forbidden"
+                            )
             attr_parts = _resolve_dotted_name(node)
             if (
                 attr_parts is not None
@@ -2040,6 +2110,73 @@ from types import MappingProxyType
 _LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
 def tamper(module, attr):
     return attrgetter(attr)(module)
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "set_verbosity_local_logging_shadowing_via_importlib_sys",
+            """
+import importlib
+import logging
+import os
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def set_verbosity(level: str):
+    logging = importlib.import_module("sys").modules[__name__]
+    namespace = getattr(logging, os.getenv("KADI_ATTRIBUTE"))
+    namespace[os.getenv("KADI_KEY")] = {}
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "set_verbosity_local_logging_reassignment_only",
+            """
+import importlib
+import logging
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def set_verbosity(level: str):
+    logging = level
+    return getattr(logging, level.upper(), None)
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "set_verbosity_non_exact_getattr_call",
+            """
+import importlib
+import logging
+import os
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def set_verbosity(level: str):
+    return getattr(logging, os.getenv("KADI_ATTRIBUTE"))
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "chained_importlib_sys_modules_access",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+module = importlib.import_module("sys").modules[__name__]
 def __getattr__(name: str):
     if name in _LAZY_EXPORTS:
         module_path, attr_name = _LAZY_EXPORTS[name]
