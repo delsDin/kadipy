@@ -49,7 +49,7 @@ Notes:
 
 ### 2.4 Missing Value Semantics
 
-- KadiPy treats Python `None`, `float("nan")`, `np.nan`, `pd.NA`, and `pd.NaT` as missing values (`pd.isna(v)` is `True`).
+- KadiPy treats Python `None`, `float("nan")`, `np.nan`, `pd.NA`, `pd.NaT` (including `np.datetime64("NaT")` and `np.timedelta64("NaT")`), and complex scalars with a `NaN` real or imaginary component as missing values (`pd.isna(v)` is `True`).
 - Empty strings `""` and whitespace-only strings `"   "` are NOT implicitly converted to missing values by readers or validators unless explicitly cleaned; `check_schema` treats `""` as `"str"`, and `check_reference` treats `""` as a non-null value.
 - Sentinel values such as `-999`, `"N/A"`, or `"unknown"` are NEVER treated as missing silently.
 - **`drop_outliers` (`FR-DA-07`):** missing values MUST NEVER be classified as outliers and MUST always stay in `OutlierResult.cleaned`.
@@ -108,7 +108,7 @@ For a non-empty `DataFrame` (`len(df) > 0` and `len(df.columns) > 0`):
   `non_null_cells / (len(df) * len(df.columns))`.
 - **`consistency`**:
   - When `checks` is provided: if any schema check (`name == "schema"`) failed, `consistency = 0.0`; otherwise `1.0 - (len(union_failing_rows_consistency) / len(df))` across `unique` and `reference` checks (if none provided, `1.0`).
-  - When `checks is None`: `1.0 - (int(df.duplicated().sum()) / len(df))`.
+  - When `checks is None`: `1.0 - (duplicated_row_count / len(df))`, using `df.duplicated()` (`keep="first"`) on standard columns, and falling back to hash-bucketed value-based row comparison whenever an `object` column contains unhashable values or `numpy.ndarray` elements (matching arrays by shape and element values with §2.4 missing-value equivalence rather than object identity, keeping `bool` strictly distinct from numerics and never coercing `ndarray` to `list`).
 - **`accuracy`**:
   - When `checks` is provided: `1.0 - (len(union_failing_rows_accuracy) / len(df))` across `ranges` and `coordinates` checks (if none provided, `1.0`).
   - When `checks is None`: `1.0 - (non_finite_numeric_cells / total_numeric_cells)` over numeric columns (or `1.0` if no numeric columns exist).
