@@ -7,7 +7,7 @@
 | Branche cible | `refactor/v2.0.0` |
 | Phase | Phase 3 - I/O et préparation des données |
 | Lot | T9 - Normalisation et référentiels de cultures |
-| Statut du document | Plan proposé - implémentation T9 non commencée |
+| Statut du document | Implémentation T9 (périmètre générique) réalisée et validée en CI - prêt pour fusion (PR #340) |
 | Environnement de développement | `.kadi_venv` |
 | Prérequis | T7 `kadi.processing.clean` et T8 `kadi.processing.validate` intégrés |
 | Référence T8 | PR #339 fusionnée le 2026-12-26 ; merge commit `98d94f8db028e78f78e7c8a76244e90015d9f673` |
@@ -21,7 +21,7 @@
 | Décisions structurantes | `ADR-0003`, `ADR-0004`, `ADR-0006`, `ADR-0009` |
 | Portes de gouvernance | `G4` / `DE-3` pour les tables de référence ; `QU-5` pour leur maintenance |
 
-> **Règle de pilotage :** ce document planifie T9. Il ne constate aucune implémentation ni aucun test exécuté pour `normalize`. Avant de créer la branche de travail, relever le SHA réel de `refactor/v2.0.0` et vérifier qu'il contient bien le merge de T8. Ne pas modifier la branche cible directement.
+> **Règle de pilotage :** le périmètre générique de T9 (`kadi/processing/normalize.py`) a été implémenté sur la branche dédiée `feat/processing-normalize` (PR #340, base `98d94f8`) et validé en CI sur le commit `99cd5d3`. Le module `kadi/processing/crops.py` reste différé tant que `G4` / `DE-3` et `QU-5` sont ouverts. Ne pas modifier la branche cible `refactor/v2.0.0` directement.
 
 ---
 
@@ -815,7 +815,7 @@ Bilan local relevé sur `feat/processing-normalize` (`.kadi_venv`, Python 3.14.4
 | Contrôle | Résultat | Référence / preuve |
 |---|---|---|
 | SHA d'entrée de T9 | `98d94f8db028e78f78e7c8a76244e90015d9f673` | Merge PR #339 sur `refactor/v2.0.0` |
-| SHA final de la PR | En attente de commit/push/PR | Branche `feat/processing-normalize` |
+| SHA final de la PR | `99cd5d3fe9eac29029c05f37eae2be52efa4254e` (code/tests validés en CI ; mise à jour documentaire finale de ce bilan en suivi) | Branche `feat/processing-normalize`, PR #340 |
 | `uv lock --check` | Réussi (`Resolved 93 packages`) | `uv.lock` et `pyproject.toml` inchangés |
 | `lint-imports` | Réussi (`5 kept, 0 broken`) | `55 files, 111 dependencies` |
 | Ruff lint / format | Réussi (0 erreur, 15 fichiers conformes) | `kadi/processing`, `tests/*/processing` |
@@ -826,14 +826,14 @@ Bilan local relevé sur `feat/processing-normalize` (`.kadi_venv`, Python 3.14.4
 | Tests de sécurité | Réussi (4 tests : sous-processus, AST, non-fuite, isolation) | `tests/security/processing/test_normalize_security.py` |
 | Tests d'intégration UC-1 hors ligne | Réussi (1 scénario bout-en-bout hors ligne) | `tests/integration/processing/test_normalize_uc1.py` |
 | Doctests `kadi.processing` | Réussi (6 doctests dans `normalize.py`, 185 ciblés passés en `3.19s`) | `--doctest-modules kadi/processing` |
-| Suite complète Python 3.12 | En attente de CI GitHub Actions | Workflow `Tests` sur PR |
-| Suite complète Python 3.13 | En attente de CI GitHub Actions | Workflow `Tests` sur PR |
-| Suite complète Python 3.14 | Réussi localement (`1109 passed, 1 skipped, 4 deselected` en `53.40s`) | +66 tests vs baseline `98d94f8` (`1043`) |
+| Suite complète Python 3.12 | Réussi en CI (`1 109 passed, 1 skipped, 4 deselected`) | Workflow `Tests` sur `99cd5d3` (PR #340) |
+| Suite complète Python 3.13 | Réussi en CI (`1 109 passed, 1 skipped, 4 deselected`) | Workflow `Tests` sur `99cd5d3` (PR #340) |
+| Suite complète Python 3.14 | Réussi localement (`53.40s`) et en CI (`1 109 passed, 1 skipped, 4 deselected`) | +66 tests vs baseline `98d94f8` (`1 043`) |
 | Couverture lignes / branches | `97%` sur `kadi.processing` (`normalize.py` `95%`, `validate.py` `98%`, `clean.py` `99%`, `__init__.py` `100%`) | 1 244 instructions, 520 branches |
-| CI GitHub Actions | En attente de commit/push/PR | Non encore déclenchée |
+| CI GitHub Actions | `16/16` check runs terminés en `success` sur `99cd5d3` | Tous contrôles bloquants verts (`quality-gate`, Python 3.12/3.13/3.14, `.xls`, `Gitleaks`, `CodeQL`) ; le job non bloquant `Tests d'intégration (réseau réel)` a eu 2 timeouts CHIRPS externes sous `continue-on-error: true`, hors T9 |
 | État G4 / DE-3 | `open` (`crops.py` différé, aucun placeholder créé ; `ConfigurationError` sur `mapping=None` / `reference=None`) | `decision-register.md` |
 | État QU-5 | `open` | `decision-register.md` |
-| Décision de clôture | Implémenté et validé localement (périmètre générique) ; en attente de PR, CI bloquante et fusion | `kadi.processing` reste `in_progress` jusqu'à T10 |
+| Décision de clôture | Périmètre générique T9 (`normalize.py`) prêt pour fusion (PR #340) | `crops.py` différé par `G4`/`DE-3` ; `kadi.processing` reste `in_progress` jusqu'à T10 |
 
 ---
 
