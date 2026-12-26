@@ -1,5 +1,7 @@
 # kadi.kidas: Data Processing and Standardization
 
+> **Historical documentation (KadiPy v1.2.2 archive):** The `kadi.kidas` package has been removed in KadiPy `v2.0.0` (ADR-0003, ADR-0004) and replaced by `kadi.io`, `kadi.processing`, and `kadi.cache`. See `docs/migration.md` for migration instructions.
+
 The `kadi.kidas` module is the agricultural data processing pipeline of KadiPy. It handles data ingestion, cleaning, validation, and normalization from any source.
 
 **kidas** = *KadiPy Data Ingestion, Alignment and Standardization*

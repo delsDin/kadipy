@@ -57,6 +57,16 @@ class ModuleInfo:
 
 
 @dataclass(frozen=True)
+class RetiredPathInfo:
+    """Metadata for a retired legacy path under ``kadi/``."""
+
+    path: str
+    reason: str
+    replacement_modules: tuple[str, ...]
+    replacement_tests: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Registry:
     """Loaded module migration registry."""
 
@@ -64,6 +74,7 @@ class Registry:
     mypy_enforced_statuses: tuple[str, ...]
     config_trigger_paths: tuple[str, ...]
     modules: dict[str, ModuleInfo]
+    retired_paths: tuple[RetiredPathInfo, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -149,11 +160,30 @@ def load_registry(path: Path = DEFAULT_REGISTRY_PATH) -> Registry:
             status=status,
         )
 
+    raw_retired = raw.get("retired_paths", [])
+    if not isinstance(raw_retired, list):
+        raise ScopeDetectionError("Registry 'retired_paths' must be a list.")
+    retired_paths: list[RetiredPathInfo] = []
+    for item in raw_retired:
+        if not isinstance(item, dict) or not item.get("path"):
+            raise ScopeDetectionError(
+                "Each entry in 'retired_paths' must define a non-empty 'path'."
+            )
+        retired_paths.append(
+            RetiredPathInfo(
+                path=str(item["path"]),
+                reason=str(item.get("reason", "Retired legacy path.")),
+                replacement_modules=tuple(item.get("replacement_modules", ())),
+                replacement_tests=tuple(item.get("replacement_tests", ())),
+            )
+        )
+
     return Registry(
         valid_statuses=valid_statuses,
         mypy_enforced_statuses=mypy_enforced,
         config_trigger_paths=config_triggers,
         modules=modules,
+        retired_paths=tuple(retired_paths),
     )
 
 
@@ -234,6 +264,21 @@ def _find_module_for_path(path: str, registry: Registry) -> ModuleInfo | None:
     return None
 
 
+def _find_retired_path(path: str, registry: Registry) -> RetiredPathInfo | None:
+    """Find the retired legacy path rule matching ``path``, if any."""
+    for retired in registry.retired_paths:
+        if _matches_path(path, retired.path):
+            return retired
+    return None
+
+
+def _is_removal_side(change: FileChange, changed_path: str) -> bool:
+    """Return True if ``changed_path`` is being deleted or moved away."""
+    if change.status == "D":
+        return True
+    return change.old_path is not None and changed_path == change.old_path
+
+
 _V2_TEST_PREFIXES: tuple[str, ...] = (
     "tests/unit/",
     "tests/security/",
@@ -311,6 +356,20 @@ def compute_scope(
             if changed_path.startswith("kadi/") and changed_path.endswith(".py"):
                 module = _find_module_for_path(changed_path, registry)
                 if module is None:
+                    retired = _find_retired_path(changed_path, registry)
+                    if retired is not None:
+                        if not _is_removal_side(change, changed_path):
+                            raise ScopeDetectionError(
+                                f"Forbidden reintroduction or modification of retired "
+                                f"legacy path '{changed_path}': {retired.reason}"
+                            )
+                        for repl_mod in retired.replacement_modules:
+                            if repl_mod in registry.modules:
+                                impacted_modules.add(repl_mod)
+                        test_targets.extend(
+                            _existing_paths(retired.replacement_tests, exists)
+                        )
+                        continue
                     raise ScopeDetectionError(
                         f"Unregistered production file '{changed_path}'. "
                         "Add its module to docs/audit/quality/"

@@ -159,7 +159,7 @@ def test_scenario_06_pyproject_and_config_change() -> None:
 
 
 def test_scenario_07_rename_and_deletion() -> None:
-    """Scenario 7: Rename across modules and deletion detect old and new scope."""
+    """Scenario 7: Rename from retired path and deletion detect replacement and active scope."""
     reg = _registry_with_statuses(**{"kadi.io": "in_progress"})
     diff_output = (
         "R100\tkadi/kidas/cache.py\tkadi/io/new_cache.py\nD\tkadi/market/obsolete.py\n"
@@ -167,27 +167,79 @@ def test_scenario_07_rename_and_deletion() -> None:
     changes = parse_git_name_status(diff_output)
 
     existing = {
-        "kadi/kidas",
+        "kadi/errors.py",
+        "kadi/config.py",
+        "kadi/cache.py",
+        "kadi/_http.py",
+        "kadi/_types.py",
         "kadi/io",
+        "kadi/processing",
         "kadi/market",
         "tests/unit/io",
         "tests/property/io",
         "tests/security/io",
-        "tests/test_kidas",
+        "tests/unit/processing",
+        "tests/security",
+        "tests/integrations/io_processing",
+        "tests/test_root_api.py",
         "tests/test_market",
     }
     result = compute_scope(changes, reg, path_exists=lambda p: p in existing)
 
-    assert result.detected_modules == ("kadi.io", "kadi.kidas", "kadi.market")
-    assert result.ruff_targets == ("kadi/io",)
-    assert result.mypy_targets == ("kadi/io",)
-    assert result.test_targets == (
-        "tests/unit/io",
-        "tests/property/io",
-        "tests/security/io",
-        "tests/test_kidas",
-        "tests/test_market",
-    )
+    assert result.detected_modules == ("kadi.io", "kadi.market")
+    assert "kadi.processing" in result.impacted_modules
+    assert "kadi.core" in result.impacted_modules
+    assert "kadi/io" in result.ruff_targets
+    assert "kadi/processing" in result.ruff_targets
+    assert "kadi/io" in result.mypy_targets
+    assert "kadi/processing" in result.mypy_targets
+    assert "tests/unit/io" in result.test_targets
+    assert "tests/unit/processing" in result.test_targets
+    assert "tests/security" in result.test_targets
+    assert "tests/integrations/io_processing" in result.test_targets
+    assert "tests/test_root_api.py" in result.test_targets
+    assert "tests/test_market" in result.test_targets
+
+
+def test_retired_path_deletion_triggers_v2_replacement_checks() -> None:
+    """Deleting files under retired kadi/kidas triggers v2 io, processing, security, and root tests."""
+    reg = load_registry(DEFAULT_REGISTRY_PATH)
+    changes = [
+        FileChange(status="D", path="kadi/kidas/cache.py"),
+        FileChange(status="D", path="kadi/kidas/pipeline.py"),
+    ]
+    result = compute_scope(changes, reg)
+
+    assert result.detected_modules == ()
+    assert set(result.impacted_modules) == {
+        "kadi.core",
+        "kadi.io",
+        "kadi.processing",
+        "kadi.root",
+    }
+    assert result.run_ruff is True
+    assert result.run_mypy is True
+    assert result.run_tests is True
+    assert "tests/unit/io" in result.test_targets
+    assert "tests/unit/processing" in result.test_targets
+    assert "tests/security" in result.test_targets
+    assert "tests/integrations/io_processing" in result.test_targets
+    assert "tests/test_root_api.py" in result.test_targets
+
+
+def test_retired_path_reintroduction_or_modification_is_rejected() -> None:
+    """Adding, modifying, or renaming into a retired path raises ScopeDetectionError."""
+    reg = load_registry(DEFAULT_REGISTRY_PATH)
+    for bad_change in (
+        FileChange(status="A", path="kadi/kidas/reborn.py"),
+        FileChange(status="M", path="kadi/kidas/cache.py"),
+        FileChange(status="R", old_path="kadi/io/csv.py", path="kadi/kidas/csv.py"),
+    ):
+        with pytest.raises(
+            ScopeDetectionError,
+            match="Forbidden reintroduction or modification of retired legacy path",
+        ):
+            compute_scope([bad_change], reg)
 
 
 def test_scenario_transversal_kadi_init_change() -> None:

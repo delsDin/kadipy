@@ -1,5 +1,7 @@
 # kadi.kidas : Traitement et standardisation des données
 
+> **Documentation historique (archive KadiPy v1.2.2) :** le package `kadi.kidas` a été supprimé dans KadiPy `v2.0.0` (ADR-0003, ADR-0004) et remplacé par `kadi.io`, `kadi.processing` et `kadi.cache`. Consulter `docs/migration.md` pour le guide de migration.
+
 Le module `kadi.kidas` est le pipeline de traitement des données agricoles de
 KadiPy. Il prend en charge l'ingestion, le nettoyage, la validation et la
 normalisation des données depuis n'importe quelle source.

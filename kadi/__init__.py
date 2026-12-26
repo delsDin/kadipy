@@ -22,6 +22,8 @@ from __future__ import annotations
 import importlib
 import logging
 import warnings
+from collections.abc import Mapping
+from types import MappingProxyType
 
 # ------------------------------------------------------------------
 # Package version
@@ -36,33 +38,29 @@ __version__ = "2.0.0.dev0"
 # when importing an independent technical submodule (CC-07).
 # ------------------------------------------------------------------
 
-_LAZY_EXPORTS: dict[str, tuple[str, str]] = {
-    # Main weather facade
-    "Weather": ("kadi.weather.session", "Weather"),
-    # Main market facade
-    "Market": ("kadi.market", "Market"),
-    # Data processing classes (KIDAS)
-    "Cleaner": ("kadi.kidas", "Cleaner"),
-    "Validator": ("kadi.kidas", "Validator"),
-    "Normalizer": ("kadi.kidas", "Normalizer"),
-    "Cache": ("kadi.kidas", "Cache"),
-    "Pipeline": ("kadi.kidas", "Pipeline"),
-    # v2 I/O helpers exposed from kadi.io
-    "info": ("kadi.io", "info"),
-    "list_sheets": ("kadi.io", "list_sheets"),
-    "ping": ("kadi.io", "ping"),
-    "read_api": ("kadi.io", "read_api"),
-    "read_csv": ("kadi.io", "read_csv"),
-    "read_excel": ("kadi.io", "read_excel"),
-    "read_json": ("kadi.io", "read_json"),
-    "read_netcdf": ("kadi.io", "read_netcdf"),
-    "write": ("kadi.io", "write"),
-    "write_api": ("kadi.io", "write_api"),
-    "write_csv": ("kadi.io", "write_csv"),
-    "write_excel": ("kadi.io", "write_excel"),
-    "write_json": ("kadi.io", "write_json"),
-    "write_netcdf": ("kadi.io", "write_netcdf"),
-}
+_LAZY_EXPORTS: Mapping[str, tuple[str, str]] = MappingProxyType(
+    {
+        # Main weather facade
+        "Weather": ("kadi.weather.session", "Weather"),
+        # Main market facade
+        "Market": ("kadi.market", "Market"),
+        # v2 I/O helpers exposed from kadi.io
+        "info": ("kadi.io", "info"),
+        "list_sheets": ("kadi.io", "list_sheets"),
+        "ping": ("kadi.io", "ping"),
+        "read_api": ("kadi.io", "read_api"),
+        "read_csv": ("kadi.io", "read_csv"),
+        "read_excel": ("kadi.io", "read_excel"),
+        "read_json": ("kadi.io", "read_json"),
+        "read_netcdf": ("kadi.io", "read_netcdf"),
+        "write": ("kadi.io", "write"),
+        "write_api": ("kadi.io", "write_api"),
+        "write_csv": ("kadi.io", "write_csv"),
+        "write_excel": ("kadi.io", "write_excel"),
+        "write_json": ("kadi.io", "write_json"),
+        "write_netcdf": ("kadi.io", "write_netcdf"),
+    }
+)
 
 # ------------------------------------------------------------------
 # Official top-level public API
@@ -76,12 +74,6 @@ __all__ = [
     # Main facades
     "Weather",
     "Market",
-    # Data processing
-    "Cleaner",
-    "Validator",
-    "Normalizer",
-    "Cache",
-    "Pipeline",
     # v2 I/O helpers
     "info",
     "list_sheets",
@@ -137,17 +129,13 @@ def set_verbosity(level: str = "WARNING") -> None:
 
 
 # ------------------------------------------------------------------
-# Transitional deprecated root aliases (scheduled for removal in v2.0.0)
+# Transitional deprecated root aliases for unmigrated Phases 4/5
+# (scheduled for removal with kadi.weather and kadi.market migrations)
 # ------------------------------------------------------------------
 
 _DEPRECATED: dict[str, str] = {
     "MarketSession": "Market",
     "WeatherSession": "Weather",
-    "DataCleaner": "Cleaner",
-    "DataValidator": "Validator",
-    "DataNormalizer": "Normalizer",
-    "DataCache": "Cache",
-    "DataPipeline": "Pipeline",
 }
 
 
