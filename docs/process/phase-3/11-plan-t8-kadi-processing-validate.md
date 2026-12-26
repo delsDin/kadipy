@@ -7,6 +7,7 @@
 | Lot | T8 — validation tabulaire et qualité des données |
 | Module cible | `kadi/processing/validate.py` |
 | Branche cible | `refactor/v2.0.0` |
+| Statut du document | Fusionné dans `refactor/v2.0.0` (PR #339, commit `98d94f8`) |
 | Prérequis | T7 — `kadi.processing.clean` intégré |
 | Exigences principales | `FR-DA-20` à `FR-DA-26`, `CC-02`, `CC-03`, `CC-11`, `CC-15` |
 | Contrats de référence | `processing-contracts.md` § 3.2 ; `dataframe-contracts.md` §§ 2.2 à 2.10 |
@@ -610,7 +611,7 @@ T8 est clôturé uniquement si :
 - [ ] Aucun changement non approuvé n'a été apporté aux contrats, aux références gelées ou au code T7.
 - [ ] Le bilan de clôture indique le SHA final, les commandes exécutées et leurs résultats observés.
 
-**Statut : implémenté et validé localement (CI GitHub Actions en attente de commit/push/PR).** Le lot ne sera déclaré clôturé qu'après exécution verte de la CI bloquante sur Python 3.12, 3.13 et 3.14 et fusion de la PR dans `refactor/v2.0.0`.
+**Statut : Fusionné dans `refactor/v2.0.0` (PR #339, commit `98d94f8db028e78f78e7c8a76244e90015d9f673`).**
 
 ## 12. Bilan d'exécution locale (`feat/processing-validate`)
 

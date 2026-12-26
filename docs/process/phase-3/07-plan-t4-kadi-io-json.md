@@ -7,7 +7,7 @@
 | Branche cible | `refactor/v2.0.0` |
 | Phase | 3 — `kadi.io` et `kadi.processing` |
 | Tâche | T4 — `kadi.io.json` |
-| Statut du document | Implémentation et correctif UTF-8 atomique vérifiés localement sur `feat/io-json` ; re-vérification CI du commit de correctif et fusion en attente |
+| Statut du document | Fusionné dans `refactor/v2.0.0` (PR #334, commit `6722af2`) |
 | Baseline de préparation | `a30d76140af02a1706fa4d762197ae502727ab26` — fusion de la PR #333 (T3), le 24 décembre 2026 |
 | Environnement de référence | `.kadi_venv` |
 | Plan parent | `01-plan-implementation-io-processing.md` |
@@ -49,7 +49,7 @@ La PR #333 (T3) a été fusionnée dans `refactor/v2.0.0` le 24 décembre 2026. 
 À cette baseline :
 
 - `kadi/io/csv.py` et `kadi/io/excel.py` sont présents et leurs fonctions publiques sont exposées progressivement ;
-- la fiche T3 `06-plan-t3-kadi-io-excel.md` indique encore « prêt pour fusion » dans son en-tête, alors que la PR #333 est fusionnée ; cette petite synchronisation documentaire T3 doit être faite séparément et ne doit pas être confondue avec l’implémentation T4 ;
+- à la baseline d'entrée T4 (commit `a30d761`), la fiche T3 `06-plan-t3-kadi-io-excel.md` conservait encore la mention « prêt pour fusion » dans son en-tête alors que la PR #333 était fusionnée ; cette synchronisation documentaire T3 a été effectuée séparément dans la PR #342 ;
 - `kadi.io` reste `in_progress` et soumis au typage strict ;
 - `kadi.io` ne dépend directement, parmi les modules internes, que de `kadi.errors` ;
 - la matrice standard Python 3.12, 3.13 et 3.14 passe ; le job CI dédié à l’extra `xls` passe également ;
@@ -657,11 +657,11 @@ La revue doit vérifier en priorité :
 - [x] Mypy strict passe sur `kadi/io`.
 - [x] Import-linter passe sans violation.
 - [x] Doctests et API racine passent.
-- [x] Suite complète passe sur Python 3.12, 3.13 et 3.14 (vérifiée en CI sur `f412bb7` : `820 passed, 1 skipped, 4 deselected` sur chaque version et `33 passed` sur `tests-xls` ; re-vérification CI en attente sur le commit de correctif UTF-8).
+- [x] Suite complète passe sur Python 3.12, 3.13 et 3.14 (vérifiée en CI sur le commit final `72caa4a53e8ba172373295475627b33b8abedd41` de la PR #334 : `821 passed, 1 skipped, 4 deselected` sur chaque version, `33 passed` sur l'extra `.xls`, et workflows `Tests`, `Quality` et `Secrets Scan` terminés avec succès).
 - [x] Aucune dépendance ni modification de lockfile non approuvée.
 - [x] Aucun oracle gelé modifié.
 - [x] Registre maintenu à `in_progress` jusqu’à l’achèvement des lots I/O restants.
-- [ ] PR revue et CI bloquante acceptée avant fusion.
+- [x] PR revue et CI bloquante acceptée ; PR #334 fusionnée dans `refactor/v2.0.0` (`6722af2`).
 
 ## 15. Conditions de passage au lot suivant
 
@@ -673,14 +673,14 @@ Le lot suivant du plan parent est **T5 — `kadi.io.netcdf`**. Il ne commence qu
 - `kadi.io` reste `in_progress` tant que les lots T5/T6 ne sont pas achevés ;
 - les contrats transverses et les tests des modules déjà livrés doivent continuer à passer.
 
-## 16. Fiche de clôture T4 — à compléter après exécution
+## 16. Fiche de clôture T4 (fusionné dans `refactor/v2.0.0`, PR #334)
 
-**Statut :** implémentation et correctif UTF-8 atomique vérifiés localement sur `feat/io-json` ; CI vérifiée sur `f412bb7` (16/16 checks verts) et à re-vérifier sur le commit de correctif avant fusion dans `refactor/v2.0.0`.
+**Statut :** Fusionné dans `refactor/v2.0.0` (PR #334, commit `6722af2474510e21900d06baf9319b366f68060c`).
 
 | Élément | Résultat / preuve |
 |---|---|
 | Commit de départ | `a30d76140af02a1706fa4d762197ae502727ab26` (fusion PR #333 T3) ; baseline vérifiée : `793 passed, 1 skipped, 4 deselected` |
-| Commit final T4 | En attente de commit et fusion de la PR T4 |
+| Commit final T4 | `6722af2474510e21900d06baf9319b366f68060c` (fusion PR #334 dans `refactor/v2.0.0`) |
 | Contrat JSON | Clarifications §3.4 approuvées par le mainteneur et inscrites dans `docs/specifications/contracts/io-contracts.md` §3.3 |
 | Racine objet unique | Vérifié : objet unique converti en `DataFrame` 1 ligne (`RangeIndex(0, 1)`) |
 | Liste racine vide / objet racine vide | Vérifié : `[]` -> `0x0` (`RangeIndex(0)`), `{}` -> `1x0` (`RangeIndex(0, 1)`) |
@@ -704,6 +704,6 @@ Le lot suivant du plan parent est **T5 — `kadi.io.netcdf`**. Il ne commence qu
 | Dépendances / lockfile | `uv lock --check` réussi (93 paquets), aucune modification de `pyproject.toml` ni de `uv.lock` |
 | Registre `kadi.io` | `in_progress` (`v2.0.0_io_csv_excel_json_in_progress`) dans `module-migration-registry.json` et `module-migration-status.md` |
 | Réserves et écarts | Aucune divergence contractuelle. Réserves externes non bloquantes : timeouts réseau CHIRPS préexistants et absence de jeton Codecov. |
-| Revue PR et fusion | PR #334 ouverte ; re-vérification CI sur le commit de correctif UTF-8 et fusion en attente |
+| Revue PR et fusion | PR #334 revue, validée en CI et fusionnée dans `refactor/v2.0.0` (`6722af2`) |
 
 **T4 n’est clôturée qu’après acceptation des preuves, revue de PR et fusion dans `refactor/v2.0.0`.** La réussite de quelques lectures nominales ne suffit pas : les quatre orientations d’écriture, les structures imbriquées, les erreurs, les exports et les règles de représentation doivent être vérifiés.

@@ -7,7 +7,7 @@
 | Branche cible | `refactor/v2.0.0` |
 | Phase | 3 — `kadi.io` et `kadi.processing` |
 | Tâche | T0 — Audit initial et caractérisation |
-| Statut | Audit exécuté (2026-12-20, rapport `docs/audit/phase-3/t0-audit-initial.md`, en attente de revue PR) |
+| Statut | Fusionné dans `refactor/v2.0.0` (PR #329, commit `40e18f5`) |
 | Environnement | `.kadi_venv` |
 | Référence principale | `01-plan-implementation-io-processing.md`, tâche T0 |
 
@@ -532,8 +532,8 @@ Les décisions G1 à G5 peuvent être préparées dans T1, mais T0 ne les tranch
 | G1 à G5 | Tous documentés avec lots bloqués et décisions attendues en T1 (section 9.1) |
 | D6 / D7 | Restent `open` (gates Phases 4 et 5, hors périmètre Phase 3) ; `DE-1`, `DE-3`, `QU-5` signalés |
 | Registre de migration | Option A approuvée par le mainteneur : `module-migration-registry.json` conservé intact en T0 pour ne pas casser `quality-gate` ni `test_ci_quality_scope.py` ; `module-migration-status.md` mis à jour |
-| PR d’audit | Branche `docs/phase3-t0-audit` -> `refactor/v2.0.0` (à ouvrir après validation du commit) |
+| PR d'audit | PR #329 (`docs/phase3-t0-audit` -> `refactor/v2.0.0`, fusionnée au commit `40e18f57cf497bd3fcd33437b1754a9a493451c6`) |
 | Réserves restantes | `rg` absent (substitué par `git grep`/AST) ; 4 tests `integration` réseau réel exclus par défaut en local et exécutés en CI ; décisions G1 à G5 à trancher en T1 |
-| Approbation | En attente de revue et validation du mainteneur sur la PR T0 |
+| Approbation | Approuvé et fusionné dans `refactor/v2.0.0` (PR #329, commit `40e18f57cf497bd3fcd33437b1754a9a493451c6`) |
 
-**Statut actuel :** Audit T0 exécuté et documenté dans `docs/audit/phase-3/t0-audit-initial.md` ; en attente de validation finale et fusion de la PR d'audit avant de démarrer T1.
+**Statut actuel :** Fusionné dans `refactor/v2.0.0` (PR #329, commit `40e18f5`). Audit T0 exécuté et documenté dans `docs/audit/phase-3/t0-audit-initial.md`.

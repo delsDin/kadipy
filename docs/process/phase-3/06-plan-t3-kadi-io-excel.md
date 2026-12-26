@@ -7,7 +7,7 @@
 | Branche cible | `refactor/v2.0.0` |
 | Phase | 3 — `kadi.io` et `kadi.processing` |
 | Tâche | T3 — `kadi.io.excel` |
-| Statut | Prêt pour fusion dans `refactor/v2.0.0` (CI complète et job `tests-xls` réussis sur PR #333, commit `643b594`) |
+| Statut | Fusionné dans `refactor/v2.0.0` (PR #333, commit `a30d761` ; CI complète et job `tests-xls` réussis sur `643b594`) |
 | Environnement de référence | `.kadi_venv` |
 | Plan parent | `01-plan-implementation-io-processing.md` |
 | Tâche précédente | T2 — `kadi.io.csv` |
@@ -822,7 +822,7 @@ T3 est terminée lorsque tous les critères applicables sont démontrés et que 
 
 T4 peut commencer lorsque :
 
-- [ ] T3 est fusionnée dans `refactor/v2.0.0` ou son état est explicitement accepté comme base de travail ;
+- [x] T3 est fusionnée dans `refactor/v2.0.0` (PR #333, commit `a30d761`) ;
 - [ ] `list_sheets`, `read_excel` et `write_excel` sont stables, documentées et couvertes par les tests contractuels ;
 - [ ] la frontière d’import `kadi.io -> kadi.errors` est toujours respectée ;
 - [ ] la politique d’exports progressifs de `kadi.io` et de la façade racine demeure cohérente ;
@@ -831,14 +831,14 @@ T4 peut commencer lorsque :
 
 T3 ne doit pas modifier le contrat JSON ni anticiper l’implémentation de T4. La clôture de T3 ne signifie pas que l’ensemble de `kadi.io` est complet ou `quality_validated` : JSON, NetCDF et API restent à livrer.
 
-## 16. Fiche de clôture T3 — à compléter après exécution
+## 16. Fiche de clôture T3 (fusionné dans `refactor/v2.0.0`, PR #333)
 
-**Statut :** prêt pour fusion dans `refactor/v2.0.0` ; tous les contrôles bloquants CI (Python 3.12, 3.13, 3.14, qualité, secrets, CodeQL et job dédié `tests-xls`) sont passés sur le commit `643b594` de la PR #333.
+**Statut :** Fusionné dans `refactor/v2.0.0` (PR #333, commit `a30d76140af02a1706fa4d762197ae502727ab26`) ; tous les contrôles bloquants CI (Python 3.12, 3.13, 3.14, qualité, secrets, CodeQL et job dédié `tests-xls`) sont passés sur le commit `643b594` de la PR #333.
 
 | Élément | Résultat / preuve |
 |---|---|
 | SHA de départ réel | `313d99280651b2a990eae3250ff8db1738be989d` (tête de `refactor/v2.0.0`) |
-| SHA de clôture | En attente de fusion de la PR T3 dans `refactor/v2.0.0` |
+| SHA de clôture | `a30d76140af02a1706fa4d762197ae502727ab26` (fusion PR #333 dans `refactor/v2.0.0`) |
 | PR #329 / commit de fusion T0 | `40e18f57cf497bd3fcd33437b1754a9a493451c6` |
 | PR #330 / commit de fusion T1 | `34017a0bcb744d383931cf13c67dda8f18019cb2` |
 | PR #331 / commit de fusion T2 | `863a9a3b57b2beaa5fd88058b97e689f49e54541` |

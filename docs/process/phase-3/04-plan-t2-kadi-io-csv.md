@@ -7,7 +7,7 @@
 | Branche cible | `refactor/v2.0.0` |
 | Phase | 3 — `kadi.io` et `kadi.processing` |
 | Tâche | T2 — `kadi.io.csv` |
-| Statut | PR #331 ouverte et fusionnable sur `feat/io-csv` (`9b2667a` validé en CI) ; prête pour revue finale et fusion |
+| Statut | Fusionné dans `refactor/v2.0.0` (PR #331, commit `863a9a3`) |
 | Environnement de référence | `.kadi_venv` |
 | Plan parent | `01-plan-implementation-io-processing.md` |
 | Tâche précédente | T1 — Contrats publics et décisions d’architecture |
@@ -855,7 +855,7 @@ T2 est terminée lorsque tous les critères suivants sont démontrés :
 
 T3 peut commencer lorsque :
 
-- [ ] T2 est fusionnée dans `refactor/v2.0.0` ou son état est explicitement accepté comme base de travail ;
+- [x] T2 est fusionnée dans `refactor/v2.0.0` (PR #331, commit `863a9a3`) ;
 - [ ] `read_csv` et `write_csv` sont stables et documentés ;
 - [ ] le contrat d’erreurs et la politique d’import de `kadi.io` sont réutilisables par Excel, notamment l’unique import interne autorisé `kadi.errors` ;
 - [ ] la façade `kadi.io` peut accueillir un nouveau format sans réintroduire `kadi.kidas` ;
@@ -864,19 +864,19 @@ T3 peut commencer lorsque :
 
 T3 ne doit pas redéfinir les décisions CSV déjà acceptées simplement parce qu’un autre moteur de lecture a des paramètres différents.
 
-## 16. Fiche de clôture T2 — à compléter après exécution
+## 16. Fiche de clôture T2 (fusionné dans `refactor/v2.0.0`, PR #331)
 
-**Statut actuel :** PR #331 ouverte et fusionnable sur `feat/io-csv` (0 thread de revue ouvert ; CI principale verte sur `9b2667a` : `Secrets Scan`, `Quality`, `Tests` Python 3.12/3.13/3.14 avec 761 passed / 4 deselected et couverture globale 79,52 % ; réserves CI non bloquantes : 2/4 tests d'intégration réseau en timeout 60 s déjà présents sur le commit de base `34017a0`, et échec d'envoi Codecov faute de token). Prête pour approbation humaine finale et fusion dans `refactor/v2.0.0`.
+**Statut actuel :** Fusionné dans `refactor/v2.0.0` (PR #331, commit `863a9a3b57b2beaa5fd88058b97e689f49e54541`). CI principale verte sur `9b2667a` : `Secrets Scan`, `Quality`, `Tests` Python 3.12/3.13/3.14 avec 761 passed / 4 deselected et couverture globale 79,52 % (réserves CI non bloquantes : 2/4 tests d'intégration réseau en timeout 60 s déjà présents sur le commit de base `34017a0`, et échec d'envoi Codecov faute de token).
 
 | Élément | Résultat / preuve |
 |---|---|
 | SHA de départ | `34017a0bcb744d383931cf13c67dda8f18019cb2` (`refactor/v2.0.0`, post-PR #330) |
-| SHA de clôture | À renseigner uniquement après fusion effective de la PR #331 |
+| SHA de clôture | `863a9a3b57b2beaa5fd88058b97e689f49e54541` (fusion PR #331 dans `refactor/v2.0.0`) |
 | PR #329 / commit de fusion T0 | `40e18f57cf497bd3fcd33437b1754a9a493451c6` (squash merge PR #329 vérifié sur `refactor/v2.0.0`) |
 | PR #330 / commit de fusion T1 | `34017a0bcb744d383931cf13c67dda8f18019cb2` (squash merge PR #330 vérifié sur `refactor/v2.0.0`) |
 | Version/empreinte du contrat I/O T1 | `docs/specifications/contracts/io-contracts.md` (clarifications section 3.4 approuvées le 2026-12-21) |
 | Version/empreinte du contrat DataFrame T1 | `docs/specifications/contracts/dataframe-contracts.md` (`34017a0`) |
-| PR T2 | [#331](https://github.com/delsDin/kadipy/pull/331) (`feat/io-csv` -> `refactor/v2.0.0`, ouverte et fusionnable, 15 fichiers, 0 thread de revue ouvert, dernier commit code vérifié `9b2667a`) |
+| PR T2 | [#331](https://github.com/delsDin/kadipy/pull/331) (`feat/io-csv` -> `refactor/v2.0.0`, fusionnée au commit `863a9a3`, 15 fichiers, dernier commit code vérifié `9b2667a`) |
 | Signature `read_csv` | `read_csv(path: PathInput, *, encoding: str = "auto", sep: str = "auto", decimal: Literal["auto", ".", ","] = "auto", nrows: int \| None = None, skip_rows: int = 0) -> pd.DataFrame` |
 | Signature `write_csv` | `write_csv(data: pd.DataFrame, path: PathInput, *, index: bool = False, create_parents: bool = True) -> Path` |
 | Vérification frontière `kadi.io -> kadi.errors` uniquement | Vérifiée par `lint-imports` (4/4 contrats respectés) et `tests/security/io/test_csv_security.py` |
@@ -904,6 +904,6 @@ T3 ne doit pas redéfinir les décisions CSV déjà acceptées simplement parce 
 | État de `pyproject.toml` / `uv.lock` (sans dépendance nouvelle) | `pyproject.toml` : uniquement `mypy` + `import-linter` ; `uv.lock` intact (`uv lock --check` OK) |
 | Documentation/traçabilité | `io-contracts.md`, `module-migration-registry.json`, `module-migration-status.md`, `04-plan-t2-kadi-io-csv.md` |
 | Réserves non bloquantes | 2/4 tests d'intégration réseau en timeout 60 s déjà présents sur `34017a0` (hors périmètre T2) ; envoi Codecov en échec faute de token ; tests génériques `write`/`info`/`ping` différés à T6 ; `kadi._utils` reste un namespace sans `__init__.py` (vérifié via test sécurité d'import) |
-| Approbation du mainteneur | Clarifications approuvées le 2026-12-21 ; implémentation prête pour revue finale et fusion de la PR #331 |
+| Approbation du mainteneur | Clarifications approuvées le 2026-12-21 ; PR #331 fusionnée dans `refactor/v2.0.0` (`863a9a3`) |
 
 **T2 n’est clôturée qu’après revue de la PR et acceptation des preuves.** Le succès des seuls tests CSV ne permet pas de déclarer `kadi.io` complet ou `quality_validated` : les lots Excel, JSON, NetCDF et API restent à réaliser.

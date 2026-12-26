@@ -7,7 +7,7 @@
 | Branche cible | `refactor/v2.0.0` |
 | Phase | Phase 3 - I/O et préparation des données |
 | Lot | T9 - Normalisation et référentiels de cultures |
-| Statut du document | Implémentation T9 (périmètre générique) réalisée et validée en CI - prêt pour fusion (PR #340) |
+| Statut du document | Fusionné dans `refactor/v2.0.0` (PR #340, commit `f30bbcd` ; périmètre générique `normalize.py`) |
 | Environnement de développement | `.kadi_venv` |
 | Prérequis | T7 `kadi.processing.clean` et T8 `kadi.processing.validate` intégrés |
 | Référence T8 | PR #339 fusionnée le 2026-12-26 ; merge commit `98d94f8db028e78f78e7c8a76244e90015d9f673` |
@@ -833,7 +833,7 @@ Bilan local relevé sur `feat/processing-normalize` (`.kadi_venv`, Python 3.14.4
 | CI GitHub Actions | `16/16` check runs terminés en `success` sur `99cd5d3` | Tous contrôles bloquants verts (`quality-gate`, Python 3.12/3.13/3.14, `.xls`, `Gitleaks`, `CodeQL`) ; le job non bloquant `Tests d'intégration (réseau réel)` a eu 2 timeouts CHIRPS externes sous `continue-on-error: true`, hors T9 |
 | État G4 / DE-3 | `open` (`crops.py` différé, aucun placeholder créé ; `ConfigurationError` sur `mapping=None` / `reference=None`) | `decision-register.md` |
 | État QU-5 | `open` | `decision-register.md` |
-| Décision de clôture | Périmètre générique T9 (`normalize.py`) prêt pour fusion (PR #340) | `crops.py` différé par `G4`/`DE-3` ; `kadi.processing` reste `in_progress` jusqu'à T10 |
+| Décision de clôture | Fusionné dans `refactor/v2.0.0` (PR #340, commit `f30bbcd0b520f07503bea212037a89553a475cec`) | `crops.py` différé par `G4`/`DE-3` ; `kadi.processing` reste `in_progress` jusqu'à T10 |
 
 ---
 

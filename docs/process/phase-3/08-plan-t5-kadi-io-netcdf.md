@@ -7,7 +7,7 @@
 | Branche cible | `refactor/v2.0.0` |
 | Phase | 3 — `kadi.io` et `kadi.processing` |
 | Tâche | T5 — `kadi.io.netcdf` |
-| Statut du document | Prêt pour fusion dans `refactor/v2.0.0` (16/16 checks CI terminés en succès sur PR #335, commit `22500a9`) |
+| Statut du document | Fusionné dans `refactor/v2.0.0` (PR #335, commit `061cfc3` ; 16/16 checks CI réussis sur `22500a9`) |
 | Baseline de préparation | `6722af2474510e21900d06baf9319b366f68060c` — tête de `refactor/v2.0.0` vérifiée après fusion de la PR #334 (T4), le 24 décembre 2026 |
 | Environnement de référence | `.kadi_venv` |
 | Plan parent | `docs/process/phase-3/01-plan-implementation-io-processing.md` |
@@ -811,13 +811,13 @@ T5 ne peut être déclaré terminé que si toutes les conditions suivantes sont 
 | Alias de coordonnées ratifiés | Ratifié : `lat`/`latitude`, `lon`/`longitude`, `time` (insensibles à la casse ; `x`/`y` projetés non inférés) |
 | Politique multi-variables ratifiée | Ratifié : `variable=None` conserve toutes les variables de données ; 0 variable -> `DataError` |
 
-## 16. Fiche de clôture T5 — à compléter après exécution
+## 16. Fiche de clôture T5 (fusionné dans `refactor/v2.0.0`, PR #335)
 
 | Élément | Résultat réel |
 |---|---|
 | SHA de base T5 | `6722af2474510e21900d06baf9319b366f68060c` |
 | Branche et SHA final T5 | `feat/io-netcdf` (code vérifié sur `22500a9` après `944eeff` et `ea66aba`) |
-| PR T5 | [#335](https://github.com/delsDin/kadipy/pull/335) (`feat/io-netcdf` -> `refactor/v2.0.0`) |
+| PR T5 | [#335](https://github.com/delsDin/kadipy/pull/335) (`feat/io-netcdf` -> `refactor/v2.0.0`, fusionnée au commit `061cfc34d9d4b07c8ba39bd1a96d30351f505f70`) |
 | Décisions ajoutées à `io-contracts.md` | §3.4 complétée (extensions `.nc`/`.netcdf`, `engine="netcdf4"`, multi-variables, alias stricts, axes monotones/inclusifs, UTC/calendriers `cftime`, contrat `write_netcdf`, chaînes NA via `_FillValue` sans collision, `Int64`/`UInt64` exacts > 2^53, grilles clairsemées `index_cols` triées et atomicité) + alignement `UC-9` A1 dans `USE-CASE.md` |
 | `read_netcdf` | Vérifié : 1D/2D/3D, multi-variables, sélection `variable`, `RangeIndex`, valeurs manquantes, zéro emprise Bénin implicite |
 | `write_netcdf` | Vérifié : `index_cols=None` (dim `"row"`) et `index_cols` explicite, dtypes supportés, DataFrame 0 ligne, non-mutation, atomicité `.nc` + nettoyage `finally` |
