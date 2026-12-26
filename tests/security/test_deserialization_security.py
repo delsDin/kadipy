@@ -847,10 +847,28 @@ def scan_directory_for_unsafe_deserialization(
 
 
 _PROTECTED_NAMESPACE_NAMES: frozenset[str] = frozenset(
-    {"_LAZY_EXPORTS", "__getattr__", "__setattr__", "__delattr__", "__dict__"}
+    {
+        "_LAZY_EXPORTS",
+        "__getattr__",
+        "__setattr__",
+        "__delattr__",
+        "__getattribute__",
+        "__dict__",
+        "__globals__",
+        "__builtins__",
+        "__subclasses__",
+    }
 )
 _FORBIDDEN_NAMESPACE_ATTRS: frozenset[str] = frozenset(
-    {"__dict__", "__setattr__", "__delattr__"}
+    {
+        "__dict__",
+        "__setattr__",
+        "__delattr__",
+        "__getattribute__",
+        "__globals__",
+        "__builtins__",
+        "__subclasses__",
+    }
 )
 _FORBIDDEN_REFLECTIVE_BUILTINS: tuple[str, ...] = (
     "vars",
@@ -858,6 +876,7 @@ _FORBIDDEN_REFLECTIVE_BUILTINS: tuple[str, ...] = (
     "delattr",
     "exec",
     "eval",
+    "compile",
 )
 _DICT_MUTATOR_METHODS: frozenset[str] = frozenset(
     {"update", "setdefault", "pop", "popitem", "clear", "__setitem__", "__delitem__"}
@@ -1039,6 +1058,7 @@ def _verify_lazy_exports_getattr_provenance(
     guard_name_node: ast.Name | None = None
     subscript_name_node: ast.Name | None = None
     allowed_globals_cache_subscripts: set[int] = set()
+    allowed_getattr_calls: set[int] = set()
     for stmt in getattr_fn.body:
         if not isinstance(stmt, ast.If):
             continue
@@ -1061,8 +1081,11 @@ def _verify_lazy_exports_getattr_provenance(
 
         bind_idx: int | None = None
         import_idx: int | None = None
+        attr_var: str | None = None
+        module_var: str | None = None
         candidate_subscript: ast.Name | None = None
         branch_cache_subscripts: set[int] = set()
+        branch_getattr_calls: set[int] = set()
         for idx, sub_stmt in enumerate(stmt.body):
             if (
                 isinstance(sub_stmt, ast.Assign)
@@ -1079,8 +1102,23 @@ def _verify_lazy_exports_getattr_provenance(
             ):
                 bind_idx = idx
                 candidate_subscript = sub_stmt.value.value
+                if isinstance(sub_stmt.targets[0].elts[1], ast.Name):
+                    attr_var = sub_stmt.targets[0].elts[1].id
             if any(node is import_call for node in ast.walk(sub_stmt)):
                 import_idx = idx
+                if (
+                    isinstance(sub_stmt, ast.Assign)
+                    and len(sub_stmt.targets) == 1
+                    and isinstance(sub_stmt.targets[0], ast.Name)
+                    and sub_stmt.value is import_call
+                ):
+                    module_var = sub_stmt.targets[0].id
+                elif (
+                    isinstance(sub_stmt, ast.AnnAssign)
+                    and isinstance(sub_stmt.target, ast.Name)
+                    and sub_stmt.value is import_call
+                ):
+                    module_var = sub_stmt.target.id
             if (
                 isinstance(sub_stmt, ast.Assign)
                 and len(sub_stmt.targets) == 1
@@ -1090,16 +1128,72 @@ def _verify_lazy_exports_getattr_provenance(
                 and sub_stmt.targets[0].slice.id == param_name
             ):
                 branch_cache_subscripts.add(id(sub_stmt.targets[0]))
+            if (
+                import_idx is not None
+                and idx > import_idx
+                and module_var is not None
+                and attr_var is not None
+            ):
+                for sub_node in ast.walk(sub_stmt):
+                    if (
+                        isinstance(sub_node, ast.Call)
+                        and _resolve_dotted_name(sub_node.func) == ("getattr",)
+                        and len(sub_node.args) == 2
+                        and not sub_node.keywords
+                        and isinstance(sub_node.args[0], ast.Name)
+                        and sub_node.args[0].id == module_var
+                        and isinstance(sub_node.args[1], ast.Name)
+                        and sub_node.args[1].id == attr_var
+                    ):
+                        branch_getattr_calls.add(id(sub_node))
         if (
             bind_idx is not None
             and import_idx is not None
             and bind_idx < import_idx
             and candidate_subscript is not None
         ):
+            if module_var is not None:
+                mod_stores = [
+                    n
+                    for n in ast.walk(getattr_fn)
+                    if isinstance(n, ast.Name)
+                    and n.id == module_var
+                    and isinstance(n.ctx, ast.Store)
+                ]
+                if len(mod_stores) != 1:
+                    branch_getattr_calls.clear()
+            if attr_var is not None:
+                attr_stores = [
+                    n
+                    for n in ast.walk(getattr_fn)
+                    if isinstance(n, ast.Name)
+                    and n.id == attr_var
+                    and isinstance(n.ctx, ast.Store)
+                ]
+                if len(attr_stores) != 1:
+                    branch_getattr_calls.clear()
             guard_name_node = candidate_guard
             subscript_name_node = candidate_subscript
             allowed_globals_cache_subscripts = branch_cache_subscripts
+            allowed_getattr_calls.update(branch_getattr_calls)
             break
+
+    # Allow the stdlib ``getattr(logging, ...)`` lookup inside ``set_verbosity``.
+    logging_mod_aliases: set[str] = {
+        name for name, mods in bindings.module_aliases.items() if mods == {"logging"}
+    }
+    for top_stmt in tree.body:
+        if isinstance(top_stmt, ast.FunctionDef) and top_stmt.name == "set_verbosity":
+            for sub_node in ast.walk(top_stmt):
+                if (
+                    isinstance(sub_node, ast.Call)
+                    and _resolve_dotted_name(sub_node.func) == ("getattr",)
+                    and len(sub_node.args) in {2, 3}
+                    and not sub_node.keywords
+                    and isinstance(sub_node.args[0], ast.Name)
+                    and sub_node.args[0].id in logging_mod_aliases
+                ):
+                    allowed_getattr_calls.add(id(sub_node))
 
     assert guard_name_node is not None and subscript_name_node is not None, (
         f"importlib.import_module({target_var}) must directly use "
@@ -1132,18 +1226,36 @@ def _verify_lazy_exports_getattr_provenance(
                     f"{sorted(resolved & _PROTECTED_NAMESPACE_NAMES)}"
                 )
 
-    # 8. Reject reflective namespace mutations (vars(), setattr(), delattr(),
-    #    exec(), eval(), __dict__, __setattr__, __delattr__, globals().update(),
-    #    imported or assigned aliases of builtins/globals/reflective builtins,
-    #    or any globals()[...] write other than the verified cache write inside
-    #    ``if name in _LAZY_EXPORTS:``).
+    # 8. Reject reflective namespace mutations and unverified introspection:
+    #    vars(), setattr(), delattr(), exec(), eval(), compile(), unverified
+    #    getattr(), operator.attrgetter(), sys.modules/sys._getframe, __dict__,
+    #    __setattr__, __delattr__, __getattribute__, __globals__, __builtins__,
+    #    __subclasses__, globals().update(), imported or assigned aliases, or
+    #    any globals()[...] write other than the verified cache write inside
+    #    ``if name in _LAZY_EXPORTS:``.
     builtins_mod_aliases: set[str] = {"builtins"} | {
         name for name, mods in bindings.module_aliases.items() if "builtins" in mods
+    }
+    sys_mod_aliases: set[str] = {
+        name for name, mods in bindings.module_aliases.items() if "sys" in mods
+    }
+    operator_mod_aliases: set[str] = {
+        name for name, mods in bindings.module_aliases.items() if "operator" in mods
+    }
+    attrgetter_aliases: set[str] = {
+        name
+        for name, syms in bindings.symbol_aliases.items()
+        if ("operator", "attrgetter") in syms
     }
     globals_fn_aliases: set[str] = {
         name
         for name, syms in bindings.symbol_aliases.items()
         if ("builtins", "globals") in syms
+    }
+    getattr_fn_aliases: set[str] = {
+        name
+        for name, syms in bindings.symbol_aliases.items()
+        if ("builtins", "getattr") in syms
     }
     reflective_fn_aliases: dict[str, set[str]] = {
         fn_name: {
@@ -1158,15 +1270,33 @@ def _verify_lazy_exports_getattr_provenance(
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
+                bound = alias.asname or alias.name.split(".")[0]
                 if alias.name == "builtins":
-                    builtins_mod_aliases.add(alias.asname or "builtins")
-        elif isinstance(node, ast.ImportFrom) and node.module == "builtins":
-            for alias in node.names:
-                bound = alias.asname or alias.name
-                if alias.name == "globals":
-                    globals_fn_aliases.add(bound)
-                elif alias.name in reflective_fn_aliases:
-                    reflective_fn_aliases[alias.name].add(bound)
+                    builtins_mod_aliases.add(bound)
+                elif alias.name == "sys":
+                    sys_mod_aliases.add(bound)
+                elif alias.name == "operator":
+                    operator_mod_aliases.add(bound)
+        elif isinstance(node, ast.ImportFrom):
+            if node.module == "builtins":
+                for alias in node.names:
+                    bound = alias.asname or alias.name
+                    if alias.name == "globals":
+                        globals_fn_aliases.add(bound)
+                    elif alias.name == "getattr":
+                        getattr_fn_aliases.add(bound)
+                    elif alias.name in reflective_fn_aliases:
+                        reflective_fn_aliases[alias.name].add(bound)
+            elif node.module == "sys":
+                for alias in node.names:
+                    if alias.name in {"modules", "_getframe"}:
+                        raise AssertionError(
+                            f"Direct import of sys.{alias.name} is forbidden"
+                        )
+            elif node.module == "operator":
+                for alias in node.names:
+                    if alias.name == "attrgetter":
+                        attrgetter_aliases.add(alias.asname or alias.name)
 
     ns_assigns: list[tuple[str, ast.expr]] = []
     for node in ast.walk(tree):
@@ -1192,6 +1322,28 @@ def _verify_lazy_exports_getattr_provenance(
                 ):
                     builtins_mod_aliases.add(tname)
                     ns_changed = True
+                if (
+                    len(parts) == 1
+                    and parts[0] in sys_mod_aliases
+                    and tname not in sys_mod_aliases
+                ):
+                    sys_mod_aliases.add(tname)
+                    ns_changed = True
+                if (
+                    len(parts) == 1
+                    and parts[0] in operator_mod_aliases
+                    and tname not in operator_mod_aliases
+                ):
+                    operator_mod_aliases.add(tname)
+                    ns_changed = True
+                is_attrgetter_ref = (
+                    len(parts) == 2
+                    and parts[0] in operator_mod_aliases
+                    and parts[1] == "attrgetter"
+                ) or (len(parts) == 1 and parts[0] in attrgetter_aliases)
+                if is_attrgetter_ref and tname not in attrgetter_aliases:
+                    attrgetter_aliases.add(tname)
+                    ns_changed = True
                 is_globals_ref = (
                     parts == ("globals",)
                     or (
@@ -1203,6 +1355,18 @@ def _verify_lazy_exports_getattr_provenance(
                 )
                 if is_globals_ref and tname not in globals_fn_aliases:
                     globals_fn_aliases.add(tname)
+                    ns_changed = True
+                is_getattr_ref = (
+                    parts == ("getattr",)
+                    or (
+                        len(parts) == 2
+                        and parts[0] in builtins_mod_aliases
+                        and parts[1] == "getattr"
+                    )
+                    or (len(parts) == 1 and parts[0] in getattr_fn_aliases)
+                )
+                if is_getattr_ref and tname not in getattr_fn_aliases:
+                    getattr_fn_aliases.add(tname)
                     ns_changed = True
                 for fn_name, alias_set in reflective_fn_aliases.items():
                     is_fn_ref = (
@@ -1251,6 +1415,54 @@ def _verify_lazy_exports_getattr_provenance(
                     builtins_mod_aliases,
                 ):
                     raise AssertionError(f"Reflective {fn_name}() call is forbidden")
+            if (
+                _is_call_to_builtin(
+                    node,
+                    "getattr",
+                    getattr_fn_aliases,
+                    builtins_mod_aliases,
+                )
+                and id(node) not in allowed_getattr_calls
+            ):
+                raise AssertionError(
+                    "Unverified dynamic getattr() introspection is forbidden"
+                )
+            call_parts = _resolve_dotted_name(node.func)
+            if call_parts is not None and (
+                (len(call_parts) == 1 and call_parts[0] in attrgetter_aliases)
+                or (
+                    len(call_parts) == 2
+                    and call_parts[0] in operator_mod_aliases
+                    and call_parts[1] == "attrgetter"
+                )
+            ):
+                raise AssertionError(
+                    "Reflective operator.attrgetter() call is forbidden"
+                )
+            if (
+                _is_call_to_builtin(
+                    node,
+                    "getattr",
+                    getattr_fn_aliases,
+                    builtins_mod_aliases,
+                )
+                and id(node) not in allowed_getattr_calls
+            ):
+                raise AssertionError(
+                    "Unverified dynamic getattr() introspection is forbidden"
+                )
+            call_parts = _resolve_dotted_name(node.func)
+            if call_parts is not None and (
+                (len(call_parts) == 1 and call_parts[0] in attrgetter_aliases)
+                or (
+                    len(call_parts) == 2
+                    and call_parts[0] in operator_mod_aliases
+                    and call_parts[1] == "attrgetter"
+                )
+            ):
+                raise AssertionError(
+                    "Reflective operator.attrgetter() call is forbidden"
+                )
             func = _unwrap_named_expr(node.func)
             if isinstance(func, ast.Attribute) and func.attr in _DICT_MUTATOR_METHODS:
                 owner = _unwrap_named_expr(func.value)
@@ -1266,12 +1478,21 @@ def _verify_lazy_exports_getattr_provenance(
                     raise AssertionError(
                         f"Reflective namespace mutation via .{func.attr}() is forbidden"
                     )
-        elif (
-            isinstance(node, ast.Attribute) and node.attr in _FORBIDDEN_NAMESPACE_ATTRS
-        ):
-            raise AssertionError(
-                f"Reflective namespace attribute access '.{node.attr}' is forbidden"
-            )
+        elif isinstance(node, ast.Attribute):
+            if node.attr in _FORBIDDEN_NAMESPACE_ATTRS:
+                raise AssertionError(
+                    f"Reflective namespace attribute access '.{node.attr}' is forbidden"
+                )
+            attr_parts = _resolve_dotted_name(node)
+            if (
+                attr_parts is not None
+                and len(attr_parts) == 2
+                and attr_parts[0] in sys_mod_aliases
+                and attr_parts[1] in {"modules", "_getframe"}
+            ):
+                raise AssertionError(
+                    f"Direct sys.{attr_parts[1]} namespace access is forbidden"
+                )
         elif isinstance(node, ast.Subscript) and isinstance(
             node.ctx, (ast.Store, ast.Del)
         ):
@@ -1721,6 +1942,104 @@ from types import MappingProxyType
 _LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
 key = os.getenv("KADI_KEY")
 delattr(sys.modules[__name__], key)
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "dynamic_getattr_namespace_dict_mutation",
+            """
+import importlib
+import os
+import sys
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+module = sys.modules[__name__]
+attribute_name = os.getenv("KADI_ATTRIBUTE")
+namespace = getattr(module, attribute_name)
+namespace["_LAZY_EXPORTS"] = {}
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "dynamic_getattr_setter_mutation",
+            """
+import importlib
+import os
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def tamper(module):
+    setter = getattr(module, os.getenv("KADI_SETTER"))
+    setter("x", {})
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "aliased_builtins_getattr_introspection",
+            """
+from builtins import getattr as get_attr
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def tamper(module, attr):
+    return get_attr(module, attr)
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "direct_dunder_getattribute_access",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def tamper(module, attr):
+    return module.__getattribute__(attr)
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "function_dunder_globals_access",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def tamper(key):
+    tamper.__globals__[key] = {}
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "operator_attrgetter_introspection",
+            """
+import importlib
+from operator import attrgetter
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def tamper(module, attr):
+    return attrgetter(attr)(module)
 def __getattr__(name: str):
     if name in _LAZY_EXPORTS:
         module_path, attr_name = _LAZY_EXPORTS[name]
