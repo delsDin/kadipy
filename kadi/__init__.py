@@ -41,12 +41,6 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "Weather": ("kadi.weather.session", "Weather"),
     # Main market facade
     "Market": ("kadi.market", "Market"),
-    # Data processing classes (KIDAS)
-    "Cleaner": ("kadi.kidas", "Cleaner"),
-    "Validator": ("kadi.kidas", "Validator"),
-    "Normalizer": ("kadi.kidas", "Normalizer"),
-    "Cache": ("kadi.kidas", "Cache"),
-    "Pipeline": ("kadi.kidas", "Pipeline"),
     # v2 I/O helpers exposed from kadi.io
     "info": ("kadi.io", "info"),
     "list_sheets": ("kadi.io", "list_sheets"),
@@ -76,12 +70,6 @@ __all__ = [
     # Main facades
     "Weather",
     "Market",
-    # Data processing
-    "Cleaner",
-    "Validator",
-    "Normalizer",
-    "Cache",
-    "Pipeline",
     # v2 I/O helpers
     "info",
     "list_sheets",
@@ -137,17 +125,13 @@ def set_verbosity(level: str = "WARNING") -> None:
 
 
 # ------------------------------------------------------------------
-# Transitional deprecated root aliases (scheduled for removal in v2.0.0)
+# Transitional deprecated root aliases for unmigrated Phases 4/5
+# (scheduled for removal with kadi.weather and kadi.market migrations)
 # ------------------------------------------------------------------
 
 _DEPRECATED: dict[str, str] = {
     "MarketSession": "Market",
     "WeatherSession": "Weather",
-    "DataCleaner": "Cleaner",
-    "DataValidator": "Validator",
-    "DataNormalizer": "Normalizer",
-    "DataCache": "Cache",
-    "DataPipeline": "Pipeline",
 }
 
 

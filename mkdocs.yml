@@ -80,14 +80,6 @@ plugins:
                 - Phenology: weather/phenology.md
                 - Hydrology: weather/hydrology.md
                 - Climate Risk: weather/risk.md
-
-            - kidas:
-                - Overview: kidas/index.md
-                - Pipeline: kidas/pipeline.md
-                - Cleaner: kidas/cleaner.md
-                - Validator: kidas/validator.md
-                - Normalizer: kidas/normalizer.md
-                - Data Sources: kidas/sources.md
   - autorefs:
       resolve_closest: true
   - mkdocstrings:
@@ -141,14 +133,6 @@ nav:
       - Phénologie: weather/phenology.md
       - Hydrologie: weather/hydrology.md
       - Risques climatiques (Risk): weather/risk.md
-
-  - kidas:
-      - Vue d'ensemble: kidas/index.md
-      - Pipeline: kidas/pipeline.md
-      - Nettoyage (Cleaner): kidas/cleaner.md
-      - Validation (Validator): kidas/validator.md
-      - Normalisation (Normalizer): kidas/normalizer.md
-      - Sources de données: kidas/sources.md
 
 extra:
   alternate:

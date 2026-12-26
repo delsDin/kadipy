@@ -26,6 +26,25 @@
     "scripts/validate_commit_msg.py",
     "docs/audit/quality/module-migration-registry.json"
   ],
+  "retired_paths": [
+    {
+      "path": "kadi/kidas",
+      "reason": "Retired in Phase 3 T11 per ADR-0003 and ADR-0004 (replaced by kadi.io, kadi.processing, and kadi.cache).",
+      "replacement_modules": [
+        "kadi.core",
+        "kadi.io",
+        "kadi.processing",
+        "kadi.root"
+      ],
+      "replacement_tests": [
+        "tests/unit/io",
+        "tests/unit/processing",
+        "tests/security",
+        "tests/integrations/io_processing",
+        "tests/test_root_api.py"
+      ]
+    }
+  ],
   "modules": {
     "kadi.core": {
       "qualified_name": "kadi.core",
@@ -49,8 +68,8 @@
         "kadi._sources",
         "kadi._utils",
         "kadi.io",
-        "kadi.kidas",
         "kadi.market",
+        "kadi.processing",
         "kadi.weather"
       ],
       "tests": [
@@ -60,7 +79,8 @@
         "tests/unit/test_http.py",
         "tests/unit/test_cache_v2.py",
         "tests/property/test_core_properties.py",
-        "tests/security/test_core_security.py"
+        "tests/security/test_core_security.py",
+        "tests/security/test_deserialization_security.py"
       ],
       "transversal": false,
       "shared": true,
@@ -117,7 +137,6 @@
       ],
       "internal_dependencies": [
         "kadi.io",
-        "kadi.kidas",
         "kadi.market",
         "kadi.weather"
       ],
@@ -125,7 +144,6 @@
         "kadi._sources",
         "kadi._utils",
         "kadi.io",
-        "kadi.kidas",
         "kadi.market",
         "kadi.weather"
       ],
@@ -267,35 +285,6 @@
         "ruff_format_files_to_reformat": 0,
         "mypy_strict_status": "passing",
         "functional_status": "v2.0.0_processing_clean_validate_normalize_pipeline_in_progress"
-      }
-    },
-    "kadi.kidas": {
-      "qualified_name": "kadi.kidas",
-      "role": "Legacy v1.2.2 data ingestion and processing package (replaced by kadi.processing in v2.0.0 per ADR-0003).",
-      "paths": [
-        "kadi/kidas"
-      ],
-      "mypy_modules": [
-        "kadi.kidas",
-        "kadi.kidas.*"
-      ],
-      "internal_dependencies": [
-        "kadi.root"
-      ],
-      "consumers": [
-        "kadi.root"
-      ],
-      "tests": [
-        "tests/test_kidas"
-      ],
-      "transversal": false,
-      "shared": false,
-      "status": "not_started",
-      "baseline": {
-        "ruff_errors": 202,
-        "ruff_format_files_to_reformat": 13,
-        "mypy_strict_status": "legacy_errors_present",
-        "functional_status": "v1.2.2_baseline_passing"
       }
     },
     "kadi.market": {
