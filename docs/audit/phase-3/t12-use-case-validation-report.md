@@ -8,9 +8,9 @@
 | Branche de travail | `test/phase3-t12-use-case-validation` ([PR #345](https://github.com/delsDin/kadipy/pull/345)) |
 | SHA de référence fonctionnel (fusion T11, PR #343) | `3f9718c5963a15761b7ff6ecb46b41f3ac9eeb2b` (`3f9718c`) |
 | SHA de branchement réel (après clôture doc T11, PR #344) | `1ce1e95` |
-| SHA de code/tests vérifié en CI (PR #345) | `9613edc` |
+| SHA de code/tests vérifié en CI (PR #345) | `9613edc` (contrôles bloquants également confirmés verts sur le commit documentaire `aaecc97`) |
 | Environnement local vérifié | `.kadi_venv` (Python 3.14.4, `uv.lock` 93 paquets) |
-| Statut | CI bloquante verte sur `9613edc` (0 P1) ; résultat final du job réseau réel et approbation du mainteneur en attente |
+| Statut | CI bloquante verte sur `9613edc` et `aaecc97` (0 P1) ; résultats réseau réels de `9613edc` consignés ; approbation du mainteneur en attente |
 
 ---
 
@@ -108,7 +108,7 @@ L'analyse AST des marqueurs `@pytest.mark.requirement(...)` et `@pytest.mark.use
 Mise à jour appliquée dans `docs/audit/specifications/traceability-matrix.csv` (règle stricte Option 4A, après validation de la CI bloquante PR #345 sur `9613edc`) :
 
 - **Actualisées au statut `vérifié (CI PR #345, 9613edc)` :** 65 exigences confirmées sans porte ouverte (`CC-03`, `CC-04`, `CC-07` à `CC-15`, `FR-IO-01` à `FR-IO-08`, `FR-IO-10` à `FR-IO-15`, `FR-IO-20` à `FR-IO-23`, `FR-IO-31` à `FR-IO-33`, `FR-IO-40` à `FR-IO-43`, `FR-IO-50` à `FR-IO-52`, `FR-DA-01` à `FR-DA-11`, `FR-DA-20` à `FR-DA-26`, `FR-DA-32`, `FR-DA-33`, `FR-DA-40` à `FR-DA-44`, `FR-X-03`).
-- **Actualisée au statut `partiel (UC-7 vérifié en CI ; UC-6/UC-8/UC-9 en attente)` :** `FR-X-06` (colonne `use_case_id` normative `UC-6;UC-7;UC-8;UC-9` strictement préservée ; `UC-7` prouve en CI la reconstruction de pipeline depuis sa configuration/provenance `to_dict`/`from_dict` avec résultats équivalents, et le test oracle `UC-1` apporte une preuve complémentaire de déterminisme du nettoyage sur relance identique sans modifier la colonne `use_case_id`).
+- **Actualisée au statut `partiel (UC-7 reproductibilité config/exécution vérifiée en CI ; provenance complète et UC-6/UC-8/UC-9 en attente)` :** `FR-X-06` (colonne `use_case_id` normative `UC-6;UC-7;UC-8;UC-9` strictement préservée ; `UC-7` vérifie en CI la reconstruction de la configuration du pipeline `to_dict`/`from_dict` et l'équivalence des résultats pour les mêmes entrées, couvrant la reproductibilité de l'exécution sans démontrer à elle seule la reconstruction complète d'un résultat à partir d'un artefact de provenance indépendant ; le test oracle `UC-1` apporte une vérification complémentaire de déterminisme du nettoyage sans modifier la colonne `use_case_id`).
 - **Volontairement non modifiées :**
   - `clarification_required` (`CC-01`, `CC-02`, `FR-DA-30`, `FR-MA-07`) ;
   - portes ouvertes `G4`/`DE-3`, `QU-5` et `D6` (`FR-DA-31`, `FR-DA-34`, `FR-DA-35`, `FR-IO-30`, `FR-DA-36`) ;
@@ -152,19 +152,30 @@ Le job `integration` (vrais appels réseau Open-Meteo, WFP, OSRM, CHIRPS) reste 
 | Couverture lignes + branches globale `kadi/` | **87 %** (7 580 stmts / 912 miss, 2 652 branches / 290 partielles ; seuil >= 85 %) |
 | Intégrité `tests/reference/` | `git diff tests/reference/` vide |
 
-### Résultats CI distants vérifiés sur PR #345 (`9613edc`)
+### Résultats CI distants vérifiés sur PR #345 (`9613edc` et `aaecc97`)
 
-| Job CI (SHA `9613edc`) | Nature | Résultat vérifié |
+| Job CI | Nature | Résultat vérifié |
 |---|---|---|
-| `Offline integration (UC-1, UC-7, UC-10, Python 3.12)` | Bloquant (sans `continue-on-error`) | **Réussi** (`24 passed, 1 warning in 4.67s` ; `DtypeWarning` pandas non bloquant sur `price_survey_dirty.csv`) |
-| `Python 3.12` | Bloquant | **Réussi** (`1127 passed, 1 skipped, 4 deselected`) |
-| `Python 3.13` | Bloquant | **Réussi** (`1127 passed, 1 skipped, 4 deselected`) |
-| `Python 3.14` | Bloquant | **Réussi** (`1127 passed, 1 skipped, 4 deselected`) |
-| `Excel optional extra (.xls, Python 3.12)` | Bloquant | **Réussi** |
-| `Quality` (7 jobs : scope, Ruff, Mypy, Tests targeted, Import Contracts, Quality Gate, global advisory) | Bloquant (`quality-gate`) | **7/7 réussis** |
-| `Secrets Scan` (`Gitleaks`) | Bloquant | **Réussi** |
+| `Offline integration (UC-1, UC-7, UC-10, Python 3.12)` | Bloquant (sans `continue-on-error`) | **Réussi** sur `9613edc` (`24 passed, 1 warning in 4.67s`) et `aaecc97` (`24 passed, 1 warning in 3.30s` ; `DtypeWarning` pandas non bloquant sur `price_survey_dirty.csv`) |
+| `Python 3.12` | Bloquant | **Réussi** sur `9613edc` et `aaecc97` (`1127 passed, 1 skipped, 4 deselected`) |
+| `Python 3.13` | Bloquant | **Réussi** sur `9613edc` et `aaecc97` (`1127 passed, 1 skipped, 4 deselected`) |
+| `Python 3.14` | Bloquant | **Réussi** sur `9613edc` et `aaecc97` (`1127 passed, 1 skipped, 4 deselected`) |
+| `Excel optional extra (.xls, Python 3.12)` | Bloquant | **Réussi** sur `9613edc` et `aaecc97` |
+| `Quality` (7 jobs : scope, Ruff, Mypy, Tests targeted, Import Contracts, Quality Gate, global advisory) | Bloquant (`quality-gate`) | **7/7 réussis** sur `9613edc` et `aaecc97` |
+| `Secrets Scan` (`Gitleaks`) | Bloquant | **Réussi** sur `9613edc` et `aaecc97` |
 | Envoi Codecov (étape optionnelle `Python 3.12`) | Non bloquant (`fail_ci_if_error: false`) | Avertissement `Token required - not valid tokenless upload` ; artefact `coverage.xml` bien sauvegardé (conservé tel quel hors périmètre T12) |
-| `Tests d'intégration (réseau réel)` | Non bloquant (`continue-on-error: true`) | En cours lors de la revue sur `9613edc` ; résultat final et échecs pytest individuels à consigner séparément dès complétion |
+| `Tests d'intégration (réseau réel)` (`tests/integrations/test_weather_integration.py`) | Non bloquant (`continue-on-error: true`) | Terminé sur `9613edc` le 2026-12-26 à 21:34 UTC (`2 passed, 2 failed`, détail ci-dessous ; exécution du commit documentaire `aaecc97` en cours lors de la revue) |
+
+#### Détail des 4 tests du job réseau réel sur `9613edc` (non bloquant, distinct des 24 tests hors ligne)
+
+| Test réseau réel (`tests/integrations/test_weather_integration.py`) | Résultat (`9613edc`) | Diagnostic |
+|---|---|---|
+| `test_forecast_integration` | `PASS` | Appel Open-Meteo réussi |
+| `test_historical_integration` | `PASS` | Récupération historique réussie |
+| `test_phenology_and_hydrology_integration` | `FAIL` | Timeout pytest > 60 s, avec avertissements d'indisponibilité externe CHIRPS (`HTTP 403`) |
+| `test_risk_indicators_integration` | `FAIL` | Timeout pytest > 60 s, avec avertissements d'indisponibilité externe CHIRPS (`HTTP 403`) |
+
+Ces deux échecs sont exclusivement liés aux appels réseau externes météo (`continue-on-error: true`) et ne concernent aucun des 24 scénarios hors ligne `UC-1`, `UC-7` et `UC-10`.
 
 ---
 
@@ -189,4 +200,4 @@ Aucune anomalie de production n'a été découverte lors de la validation UC-1, 
 
 ### Décision de clôture
 
-Tous les contrôles CI bloquants de la PR #345 sont verts sur `9613edc` (0 défaut P1). T12 ne sera déclaré formellement clôturé qu'après consignation séparée du résultat final du job réseau réel, approbation finale du mainteneur et fusion de la PR #345 dans `refactor/v2.0.0`.
+Tous les contrôles CI bloquants de la PR #345 sont verts sur `9613edc` et `aaecc97` (0 défaut P1), les résultats individuels du job réseau réel sur `9613edc` (`2 passed, 2 failed` par timeouts CHIRPS > 60 s) sont consignés séparément, et la portée partielle de `FR-X-06` est exactement délimitée. T12 est prêt pour approbation finale du mainteneur et fusion de la PR #345 dans `refactor/v2.0.0`.
