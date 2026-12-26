@@ -49,7 +49,7 @@ La PR #333 (T3) a été fusionnée dans `refactor/v2.0.0` le 24 décembre 2026. 
 À cette baseline :
 
 - `kadi/io/csv.py` et `kadi/io/excel.py` sont présents et leurs fonctions publiques sont exposées progressivement ;
-- la fiche T3 `06-plan-t3-kadi-io-excel.md` indique encore « prêt pour fusion » dans son en-tête, alors que la PR #333 est fusionnée ; cette petite synchronisation documentaire T3 doit être faite séparément et ne doit pas être confondue avec l’implémentation T4 ;
+- à la baseline d'entrée T4 (commit `a30d761`), la fiche T3 `06-plan-t3-kadi-io-excel.md` conservait encore la mention « prêt pour fusion » dans son en-tête alors que la PR #333 était fusionnée ; cette synchronisation documentaire T3 a été effectuée séparément dans la PR #342 ;
 - `kadi.io` reste `in_progress` et soumis au typage strict ;
 - `kadi.io` ne dépend directement, parmi les modules internes, que de `kadi.errors` ;
 - la matrice standard Python 3.12, 3.13 et 3.14 passe ; le job CI dédié à l’extra `xls` passe également ;
@@ -657,7 +657,7 @@ La revue doit vérifier en priorité :
 - [x] Mypy strict passe sur `kadi/io`.
 - [x] Import-linter passe sans violation.
 - [x] Doctests et API racine passent.
-- [x] Suite complète passe sur Python 3.12, 3.13 et 3.14 (vérifiée en CI sur `f412bb7` : `820 passed, 1 skipped, 4 deselected` sur chaque version et `33 passed` sur `tests-xls` ; re-vérification CI en attente sur le commit de correctif UTF-8).
+- [x] Suite complète passe sur Python 3.12, 3.13 et 3.14 (vérifiée en CI sur le commit final `72caa4a53e8ba172373295475627b33b8abedd41` de la PR #334 : `821 passed, 1 skipped, 4 deselected` sur chaque version, `33 passed` sur l'extra `.xls`, et workflows `Tests`, `Quality` et `Secrets Scan` terminés avec succès).
 - [x] Aucune dépendance ni modification de lockfile non approuvée.
 - [x] Aucun oracle gelé modifié.
 - [x] Registre maintenu à `in_progress` jusqu’à l’achèvement des lots I/O restants.
