@@ -53,26 +53,33 @@ type _PreparedColumn = tuple[
 type _SliceSpec = tuple[str, np.ndarray[Any, Any]]
 
 
-def _import_optional_module(module_name: str) -> Any:
-    """Lazily import a NetCDF backend module or raise ``ConfigurationError``."""
-    try:
-        return importlib.import_module(module_name)
-    except ModuleNotFoundError as exc:
-        missing_root = exc.name.split(".")[0] if exc.name else None
-        if missing_root == module_name:
-            raise ConfigurationError(
-                f"'{module_name}' is required for NetCDF operations. "
-                f"Install it with: pip install 'kadipy[{_NETCDF_EXTRA}]'",
-                key=module_name,
-                extra=_NETCDF_EXTRA,
-            ) from exc
-        raise
+def _raise_missing_netcdf_module(
+    module_name: str,
+    exc: ModuleNotFoundError,
+) -> None:
+    """Translate a missing optional NetCDF backend import into ``ConfigurationError``."""
+    missing_root = exc.name.split(".")[0] if exc.name else None
+    if missing_root == module_name:
+        raise ConfigurationError(
+            f"'{module_name}' is required for NetCDF operations. "
+            f"Install it with: pip install 'kadipy[{_NETCDF_EXTRA}]'",
+            key=module_name,
+            extra=_NETCDF_EXTRA,
+        ) from exc
 
 
 def _import_netcdf_engines() -> Any:
     """Lazily import ``xarray`` and verify ``netCDF4`` availability."""
-    xr = _import_optional_module("xarray")
-    _import_optional_module("netCDF4")
+    try:
+        xr = importlib.import_module("xarray")
+    except ModuleNotFoundError as exc:
+        _raise_missing_netcdf_module("xarray", exc)
+        raise
+    try:
+        importlib.import_module("netCDF4")
+    except ModuleNotFoundError as exc:
+        _raise_missing_netcdf_module("netCDF4", exc)
+        raise
     return xr
 
 

@@ -38,10 +38,8 @@ _FORBIDDEN_METHOD_NAMES: frozenset[str] = frozenset({"read_pickle", "to_pickle"}
 _ALLOWED_DYNAMIC_IMPORT_CALLSITES: frozenset[tuple[str, str]] = frozenset(
     {
         ("kadi/__init__.py", "__getattr__"),
-        ("kadi/io/netcdf.py", "_import_optional_module"),
     }
 )
-_ALLOWED_NETCDF_OPTIONAL_MODULES: frozenset[str] = frozenset({"xarray", "netCDF4"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -169,19 +167,76 @@ def _record_assignment_binding(
     target_name: str,
     value: ast.expr,
     bindings: _ScanBindings,
-) -> None:
-    """Track simple constant strings, dynamic-import callables, and module aliases."""
+) -> bool:
+    """Track constants, dynamic-import callables, module aliases, and watched attribute aliases.
+
+    Returns ``True`` when a new or updated binding is recorded.
+    """
     val_str = _resolve_static_string(value, bindings.string_constants)
     if val_str is not None:
-        bindings.string_constants[target_name] = val_str
-        return
+        if bindings.string_constants.get(target_name) != val_str:
+            bindings.string_constants[target_name] = val_str
+            return True
+        return False
+
     parts = _resolve_dotted_name(value)
     if parts is not None:
         if _is_builtin_dunder_import(parts, bindings):
-            bindings.symbol_aliases[target_name] = ("builtins", "__import__")
-        elif _is_importlib_import_module(parts, bindings):
-            bindings.symbol_aliases[target_name] = ("importlib", "import_module")
-        return
+            new_origin = ("builtins", "__import__")
+            if bindings.symbol_aliases.get(target_name) != new_origin:
+                bindings.symbol_aliases[target_name] = new_origin
+                return True
+            return False
+        if _is_importlib_import_module(parts, bindings):
+            new_origin = ("importlib", "import_module")
+            if bindings.symbol_aliases.get(target_name) != new_origin:
+                bindings.symbol_aliases[target_name] = new_origin
+                return True
+            return False
+        if len(parts) == 1:
+            source_name = parts[0]
+            if source_name in bindings.symbol_aliases:
+                propagated_sym = bindings.symbol_aliases[source_name]
+                if bindings.symbol_aliases.get(target_name) != propagated_sym:
+                    bindings.symbol_aliases[target_name] = propagated_sym
+                    return True
+            if source_name in bindings.module_aliases:
+                propagated_mod = bindings.module_aliases[source_name]
+                if bindings.module_aliases.get(target_name) != propagated_mod:
+                    bindings.module_aliases[target_name] = propagated_mod
+                    return True
+            return False
+        head, attr = parts[0], parts[-1]
+        resolved_mod = bindings.module_aliases.get(head, head)
+        is_watched_attr = (
+            (resolved_mod == "numpy" and attr == "load")
+            or (
+                resolved_mod in _FORBIDDEN_ATTR_CALLS
+                and attr in _FORBIDDEN_ATTR_CALLS[resolved_mod]
+            )
+            or attr in _FORBIDDEN_METHOD_NAMES
+        )
+        if is_watched_attr:
+            watched_origin = (resolved_mod, attr)
+            if bindings.symbol_aliases.get(target_name) != watched_origin:
+                bindings.symbol_aliases[target_name] = watched_origin
+                return True
+        return False
+
+    if isinstance(value, ast.Attribute) and isinstance(value.value, ast.Call):
+        inner_parts = _resolve_dotted_name(value.value.func)
+        if inner_parts is not None and (
+            _is_builtin_dunder_import(inner_parts, bindings)
+            or _is_importlib_import_module(inner_parts, bindings)
+        ):
+            mod_target = _extract_dynamic_import_target(value.value, bindings)
+            if mod_target is not None and not mod_target.startswith("."):
+                chained_origin = (mod_target.split(".")[0], value.attr)
+                if bindings.symbol_aliases.get(target_name) != chained_origin:
+                    bindings.symbol_aliases[target_name] = chained_origin
+                    return True
+        return False
+
     if isinstance(value, ast.Call):
         call_parts = _resolve_dotted_name(value.func)
         if call_parts is not None and (
@@ -190,7 +245,11 @@ def _record_assignment_binding(
         ):
             mod_target = _extract_dynamic_import_target(value, bindings)
             if mod_target is not None and not mod_target.startswith("."):
-                bindings.module_aliases[target_name] = mod_target.split(".")[0]
+                root_mod = mod_target.split(".")[0]
+                if bindings.module_aliases.get(target_name) != root_mod:
+                    bindings.module_aliases[target_name] = root_mod
+                    return True
+    return False
 
 
 def _collect_bindings(
@@ -250,19 +309,28 @@ def _collect_bindings(
                         )
                     )
 
-    # Second pass: track simple local constant strings, callable aliases, and
-    # dynamic module assignments (e.g. ``loader = importlib.import_module("pandas")``).
+    # Second pass: resolve local string constants, module/function assignment aliases,
+    # and chained dynamic-import bindings to a fixed point.
+    assignments: list[tuple[str, ast.expr]] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Assign) and len(node.targets) == 1:
             target = node.targets[0]
             if isinstance(target, ast.Name):
-                _record_assignment_binding(target.id, node.value, bindings)
+                assignments.append((target.id, node.value))
         elif (
             isinstance(node, ast.AnnAssign)
             and isinstance(node.target, ast.Name)
             and node.value is not None
         ):
-            _record_assignment_binding(node.target.id, node.value, bindings)
+            assignments.append((node.target.id, node.value))
+
+    for _ in range(8):
+        changed = False
+        for target_name, expr in assignments:
+            if _record_assignment_binding(target_name, expr, bindings):
+                changed = True
+        if not changed:
+            break
 
     return (bindings, violations)
 
@@ -424,6 +492,15 @@ def _check_call_node(
                         rule="forbidden-numpy-allow-pickle",
                     )
                 )
+            elif orig_attr in _FORBIDDEN_METHOD_NAMES:
+                found.append(
+                    DeserializationViolation(
+                        path=path_label,
+                        lineno=node.lineno,
+                        symbol=f"{bound_name} (-> {mod_root}.{orig_attr})",
+                        rule="forbidden-pandas-pickle-method",
+                    )
+                )
         return found
 
     head, attr = parts[0], parts[-1]
@@ -523,40 +600,38 @@ def test_all_production_kadi_files_contain_zero_unsafe_deserialization() -> None
     )
 
 
-@pytest.mark.security
-@pytest.mark.requirement("CC-05")
-def test_allowed_dynamic_import_callsites_have_strictly_static_safe_targets() -> None:
-    """Every allowlisted dynamic import site is proven via AST to load only static safe modules."""
-    for rel_path, _ in _ALLOWED_DYNAMIC_IMPORT_CALLSITES:
-        assert (_REPO_ROOT / rel_path).is_file(), (
-            f"Missing allowlisted file: {rel_path}"
-        )
+def _verify_lazy_exports_getattr_provenance(
+    source: str,
+    *,
+    filename: str = "kadi/__init__.py",
+) -> None:
+    """Prove via AST that ``__getattr__`` only passes static ``_LAZY_EXPORTS`` targets to ``import_module``."""
+    tree = ast.parse(source, filename=filename)
 
-    # 1. Verify kadi/__init__.py::_LAZY_EXPORTS maps strictly to static kadi.* strings
-    init_path = _KADI_ROOT / "__init__.py"
-    init_tree = ast.parse(
-        init_path.read_text(encoding="utf-8"), filename=str(init_path)
-    )
-    lazy_exports_node: ast.Dict | None = None
-    for node in init_tree.body:
+    # 1. Locate single module-level _LAZY_EXPORTS static dict definition.
+    lazy_exports_defs: list[ast.Dict] = []
+    for node in tree.body:
         if (
             isinstance(node, ast.AnnAssign)
             and isinstance(node.target, ast.Name)
             and node.target.id == "_LAZY_EXPORTS"
-            and isinstance(node.value, ast.Dict)
         ):
-            lazy_exports_node = node.value
-            break
-        if (
+            assert isinstance(node.value, ast.Dict), (
+                "_LAZY_EXPORTS must be a dict literal"
+            )
+            lazy_exports_defs.append(node.value)
+        elif (
             isinstance(node, ast.Assign)
             and len(node.targets) == 1
             and isinstance(node.targets[0], ast.Name)
             and node.targets[0].id == "_LAZY_EXPORTS"
-            and isinstance(node.value, ast.Dict)
         ):
-            lazy_exports_node = node.value
-            break
-    assert lazy_exports_node is not None
+            assert isinstance(node.value, ast.Dict), (
+                "_LAZY_EXPORTS must be a dict literal"
+            )
+            lazy_exports_defs.append(node.value)
+    assert len(lazy_exports_defs) == 1, "Expected exactly one _LAZY_EXPORTS definition"
+    lazy_exports_node = lazy_exports_defs[0]
     assert len(lazy_exports_node.values) > 0
     for val in lazy_exports_node.values:
         assert isinstance(val, ast.Tuple) and len(val.elts) == 2
@@ -566,84 +641,201 @@ def test_allowed_dynamic_import_callsites_have_strictly_static_safe_targets() ->
         assert mod_elt.value.startswith("kadi.")
         assert mod_elt.value.split(".")[0] not in _FORBIDDEN_DYNAMIC_MODULES
 
-    # Verify __getattr__ contains a single importlib.import_module(module_path) call
-    # sourced from _LAZY_EXPORTS[...]
+    # 2. Prove _LAZY_EXPORTS is never reassigned or mutated anywhere in the module.
+    store_count = 0
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node.id == "_LAZY_EXPORTS":
+            if isinstance(node.ctx, (ast.Store, ast.Del)):
+                store_count += 1
+        elif (
+            isinstance(node, ast.Subscript)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "_LAZY_EXPORTS"
+            and isinstance(node.ctx, (ast.Store, ast.Del))
+        ):
+            raise AssertionError("_LAZY_EXPORTS must not be mutated via subscript")
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "_LAZY_EXPORTS"
+            and node.func.attr
+            in {"update", "setdefault", "pop", "popitem", "clear", "__setitem__"}
+        ):
+            raise AssertionError(
+                f"_LAZY_EXPORTS must not be mutated via .{node.func.attr}()"
+            )
+    assert store_count == 1, "_LAZY_EXPORTS must not be reassigned"
+
+    # 3. Locate __getattr__(name) and its single importlib.import_module(var) call.
     getattr_fn = next(
         (
             n
-            for n in init_tree.body
+            for n in tree.body
             if isinstance(n, ast.FunctionDef) and n.name == "__getattr__"
         ),
         None,
     )
-    assert getattr_fn is not None
-    getattr_import_calls = [
+    assert getattr_fn is not None, "__getattr__ not found"
+    assert len(getattr_fn.args.args) == 1
+    param_name = getattr_fn.args.args[0].arg
+
+    import_calls = [
         n
         for n in ast.walk(getattr_fn)
         if isinstance(n, ast.Call)
         and _resolve_dotted_name(n.func) == ("importlib", "import_module")
     ]
-    assert len(getattr_import_calls) == 1
-    assert len(getattr_import_calls[0].args) == 1
-    assert isinstance(getattr_import_calls[0].args[0], ast.Name)
-    assert getattr_import_calls[0].args[0].id == "module_path"
+    assert len(import_calls) == 1, "Expected exactly one importlib.import_module call"
+    import_call = import_calls[0]
+    assert len(import_call.args) == 1 and not import_call.keywords
+    assert isinstance(import_call.args[0], ast.Name)
+    target_var = import_call.args[0].id
+    assert target_var != param_name, "import_module target must not be raw parameter"
 
-    # 2. Verify kadi/io/netcdf.py::_import_optional_module is called solely with static
-    #    literals in {"xarray", "netCDF4"} and never imported/called from other files.
-    netcdf_path = _KADI_ROOT / "io" / "netcdf.py"
-    netcdf_tree = ast.parse(
-        netcdf_path.read_text(encoding="utf-8"),
-        filename=str(netcdf_path),
-    )
-    opt_fn = next(
-        (
-            n
-            for n in netcdf_tree.body
-            if isinstance(n, ast.FunctionDef) and n.name == "_import_optional_module"
-        ),
-        None,
-    )
-    assert opt_fn is not None
-    opt_import_calls = [
+    # 4. Prove target_var has exactly ONE binding in all of __getattr__.
+    target_stores = [
         n
-        for n in ast.walk(opt_fn)
-        if isinstance(n, ast.Call)
-        and _resolve_dotted_name(n.func) == ("importlib", "import_module")
+        for n in ast.walk(getattr_fn)
+        if isinstance(n, ast.Name)
+        and n.id == target_var
+        and isinstance(n.ctx, ast.Store)
     ]
-    assert len(opt_import_calls) == 1
-    assert len(opt_import_calls[0].args) == 1
-    assert isinstance(opt_import_calls[0].args[0], ast.Name)
-    assert opt_import_calls[0].args[0].id == "module_name"
-    optional_calls: list[str] = []
-    for node in ast.walk(netcdf_tree):
-        if (
-            isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Name)
-            and node.func.id == "_import_optional_module"
-        ):
-            assert len(node.args) == 1 and not node.keywords
-            arg = node.args[0]
-            assert isinstance(arg, ast.Constant) and isinstance(arg.value, str)
-            assert arg.value in _ALLOWED_NETCDF_OPTIONAL_MODULES
-            optional_calls.append(arg.value)
-    assert set(optional_calls) == _ALLOWED_NETCDF_OPTIONAL_MODULES
+    assert len(target_stores) == 1, (
+        f"{target_var!r} must be bound exactly once in __getattr__"
+    )
 
-    for py_file in sorted(_KADI_ROOT.rglob("*.py")):
-        if py_file == netcdf_path:
+    # 5. Prove that single binding unpacks _LAZY_EXPORTS[param_name] inside
+    #    ``if <param_name> in _LAZY_EXPORTS:`` immediately before import_module(target_var).
+    verified_guard = False
+    for stmt in getattr_fn.body:
+        if not isinstance(stmt, ast.If):
             continue
-        other_tree = ast.parse(
-            py_file.read_text(encoding="utf-8"),
-            filename=str(py_file),
+        test = stmt.test
+        is_lazy_guard = (
+            isinstance(test, ast.Compare)
+            and isinstance(test.left, ast.Name)
+            and test.left.id == param_name
+            and len(test.ops) == 1
+            and isinstance(test.ops[0], ast.In)
+            and len(test.comparators) == 1
+            and isinstance(test.comparators[0], ast.Name)
+            and test.comparators[0].id == "_LAZY_EXPORTS"
         )
-        for node in ast.walk(other_tree):
-            if isinstance(node, ast.ImportFrom):
-                assert all(
-                    alias.name != "_import_optional_module" for alias in node.names
-                ), f"{py_file} must not import _import_optional_module"
-            elif isinstance(node, ast.Name):
-                assert node.id != "_import_optional_module", (
-                    f"{py_file} must not reference _import_optional_module"
-                )
+        if not is_lazy_guard:
+            continue
+
+        bind_idx: int | None = None
+        import_idx: int | None = None
+        for idx, sub_stmt in enumerate(stmt.body):
+            if (
+                isinstance(sub_stmt, ast.Assign)
+                and len(sub_stmt.targets) == 1
+                and isinstance(sub_stmt.targets[0], ast.Tuple)
+                and len(sub_stmt.targets[0].elts) == 2
+                and isinstance(sub_stmt.targets[0].elts[0], ast.Name)
+                and sub_stmt.targets[0].elts[0].id == target_var
+                and isinstance(sub_stmt.value, ast.Subscript)
+                and isinstance(sub_stmt.value.value, ast.Name)
+                and sub_stmt.value.value.id == "_LAZY_EXPORTS"
+                and isinstance(sub_stmt.value.slice, ast.Name)
+                and sub_stmt.value.slice.id == param_name
+            ):
+                bind_idx = idx
+            if any(node is import_call for node in ast.walk(sub_stmt)):
+                import_idx = idx
+        if bind_idx is not None and import_idx is not None and bind_idx < import_idx:
+            verified_guard = True
+            break
+
+    assert verified_guard, (
+        f"importlib.import_module({target_var}) must directly use "
+        f"'{target_var}, _ = _LAZY_EXPORTS[{param_name}]' under 'if {param_name} in _LAZY_EXPORTS:'"
+    )
+
+
+@pytest.mark.security
+@pytest.mark.requirement("CC-05")
+def test_allowed_dynamic_import_callsites_have_strictly_static_safe_targets() -> None:
+    """Every allowlisted dynamic import site is proven via AST to load only static safe modules."""
+    assert _ALLOWED_DYNAMIC_IMPORT_CALLSITES == frozenset(
+        {("kadi/__init__.py", "__getattr__")}
+    )
+    for rel_path, _ in _ALLOWED_DYNAMIC_IMPORT_CALLSITES:
+        assert (_REPO_ROOT / rel_path).is_file(), (
+            f"Missing allowlisted file: {rel_path}"
+        )
+
+    init_path = _KADI_ROOT / "__init__.py"
+    _verify_lazy_exports_getattr_provenance(
+        init_path.read_text(encoding="utf-8"),
+        filename=str(init_path),
+    )
+
+
+@pytest.mark.security
+@pytest.mark.parametrize(
+    ("label", "bad_init_source"),
+    [
+        (
+            "external_provenance",
+            """
+import importlib
+_LAZY_EXPORTS = {"read_csv": ("kadi.io", "read_csv")}
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path = name
+        return importlib.import_module(module_path)
+""",
+        ),
+        (
+            "wrong_mapping_source",
+            """
+import importlib
+_LAZY_EXPORTS = {"read_csv": ("kadi.io", "read_csv")}
+_EXTERNAL = {"evil": ("pickle", "loads")}
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, _ = _EXTERNAL[name]
+        return importlib.import_module(module_path)
+""",
+        ),
+        (
+            "reassigned_module_path",
+            """
+import importlib
+_LAZY_EXPORTS = {"read_csv": ("kadi.io", "read_csv")}
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, _ = _LAZY_EXPORTS[name]
+        module_path = name
+        return importlib.import_module(module_path)
+""",
+        ),
+        (
+            "mutated_lazy_exports",
+            """
+import importlib
+_LAZY_EXPORTS = {"read_csv": ("kadi.io", "read_csv")}
+_LAZY_EXPORTS["evil"] = ("pickle", "loads")
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, _ = _LAZY_EXPORTS[name]
+        return importlib.import_module(module_path)
+""",
+        ),
+    ],
+)
+def test_lazy_exports_provenance_proof_rejects_tampered_getattr(
+    label: str,
+    bad_init_source: str,
+) -> None:
+    """AST provenance proof fails if __getattr__ breaks the _LAZY_EXPORTS link."""
+    with pytest.raises(AssertionError):
+        _verify_lazy_exports_getattr_provenance(
+            bad_init_source,
+            filename=f"virtual/{label}.py",
+        )
 
 
 @pytest.mark.security
@@ -766,6 +958,31 @@ def test_legacy_kadi_kidas_package_is_completely_removed() -> None:
             "forbidden-numpy-allow-pickle",
         ),
         (
+            "numpy_load_assignment_alias_positional_true",
+            "import numpy as np\ndef load_data(path):\n    load_npy = np.load\n    return load_npy(path, None, True)\n",
+            "forbidden-numpy-allow-pickle",
+        ),
+        (
+            "numpy_load_chained_assignment_alias",
+            "import numpy as np\ndef load_data(path):\n    load_npy = np.load\n    runner = load_npy\n    return runner(path, allow_pickle=True)\n",
+            "forbidden-numpy-allow-pickle",
+        ),
+        (
+            "numpy_module_assignment_alias",
+            "import numpy as np\ndef load_data(path):\n    np2 = np\n    return np2.load(path, None, True)\n",
+            "forbidden-numpy-allow-pickle",
+        ),
+        (
+            "numpy_dynamic_chained_attr_assignment_alias",
+            "import importlib\nload_npy = importlib.import_module('numpy').load\nload_npy('a.npy', None, True)\n",
+            "forbidden-numpy-allow-pickle",
+        ),
+        (
+            "pandas_read_pickle_assignment_alias",
+            "import pandas as pd\ndef f(path):\n    reader = pd.read_pickle\n    return reader(path)\n",
+            "forbidden-deserialization-call",
+        ),
+        (
             "dunder_import_pickle",
             "def decode(blob):\n    loader = __import__('pickle')\n    return loader.loads(blob)\n",
             "forbidden-builtin-dynamic-import",
@@ -860,16 +1077,27 @@ def test_scanner_recursively_scans_nested_subpackages(tmp_path: Path) -> None:
 
 
 @pytest.mark.security
-def test_scanner_rejects_unconstrained_importlib_outside_allowlisted_function() -> None:
-    """Allowlist is scoped to exact (file, function), not the whole file."""
-    source = (
-        "import importlib\n"
-        "def rogue_loader(module_name: str):\n"
-        "    return importlib.import_module(module_name)\n"
-    )
+@pytest.mark.parametrize(
+    ("path_label", "source"),
+    [
+        (
+            "kadi/__init__.py",
+            "import importlib\ndef rogue_loader(module_name: str):\n    return importlib.import_module(module_name)\n",
+        ),
+        (
+            "kadi/io/netcdf.py",
+            "import importlib\ndef _import_optional_module(module_name: str):\n    return importlib.import_module(module_name)\n",
+        ),
+    ],
+)
+def test_scanner_rejects_unconstrained_importlib_outside_allowlisted_function(
+    path_label: str,
+    source: str,
+) -> None:
+    """Allowlist is scoped solely to (kadi/__init__.py, __getattr__)."""
     violations = scan_source_for_unsafe_deserialization(
         source,
-        path_label="kadi/io/netcdf.py",
+        path_label=path_label,
     )
     assert len(violations) == 1
     assert violations[0].rule == "forbidden-unconstrained-dynamic-import"
