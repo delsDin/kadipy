@@ -13,6 +13,7 @@ import logging
 import math
 import os
 import re
+import stat
 import xml.etree.ElementTree as ET
 import zipfile
 from dataclasses import dataclass
@@ -651,25 +652,26 @@ def _resolve_info_target(
             argument="sheet",
         )
 
-    if not file_path.exists():
+    try:
+        file_stat = file_path.stat()
+    except FileNotFoundError as exc:
         raise SourceUnavailableError(
             f"File not found: '{file_path}'",
             source=str(file_path),
-        )
-    if file_path.is_dir():
-        raise SourceUnavailableError(
-            f"Path is a directory: '{file_path}'",
-            source=str(file_path),
-        )
-    try:
-        size_bytes = file_path.stat().st_size
+        ) from exc
     except OSError as exc:
         raise SourceUnavailableError(
             f"Unable to stat file '{file_path}'",
             source=str(file_path),
         ) from exc
 
-    return (file_path, suffix, fmt, validated_sheet, size_bytes)
+    if stat.S_ISDIR(file_stat.st_mode):
+        raise SourceUnavailableError(
+            f"Path is a directory: '{file_path}'",
+            source=str(file_path),
+        )
+
+    return (file_path, suffix, fmt, validated_sheet, file_stat.st_size)
 
 
 def info(
