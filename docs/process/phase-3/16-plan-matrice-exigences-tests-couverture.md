@@ -1,6 +1,6 @@
 # 09 - Matrice exigences / tests / couverture
 
-> **Suivi d'exécution :** audit exécuté sur `refactor/v2.0.0` au SHA complet `6279dceb54d4ad914630bf0c33037b8c298615ac` (`6279dce`, fusion de la PR #345) depuis la branche `docs/phase3-requirements-tests-coverage-audit`. Livrables produits : `docs/audit/specifications/traceability-matrix.csv` (preuves localisables `fichier::test_name`, statuts harmonisés sur 81 exigences Phase 3/socle/transverses : 63 vérifiées en CI bloquante, 9 partielles sous portes ouvertes/multi-phases, 3 `à clarifier`, 6 Phases 4/5 sans test ; 95 lignes `weather`/`market` intactes) et `docs/audit/phase-3/requirements-tests-coverage-report.md`. Approbation du mainteneur et fusion en attente.
+> **Suivi d'exécution :** audit exécuté sur `refactor/v2.0.0` au SHA complet `6279dceb54d4ad914630bf0c33037b8c298615ac` (`6279dce`, fusion de la PR #345) depuis la branche `docs/phase3-requirements-tests-coverage-audit` ([PR #346](https://github.com/delsDin/kadipy/pull/346)). Livrables produits : `docs/audit/specifications/traceability-matrix.csv` (preuves localisables `fichier::test_name`, statuts harmonisés sur les 81 exigences du périmètre audité : 63 vérifiées en CI bloquante, 9 partielles sous portes ouvertes/multi-phases, 3 `à clarifier`, et 6 exigences du périmètre audité restant au statut `test à concevoir` en raison de dépendances fonctionnelles ou de cas d'usage prévus dans les phases ultérieures ; 95 lignes `kadi.weather`/`kadi.market` hors périmètre intactes) et `docs/audit/phase-3/requirements-tests-coverage-report.md`. Approbation du mainteneur et fusion en attente.
 
 ## 1. Objectif
 
@@ -269,10 +269,10 @@ La tâche est terminée lorsque :
 - [x] Les associations aux cas d'usage restent conformes à la spécification normative (`use_case_id` strictement inchangés).
 - [x] Les tests cités existent et leurs noms sont exacts (vérifié automatiquement par AST sur `tests/`).
 - [x] Chaque exigence déclarée vérifiée possède une preuve pertinente et localisable (`fichier::test_name` dans `traceability-matrix.csv` et inventaire détaillé dans `docs/audit/phase-3/requirements-tests-coverage-report.md`).
-- [x] Les preuves partielles, absentes ou ambiguës sont signalées comme telles (9 partielles, 3 `à clarifier`, 6 Phases 4/5 sans test).
-- [x] Les résultats CI sont rattachés au SHA exact (`6279dceb54d4ad914630bf0c33037b8c298615ac` / PR #345 `9613edc49294df0123aab3d44541139eb96124ac` et `aaecc97002a10fcee58f088eb2f325329bf88473`).
+- [x] Les preuves partielles, absentes ou ambiguës sont signalées comme telles (9 partielles, 3 `à clarifier`, et 6 exigences du périmètre audité restant au statut `test à concevoir` en raison de dépendances fonctionnelles ou de cas d'usage prévus dans les phases ultérieures).
+- [x] Les résultats CI sont rattachés au SHA exact (`6279dceb54d4ad914630bf0c33037b8c298615ac`, PR #345 `9613edc49294df0123aab3d44541139eb96124ac` / `aaecc97002a10fcee58f088eb2f325329bf88473`, et PR #346 `5f0496d724bd96155a189198229cdc7fb4798c0f` : `Secrets Scan` `52015930651`, `Quality` `52015930710`, `Tests` `52015930655`).
 - [x] Les jobs bloquants et les jobs réseau tolérés sont clairement séparés.
-- [x] Les métriques de couverture indiquent leur périmètre, leur source et le commit correspondant (`6279dce`, `kadi.core` `91,96 %`, `kadi.io` `89,91 %` combiné / `90,27 %` lignes sans `xlrd`, `kadi.processing` `96,42 %`, global `87,10 %`).
+- [x] Les métriques de couverture indiquent leur périmètre, leur source et le commit correspondant (`6279dce`, `kadi.core` `91,96 %`, `kadi.io` `89,91 %` combiné lignes+branches légèrement sous le seuil strict de `90,00 %` sans `xlrd` / `90,27 %` lignes seules, `kadi.processing` `96,42 %`, global `87,10 %`).
 - [x] Aucun taux de couverture du code n'est utilisé comme substitut à la validation fonctionnelle.
 - [x] La matrice et le rapport sont cohérents (vérification automatisée ligne par ligne).
 - [x] Les exigences ouvertes et les portes de validation non résolues restent ouvertes (`G4`/`DE-3`, `QU-5`, `D6`, `SPEC-006`, `kadi.processing` à `in_progress`).

@@ -46,7 +46,7 @@ Conformément au principe 4.3 du plan d'audit, quatre indicateurs distincts sont
 - **Couverture des exigences `kadi.io` + `kadi.processing` (59 exigences) :** 53/59 (`89,83 %`) complètement vérifiées en CI bloquante, 5/59 partielles sous portes ouvertes (`D6`, `G4`/`DE-3`, `QU-5`), 1/59 `à clarifier` (`FR-DA-30`, `SPEC-006`), **0** exigence sans test.
 - **Couverture des cas d'usage Phase 3 (`UC-1`, `UC-7`, `UC-10`) :** 3/3 cas d'usage disposent de suites hors ligne dédiées dans `tests/integration/io_processing/` (dont `v2/`) et `tests/integration/processing/` (`24 passed` en CI bloquante), incluant la confrontation en lecture seule à l'oracle gelé `UC-1` (8/8 invariants exacts). Les cas `UC-2` à `UC-6`, `UC-8` et `UC-9` relèvent des Phases 4, 5 et de la release finale.
 - **Couverture du code (lignes) sur `6279dceb54d4ad914630bf0c33037b8c298615ac` :** `kadi.core` `92,46 %`, `kadi.io` `90,27 %`, `kadi.processing` `97,26 %`, global `87,97 %`.
-- **Couverture combinée lignes + branches (`coverage.py --cov-branch`) sur `6279dceb54d4ad914630bf0c33037b8c298615ac` :** `kadi.core` `91,96 %`, `kadi.io` `89,91 %` (arrondi `90 %`, sans l'extra `xls` / `xlrd`), `kadi.processing` `96,42 %`, global `87,10 %`.
+- **Couverture combinée lignes + branches (`coverage.py --cov-branch`) sur `6279dceb54d4ad914630bf0c33037b8c298615ac` :** `kadi.core` `91,96 %`, `kadi.io` `89,91 %` (légèrement sous le seuil strict de `90,00 %` de `-0,09` point en environnement standard sans l'extra `xls` / `xlrd`, sans recours à un arrondi à l'entier), `kadi.processing` `96,42 %`, global `87,10 %`.
 
 ## 4. Matrice détaillée exigences -> cas d'usage -> tests (81 exigences auditées)
 
@@ -140,7 +140,7 @@ Toutes les preuves ci-dessous correspondent ligne par ligne à `docs/audit/speci
 
 ### 5.1 Contrôles CI bloquants
 
-L'arbre exécutable (`kadi/`, `tests/`, `.github/workflows/tests.yml`) du commit de fusion `6279dceb54d4ad914630bf0c33037b8c298615ac` est identique à celui validé en CI sur la PR #345 (`9613edc49294df0123aab3d44541139eb96124ac` et `aaecc97002a10fcee58f088eb2f325329bf88473`), complété par la confirmation mainteneur de la CI post-fusion sur `6279dceb54d4ad914630bf0c33037b8c298615ac` et la vérification locale complète sur `6279dceb54d4ad914630bf0c33037b8c298615ac` :
+L'arbre exécutable (`kadi/`, `tests/`, `.github/workflows/tests.yml`) du commit de fusion `6279dceb54d4ad914630bf0c33037b8c298615ac` est identique à celui validé en CI sur la PR #345 (`9613edc49294df0123aab3d44541139eb96124ac` et `aaecc97002a10fcee58f088eb2f325329bf88473`), confirmé en CI sur le commit d'audit PR #346 `5f0496d724bd96155a189198229cdc7fb4798c0f` (`Secrets Scan` run `52015930651`, `Quality` run `52015930710`, `Tests` run `52015930655` : 6/6 jobs réussis) ainsi que par la vérification locale complète sur `6279dceb54d4ad914630bf0c33037b8c298615ac` :
 
 | Workflow / Job | Statut bloquant | Résultat vérifié (`9613edc` / `aaecc97` / `6279dceb54d4ad914630bf0c33037b8c298615ac`) |
 |---|---|---|
@@ -156,7 +156,7 @@ L'arbre exécutable (`kadi/`, `tests/`, `.github/workflows/tests.yml`) du commit
 
 | Workflow / Job ou étape | Politique | Résultat observé et diagnostic |
 |---|---|---|
-| `Tests` / `Tests d'intégration (réseau réel)` (`tests/integrations/test_weather_integration.py`) | Non bloquant (`continue-on-error: true`) | Sur `9613edc` (terminé le 2026-12-26 à 21:34 UTC) : `test_forecast_integration` (`PASS`), `test_historical_integration` (`PASS`), `test_phenology_and_hydrology_integration` (`FAIL`, timeout pytest > 60 s avec avertissements CHIRPS `HTTP 403`), `test_risk_indicators_integration` (`FAIL`, timeout pytest > 60 s avec avertissements CHIRPS `HTTP 403`). Ces 2 échecs réseau météo sont strictement indépendants des 24 tests hors ligne Phase 3 et ne doivent pas être assimilés à une réussite complète du job réseau. |
+| `Tests` / `Tests d'intégration (réseau réel)` (`tests/integrations/test_weather_integration.py`) | Non bloquant (`continue-on-error: true`) | Sur `9613edc` (terminé le 2026-12-26 à 21:34 UTC) : `test_forecast_integration` (`PASS`), `test_historical_integration` (`PASS`), `test_phenology_and_hydrology_integration` (`FAIL`, timeout pytest > 60 s avec avertissements CHIRPS `HTTP 403`), `test_risk_indicators_integration` (`FAIL`, timeout pytest > 60 s avec avertissements CHIRPS `HTTP 403`). Sur `5f0496d` (run `52015930655`) : job terminé en `Success` ; la politique de tolérance reste inchangée (`continue-on-error: true`, non bloquant) et ces résultats demeurent strictement séparés des 24 tests hors ligne bloquants. |
 | `Tests` / `Envoi du rapport de couverture` (Codecov, `Python 3.12`) | Non bloquant (`fail_ci_if_error: false`) | Avertissement `Token required - not valid tokenless upload` ; l'artefact `coverage.xml` reste archivé normalement par GitHub Actions. |
 
 ## 6. Métriques de couverture et périmètre de calcul
@@ -166,12 +166,12 @@ L'arbre exécutable (`kadi/`, `tests/`, `.github/workflows/tests.yml`) du commit
 - **Résultat de la suite exécutée :** `1127 passed, 1 skipped, 4 deselected` (1 test `.xls` ignoré faute de l'extra optionnel `xlrd` dans `.kadi_venv` standard ; 4 tests réseau réel désélectionnés par `-m "not integration"`).
 - **Exclusions configurées (`pyproject.toml`, `[tool.coverage.report]`) :** `pragma: no cover`, `if TYPE_CHECKING:`, `if __name__ == .__main__.:` (aucune exclusion artificielle ajoutée).
 
-| Périmètre | Instructions (`Stmts` / `Miss`) | Couverture lignes seule | Branches (`Branch` / `BrPart`) | Couverture combinée (`coverage.py --cov-branch`) | Seuil Phase 3 |
+| Périmètre | Instructions (`Stmts` / `Miss`) | Couverture lignes seule | Branches (`Branch` / `BrPart`) | Couverture combinée (`coverage.py --cov-branch`) | Seuil Phase 3 et constat |
 |---|---:|---:|---:|---:|---|
-| `kadi.core` (5 fichiers) | 769 / 58 | 92,46 % | 226 / 22 | **91,96 %** | >= 90 % (socle) |
-| `kadi.io` (6 fichiers, sans `xlrd`) | 1 840 / 179 | 90,27 % | 776 / 61 | **89,91 %** (90 % entier) | >= 90 % |
-| `kadi.processing` (5 fichiers) | 1 897 / 52 | 97,26 % | 816 / 43 | **96,42 %** | >= 90 % |
-| **Global `kadi/` (43 fichiers)** | **7 580 / 912** | **87,97 %** | **2 652 / 290** | **87,10 %** | >= 85 % |
+| `kadi.core` (5 fichiers) | 769 / 58 | 92,46 % | 226 / 22 | **91,96 %** | >= 90,00 % (atteint) |
+| `kadi.io` (6 fichiers, sans `xlrd`) | 1 840 / 179 | 90,27 % | 776 / 61 | **89,91 %** | >= 90,00 % (**légèrement sous le seuil strict en combiné sans `xlrd` : -0,09 pt** ; lignes seules >= 90,00 %) |
+| `kadi.processing` (5 fichiers) | 1 897 / 52 | 97,26 % | 816 / 43 | **96,42 %** | >= 90,00 % (atteint) |
+| **Global `kadi/` (43 fichiers)** | **7 580 / 912** | **87,97 %** | **2 652 / 290** | **87,10 %** | >= 85,00 % (atteint) |
 
 ### Détail par fichier des modules Phase 3
 
@@ -189,7 +189,7 @@ L'arbre exécutable (`kadi/`, `tests/`, `.github/workflows/tests.yml`) du commit
 | `kadi/processing/pipeline.py` | 652 | 25 | 296 | 22 | 95,04 % |
 | `kadi/processing/validate.py` | 528 | 11 | 232 | 8 | 97,50 % |
 
-**Limite d'interprétation sur `kadi.io` (`89,91 %` combiné / `90,27 %` lignes sans `xlrd`) :** dans l'environnement standard sans l'extra optionnel `xls` (`xlrd<2.0`), le test `.xls` (`tests/unit/io/test_excel.py:522`) est ignoré (`1 skipped`), ce qui laisse non couverte la branche `xlrd` de `kadi/io/excel.py` (`82,49 %`) et place le combiné lignes+branches de `kadi.io` à `89,91 %` (arrondi `90 %`). La branche `.xls` est exécutée séparément par le job CI bloquant `Excel optional extra (.xls, Python 3.12)`. Ce chiffre est rapporté sans retouche de seuil ni exclusion.
+**Constat strict sur le seuil de `kadi.io` (`89,91 %` combiné / `90,27 %` lignes sans `xlrd`) :** dans l'environnement standard sans l'extra optionnel `xls` (`xlrd<2.0`), le test `.xls` (`tests/unit/io/test_excel.py:522`) est ignoré (`1 skipped`), ce qui laisse non couverte la branche `xlrd` de `kadi/io/excel.py` (`82,49 %`). En précision à deux décimales, `89,91 %` reste **strictement inférieur au seuil de `90,00 %` (`-0,09` point)** : en l'absence de règle normative d'arrondi à l'entier, ce rapport ne déclare pas le seuil combiné atteint sur la seule mesure standard sans `xlrd` (la branche `.xls` est exécutée séparément par le job CI bloquant `Excel optional extra (.xls, Python 3.12)`, sans agrégation automatique de couverture entre jobs à ce stade). Ce chiffre est rapporté tel quel, sans retouche de seuil ni exclusion artificielle.
 
 ## 7. Exigences partiellement couvertes, à clarifier ou non couvertes et anomalies
 
@@ -211,9 +211,9 @@ L'arbre exécutable (`kadi/`, `tests/`, `.github/workflows/tests.yml`) du commit
 
 - `CC-01`, `CC-02`, `FR-DA-30` (`SPEC-006`, non atomiques) : disposent respectivement de 17, 20 et 8 tests exécutés et passés, mais leur statut reste strictement `à clarifier` jusqu'à clarification formelle approuvée par le mainteneur. (`FR-MA-07` relève de la Phase 5.)
 
-### 7.3 Exigences sans test dans le périmètre audité (6, toutes Phases 4/5)
+### 7.3 Exigences du périmètre audité restant au statut `test à concevoir` (6)
 
-- `CC-06` (`UC-2;UC-3;UC-4;UC-6;UC-8`), `FR-X-01` (`UC-6`), `FR-X-02` (`UC-3`), `FR-X-04` (`UC-4`), `FR-X-05` (`UC-6`, `QU-1`), `FR-X-07` (`UC-5`) : restent `test à concevoir` car elles dépendent des modules `kadi.weather` et `kadi.market` (Phases 4 et 5).
+- 6 exigences du périmètre audité (`CC-06`, `FR-X-01`, `FR-X-02`, `FR-X-04`, `FR-X-05`, `FR-X-07`) restent au statut `test à concevoir`, en raison de dépendances fonctionnelles ou de cas d'usage prévus dans les phases ultérieures (`kadi.weather` en Phase 4 et `kadi.market` en Phase 5, ainsi que `QU-1` pour `FR-X-05`).
 
 ### 7.4 Anomalies mineures de traçabilité relevées (sans impact fonctionnel)
 
@@ -222,7 +222,7 @@ L'arbre exécutable (`kadi/`, `tests/`, `.github/workflows/tests.yml`) du commit
 
 ## 8. Limites et risques résiduels
 
-- **Couverture combinée `kadi.io` en environnement sans `xlrd` :** `89,91 %` en précision 2 décimales (`90,27 %` lignes, `90 %` arrondi). L'ajout ultérieur d'un agrégat combiné de couverture `tests` + `tests-xls` ou de quelques tests d'erreurs sur `kadi/io/__init__.py` (`88,55 %`) et `kadi/io/netcdf.py` (`89,62 %`) permettrait de dépasser `90,00 %` même sans `xlrd`.
+- **Couverture combinée `kadi.io` légèrement sous le seuil strict (`89,91 %` vs `90,00 %` sans `xlrd`) :** la valeur mesurée à deux décimales en environnement standard (`89,91 %` combiné ; `90,27 %` lignes seules) ne permet pas de déclarer le seuil strict de `90,00 %` atteint sans règle d'arrondi normative. L'ajout ultérieur d'une agrégation de couverture intégrant le job `Excel optional extra` ou de tests d'erreurs ciblés sur `kadi/io/__init__.py` (`88,55 %`) et `kadi/io/netcdf.py` (`89,62 %`) est recommandé avant clôture de la Phase 3.
 - **Dépendance réseau externe du job météo toléré :** `test_phenology_and_hydrology_integration` et `test_risk_indicators_integration` échouent régulièrement par timeouts > 60 s / `HTTP 403` sur CHIRPS (sujet Phase 4 / `D6`).
 - **Preuve de provenance indépendante (`FR-X-06`) :** la reconstruction de résultat depuis un artefact de provenance sérialisé indépendant reste à spécifier/vérifier lors des phases ultérieures et de `UC-9`.
 - **Tests de mutation (`mutmut`) :** non activés en Phase 3 (réservés principalement aux formules scientifiques des Phases 4/5).
