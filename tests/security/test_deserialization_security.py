@@ -14,6 +14,8 @@ import ast
 import importlib.util
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
+from typing import Any, cast
 
 import pytest
 
@@ -58,15 +60,30 @@ class DeserializationViolation:
 
 @dataclass(slots=True)
 class _ScanBindings:
-    """Static symbol and alias table collected from a single module AST."""
+    """Monotone static alias sets collected from a single module AST.
 
-    module_aliases: dict[str, str]
-    symbol_aliases: dict[str, tuple[str, str]]
-    string_constants: dict[str, str]
+    Every set only grows across fixed-point iterations over the finite universe
+    of identifiers and bounded literal combinations present in the module AST,
+    guaranteeing termination without arbitrary iteration caps.
+    """
+
+    module_aliases: dict[str, set[str]]
+    symbol_aliases: dict[str, set[tuple[str, str]]]
+    string_constants: dict[str, set[str]]
+    dynamic_string_vars: set[str]
+    max_string_length: int
+
+
+def _unwrap_named_expr(expr: ast.expr) -> ast.expr:
+    """Unwrap walrus expressions so callers inspect the underlying expression."""
+    while isinstance(expr, ast.NamedExpr):
+        expr = expr.value
+    return expr
 
 
 def _resolve_dotted_name(node: ast.expr) -> tuple[str, ...] | None:
-    """Resolve nested ``ast.Attribute`` / ``ast.Name`` into dotted path segments."""
+    """Resolve nested ``ast.Attribute`` / ``ast.Name`` (and walrus) into path segments."""
+    node = _unwrap_named_expr(node)
     if isinstance(node, ast.Name):
         return (node.id,)
     if isinstance(node, ast.Attribute):
@@ -76,20 +93,32 @@ def _resolve_dotted_name(node: ast.expr) -> tuple[str, ...] | None:
     return None
 
 
-def _resolve_static_string(
+def _resolve_static_strings(
     node: ast.expr,
-    string_constants: dict[str, str],
-) -> str | None:
-    """Resolve a static string literal, simple concatenation, or constant variable."""
+    bindings: _ScanBindings,
+) -> set[str] | None:
+    """Resolve all statically known string values for ``node``, or ``None`` if dynamic."""
+    node = _unwrap_named_expr(node)
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        return node.value
+        return {node.value}
     if isinstance(node, ast.Name):
-        return string_constants.get(node.id)
+        if node.id in bindings.dynamic_string_vars:
+            return None
+        vals = bindings.string_constants.get(node.id)
+        return set(vals) if vals else None
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-        left = _resolve_static_string(node.left, string_constants)
-        right = _resolve_static_string(node.right, string_constants)
+        left = _resolve_static_strings(node.left, bindings)
+        right = _resolve_static_strings(node.right, bindings)
         if left is not None and right is not None:
-            return left + right
+            combined: set[str] = set()
+            for lhs in left:
+                for rhs in right:
+                    joined = lhs + rhs
+                    if len(joined) <= bindings.max_string_length:
+                        combined.add(joined)
+                    else:
+                        return None
+            return combined or None
     return None
 
 
@@ -99,7 +128,7 @@ def _has_unsafe_allow_pickle(call: ast.Call) -> bool:
         if isinstance(arg, ast.Starred):
             return True
     if len(call.args) >= 3:
-        pos_allow_pickle = call.args[2]
+        pos_allow_pickle = _unwrap_named_expr(call.args[2])
         is_explicit_false = (
             isinstance(pos_allow_pickle, ast.Constant)
             and pos_allow_pickle.value is False
@@ -110,8 +139,9 @@ def _has_unsafe_allow_pickle(call: ast.Call) -> bool:
         if kw.arg is None:
             return True
         if kw.arg == "allow_pickle":
+            kw_value = _unwrap_named_expr(kw.value)
             is_explicit_false = (
-                isinstance(kw.value, ast.Constant) and kw.value.value is False
+                isinstance(kw_value, ast.Constant) and kw_value.value is False
             )
             if not is_explicit_false:
                 return True
@@ -122,45 +152,76 @@ def _is_builtin_dunder_import(
     parts: tuple[str, ...],
     bindings: _ScanBindings,
 ) -> bool:
-    """Return ``True`` if ``parts`` refers to ``__import__`` (direct or aliased)."""
+    """Return ``True`` if ``parts`` can refer to ``__import__`` (direct or aliased)."""
     if parts == ("__import__",):
         return True
     if len(parts) == 1:
-        origin = bindings.symbol_aliases.get(parts[0])
-        return origin == ("builtins", "__import__")
+        return ("builtins", "__import__") in bindings.symbol_aliases.get(
+            parts[0], set()
+        )
     head, attr = parts[0], parts[-1]
-    resolved_mod = bindings.module_aliases.get(head, head)
-    return resolved_mod == "builtins" and attr == "__import__"
+    resolved_mods = bindings.module_aliases.get(head) or {head}
+    return "builtins" in resolved_mods and attr == "__import__"
 
 
 def _is_importlib_import_module(
     parts: tuple[str, ...],
     bindings: _ScanBindings,
 ) -> bool:
-    """Return ``True`` if ``parts`` refers to ``importlib.import_module`` (direct or aliased)."""
+    """Return ``True`` if ``parts`` can refer to ``importlib.import_module``."""
     if len(parts) == 1:
-        origin = bindings.symbol_aliases.get(parts[0])
-        return origin == ("importlib", "import_module")
+        return ("importlib", "import_module") in bindings.symbol_aliases.get(
+            parts[0], set()
+        )
     head, attr = parts[0], parts[-1]
-    resolved_mod = bindings.module_aliases.get(head, head)
-    return resolved_mod == "importlib" and attr == "import_module"
+    resolved_mods = bindings.module_aliases.get(head) or {head}
+    return "importlib" in resolved_mods and attr == "import_module"
 
 
-def _extract_dynamic_import_target(
+def _extract_dynamic_import_targets(
     call: ast.Call,
     bindings: _ScanBindings,
-) -> str | None:
-    """Extract statically resolvable target module name from a dynamic import call."""
+) -> set[str] | None:
+    """Extract all statically resolvable module names from a dynamic import call."""
     if call.args:
         if isinstance(call.args[0], ast.Starred):
             return None
-        return _resolve_static_string(call.args[0], bindings.string_constants)
+        return _resolve_static_strings(call.args[0], bindings)
     for kw in call.keywords:
         if kw.arg is None:
             return None
         if kw.arg == "name":
-            return _resolve_static_string(kw.value, bindings.string_constants)
+            return _resolve_static_strings(kw.value, bindings)
     return None
+
+
+def _extract_assignment_pairs(
+    target: ast.expr,
+    value: ast.expr,
+) -> list[tuple[str, ast.expr]]:
+    """Pair assignment targets with corresponding value expressions recursively."""
+    if isinstance(target, ast.Name):
+        return [(target.id, value)]
+    if (
+        isinstance(target, (ast.Tuple, ast.List))
+        and isinstance(value, (ast.Tuple, ast.List))
+        and len(target.elts) == len(value.elts)
+    ):
+        pairs: list[tuple[str, ast.expr]] = []
+        for t_elt, v_elt in zip(target.elts, value.elts, strict=True):
+            pairs.extend(_extract_assignment_pairs(t_elt, v_elt))
+        return pairs
+    return []
+
+
+def _add_to_set_map[K, V](mapping: dict[K, set[V]], key: K, values: set[V]) -> bool:
+    """Insert ``values`` into ``mapping[key]`` monotonically; return ``True`` if it grew."""
+    if not values:
+        return False
+    bucket = mapping.setdefault(key, set())
+    before = len(bucket)
+    bucket.update(values)
+    return len(bucket) > before
 
 
 def _record_assignment_binding(
@@ -168,74 +229,93 @@ def _record_assignment_binding(
     value: ast.expr,
     bindings: _ScanBindings,
 ) -> bool:
-    """Track constants, dynamic-import callables, module aliases, and watched attribute aliases.
+    """Record monotone bindings for ``target_name = value``.
 
-    Returns ``True`` when a new or updated binding is recorded.
+    Returns ``True`` when any binding set grows during this fixed-point step.
     """
-    val_str = _resolve_static_string(value, bindings.string_constants)
-    if val_str is not None:
-        if bindings.string_constants.get(target_name) != val_str:
-            bindings.string_constants[target_name] = val_str
-            return True
-        return False
+    changed = False
+    value = _unwrap_named_expr(value)
+
+    resolved_strings = _resolve_static_strings(value, bindings)
+    if resolved_strings is not None:
+        if _add_to_set_map(bindings.string_constants, target_name, resolved_strings):
+            changed = True
+    elif (
+        isinstance(value, ast.Name)
+        and value.id in bindings.dynamic_string_vars
+        and target_name not in bindings.dynamic_string_vars
+    ):
+        bindings.dynamic_string_vars.add(target_name)
+        changed = True
 
     parts = _resolve_dotted_name(value)
     if parts is not None:
         if _is_builtin_dunder_import(parts, bindings):
-            new_origin = ("builtins", "__import__")
-            if bindings.symbol_aliases.get(target_name) != new_origin:
-                bindings.symbol_aliases[target_name] = new_origin
-                return True
-            return False
+            if _add_to_set_map(
+                bindings.symbol_aliases,
+                target_name,
+                {("builtins", "__import__")},
+            ):
+                changed = True
         if _is_importlib_import_module(parts, bindings):
-            new_origin = ("importlib", "import_module")
-            if bindings.symbol_aliases.get(target_name) != new_origin:
-                bindings.symbol_aliases[target_name] = new_origin
-                return True
-            return False
+            if _add_to_set_map(
+                bindings.symbol_aliases,
+                target_name,
+                {("importlib", "import_module")},
+            ):
+                changed = True
         if len(parts) == 1:
             source_name = parts[0]
-            if source_name in bindings.symbol_aliases:
-                propagated_sym = bindings.symbol_aliases[source_name]
-                if bindings.symbol_aliases.get(target_name) != propagated_sym:
-                    bindings.symbol_aliases[target_name] = propagated_sym
-                    return True
-            if source_name in bindings.module_aliases:
-                propagated_mod = bindings.module_aliases[source_name]
-                if bindings.module_aliases.get(target_name) != propagated_mod:
-                    bindings.module_aliases[target_name] = propagated_mod
-                    return True
-            return False
-        head, attr = parts[0], parts[-1]
-        resolved_mod = bindings.module_aliases.get(head, head)
-        is_watched_attr = (
-            (resolved_mod == "numpy" and attr == "load")
-            or (
-                resolved_mod in _FORBIDDEN_ATTR_CALLS
-                and attr in _FORBIDDEN_ATTR_CALLS[resolved_mod]
-            )
-            or attr in _FORBIDDEN_METHOD_NAMES
-        )
-        if is_watched_attr:
-            watched_origin = (resolved_mod, attr)
-            if bindings.symbol_aliases.get(target_name) != watched_origin:
-                bindings.symbol_aliases[target_name] = watched_origin
-                return True
-        return False
+            if _add_to_set_map(
+                bindings.symbol_aliases,
+                target_name,
+                bindings.symbol_aliases.get(source_name, set()),
+            ):
+                changed = True
+            if _add_to_set_map(
+                bindings.module_aliases,
+                target_name,
+                bindings.module_aliases.get(source_name, set()),
+            ):
+                changed = True
+            return changed
 
-    if isinstance(value, ast.Attribute) and isinstance(value.value, ast.Call):
-        inner_parts = _resolve_dotted_name(value.value.func)
-        if inner_parts is not None and (
-            _is_builtin_dunder_import(inner_parts, bindings)
-            or _is_importlib_import_module(inner_parts, bindings)
-        ):
-            mod_target = _extract_dynamic_import_target(value.value, bindings)
-            if mod_target is not None and not mod_target.startswith("."):
-                chained_origin = (mod_target.split(".")[0], value.attr)
-                if bindings.symbol_aliases.get(target_name) != chained_origin:
-                    bindings.symbol_aliases[target_name] = chained_origin
-                    return True
-        return False
+        head, attr = parts[0], parts[-1]
+        resolved_mods = bindings.module_aliases.get(head) or {head}
+        watched_origins: set[tuple[str, str]] = set()
+        for resolved_mod in resolved_mods:
+            is_watched = (
+                (resolved_mod == "numpy" and attr == "load")
+                or (
+                    resolved_mod in _FORBIDDEN_ATTR_CALLS
+                    and attr in _FORBIDDEN_ATTR_CALLS[resolved_mod]
+                )
+                or attr in _FORBIDDEN_METHOD_NAMES
+            )
+            if is_watched:
+                watched_origins.add((resolved_mod, attr))
+        if _add_to_set_map(bindings.symbol_aliases, target_name, watched_origins):
+            changed = True
+        return changed
+
+    if isinstance(value, ast.Attribute):
+        inner = _unwrap_named_expr(value.value)
+        if isinstance(inner, ast.Call):
+            inner_parts = _resolve_dotted_name(inner.func)
+            if inner_parts is not None and (
+                _is_builtin_dunder_import(inner_parts, bindings)
+                or _is_importlib_import_module(inner_parts, bindings)
+            ):
+                mod_targets = _extract_dynamic_import_targets(inner, bindings)
+                if mod_targets is not None:
+                    origins = {
+                        (mod_target.split(".")[0], value.attr)
+                        for mod_target in mod_targets
+                        if not mod_target.startswith(".")
+                    }
+                    if _add_to_set_map(bindings.symbol_aliases, target_name, origins):
+                        changed = True
+        return changed
 
     if isinstance(value, ast.Call):
         call_parts = _resolve_dotted_name(value.func)
@@ -243,13 +323,16 @@ def _record_assignment_binding(
             _is_builtin_dunder_import(call_parts, bindings)
             or _is_importlib_import_module(call_parts, bindings)
         ):
-            mod_target = _extract_dynamic_import_target(value, bindings)
-            if mod_target is not None and not mod_target.startswith("."):
-                root_mod = mod_target.split(".")[0]
-                if bindings.module_aliases.get(target_name) != root_mod:
-                    bindings.module_aliases[target_name] = root_mod
-                    return True
-    return False
+            mod_targets = _extract_dynamic_import_targets(value, bindings)
+            if mod_targets is not None:
+                roots = {
+                    mod_target.split(".")[0]
+                    for mod_target in mod_targets
+                    if not mod_target.startswith(".")
+                }
+                if _add_to_set_map(bindings.module_aliases, target_name, roots):
+                    changed = True
+    return changed
 
 
 def _collect_bindings(
@@ -257,11 +340,18 @@ def _collect_bindings(
     *,
     path_label: str,
 ) -> tuple[_ScanBindings, list[DeserializationViolation]]:
-    """Collect module, symbol, and constant aliases and flag forbidden static imports."""
+    """Collect module, symbol, and constant alias sets to a true fixed point."""
+    total_literal_len = sum(
+        len(n.value)
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Constant) and isinstance(n.value, str)
+    )
     bindings = _ScanBindings(
         module_aliases={},
         symbol_aliases={},
         string_constants={},
+        dynamic_string_vars=set(),
+        max_string_length=max(total_literal_len, 1),
     )
     violations: list[DeserializationViolation] = []
 
@@ -270,7 +360,7 @@ def _collect_bindings(
             for alias in node.names:
                 root = alias.name.split(".")[0]
                 bound = alias.asname or root
-                bindings.module_aliases[bound] = root
+                _add_to_set_map(bindings.module_aliases, bound, {root})
                 if root in _FORBIDDEN_MODULES:
                     violations.append(
                         DeserializationViolation(
@@ -295,7 +385,7 @@ def _collect_bindings(
                 if alias.name == "*":
                     continue
                 bound = alias.asname or alias.name
-                bindings.symbol_aliases[bound] = (root, alias.name)
+                _add_to_set_map(bindings.symbol_aliases, bound, {(root, alias.name)})
                 if (
                     root in _FORBIDDEN_ATTR_CALLS
                     and alias.name in _FORBIDDEN_ATTR_CALLS[root]
@@ -308,29 +398,36 @@ def _collect_bindings(
                             rule="forbidden-deserialization-import",
                         )
                     )
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            all_args = [
+                *node.args.posonlyargs,
+                *node.args.args,
+                *node.args.kwonlyargs,
+            ]
+            if node.args.vararg is not None:
+                all_args.append(node.args.vararg)
+            if node.args.kwarg is not None:
+                all_args.append(node.args.kwarg)
+            for arg in all_args:
+                bindings.dynamic_string_vars.add(arg.arg)
 
-    # Second pass: resolve local string constants, module/function assignment aliases,
-    # and chained dynamic-import bindings to a fixed point.
     assignments: list[tuple[str, ast.expr]] = []
     for node in ast.walk(tree):
-        if isinstance(node, ast.Assign) and len(node.targets) == 1:
-            target = node.targets[0]
-            if isinstance(target, ast.Name):
-                assignments.append((target.id, node.value))
-        elif (
-            isinstance(node, ast.AnnAssign)
-            and isinstance(node.target, ast.Name)
-            and node.value is not None
-        ):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                assignments.extend(_extract_assignment_pairs(target, node.value))
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            assignments.extend(_extract_assignment_pairs(node.target, node.value))
+        elif isinstance(node, ast.NamedExpr):
             assignments.append((node.target.id, node.value))
 
-    for _ in range(8):
+    # True fixed point: monotone set growth over a finite lattice always converges.
+    changed = True
+    while changed:
         changed = False
         for target_name, expr in assignments:
             if _record_assignment_binding(target_name, expr, bindings):
                 changed = True
-        if not changed:
-            break
 
     return (bindings, violations)
 
@@ -387,28 +484,33 @@ def _check_call_node(
 ) -> list[DeserializationViolation]:
     """Inspect one ``ast.Call`` node for forbidden deserialization or dynamic imports."""
     found: list[DeserializationViolation] = []
-    parts = _resolve_dotted_name(node.func)
+    func = _unwrap_named_expr(node.func)
+    parts = _resolve_dotted_name(func)
     if parts is None:
-        if isinstance(node.func, ast.Attribute):
-            attr = node.func.attr
-            if isinstance(node.func.value, ast.Call):
-                inner_parts = _resolve_dotted_name(node.func.value.func)
+        if isinstance(func, ast.Attribute):
+            attr = func.attr
+            base = _unwrap_named_expr(func.value)
+            if isinstance(base, ast.Call):
+                inner_parts = _resolve_dotted_name(base.func)
                 if inner_parts is not None and (
                     _is_builtin_dunder_import(inner_parts, bindings)
                     or _is_importlib_import_module(inner_parts, bindings)
                 ):
-                    mod_target = _extract_dynamic_import_target(
-                        node.func.value,
-                        bindings,
-                    )
-                    if mod_target is not None and not mod_target.startswith("."):
-                        return _check_resolved_module_attr_call(
-                            node,
-                            resolved_mod=mod_target.split(".")[0],
-                            attr=attr,
-                            display_symbol=f"{mod_target}.{attr}",
-                            path_label=path_label,
-                        )
+                    mod_targets = _extract_dynamic_import_targets(base, bindings)
+                    if mod_targets is not None:
+                        for mod_target in sorted(mod_targets):
+                            if not mod_target.startswith("."):
+                                found.extend(
+                                    _check_resolved_module_attr_call(
+                                        node,
+                                        resolved_mod=mod_target.split(".")[0],
+                                        attr=attr,
+                                        display_symbol=f"{mod_target}.{attr}",
+                                        path_label=path_label,
+                                    )
+                                )
+                        if found:
+                            return found
             if attr in _FORBIDDEN_METHOD_NAMES:
                 found.append(
                     DeserializationViolation(
@@ -421,30 +523,32 @@ def _check_call_node(
         return found
 
     if _is_builtin_dunder_import(parts, bindings):
-        target_mod = _extract_dynamic_import_target(node, bindings) or "<dynamic>"
+        targets = _extract_dynamic_import_targets(node, bindings)
+        label = ",".join(sorted(targets)) if targets else "<dynamic>"
         found.append(
             DeserializationViolation(
                 path=path_label,
                 lineno=node.lineno,
-                symbol=f"{'.'.join(parts)}({target_mod!r})",
+                symbol=f"{'.'.join(parts)}({label!r})",
                 rule="forbidden-builtin-dynamic-import",
             )
         )
         return found
 
     if _is_importlib_import_module(parts, bindings):
-        target_mod = _extract_dynamic_import_target(node, bindings)
-        if target_mod is not None and not target_mod.startswith("."):
-            root = target_mod.split(".")[0]
-            if root in _FORBIDDEN_DYNAMIC_MODULES:
-                found.append(
-                    DeserializationViolation(
-                        path=path_label,
-                        lineno=node.lineno,
-                        symbol=f"{'.'.join(parts)}({target_mod!r})",
-                        rule="forbidden-dynamic-import",
+        targets = _extract_dynamic_import_targets(node, bindings)
+        if targets is not None and all(not t.startswith(".") for t in targets):
+            for target_mod in sorted(targets):
+                root = target_mod.split(".")[0]
+                if root in _FORBIDDEN_DYNAMIC_MODULES:
+                    found.append(
+                        DeserializationViolation(
+                            path=path_label,
+                            lineno=node.lineno,
+                            symbol=f"{'.'.join(parts)}({target_mod!r})",
+                            rule="forbidden-dynamic-import",
+                        )
                     )
-                )
             return found
 
         is_allowed_site = (
@@ -452,11 +556,12 @@ def _check_call_node(
             and (path_label, enclosing_function) in _ALLOWED_DYNAMIC_IMPORT_CALLSITES
         )
         if not is_allowed_site:
+            label = ",".join(sorted(targets)) if targets else "<dynamic>"
             found.append(
                 DeserializationViolation(
                     path=path_label,
                     lineno=node.lineno,
-                    symbol=f"{'.'.join(parts)}({target_mod or '<dynamic>'!r})",
+                    symbol=f"{'.'.join(parts)}({label!r})",
                     rule="forbidden-unconstrained-dynamic-import",
                 )
             )
@@ -464,9 +569,8 @@ def _check_call_node(
 
     if len(parts) == 1:
         bound_name = parts[0]
-        origin = bindings.symbol_aliases.get(bound_name)
-        if origin is not None:
-            mod_root, orig_attr = origin
+        origins = bindings.symbol_aliases.get(bound_name, set())
+        for mod_root, orig_attr in sorted(origins):
             if (
                 mod_root in _FORBIDDEN_ATTR_CALLS
                 and orig_attr in _FORBIDDEN_ATTR_CALLS[mod_root]
@@ -504,14 +608,18 @@ def _check_call_node(
         return found
 
     head, attr = parts[0], parts[-1]
-    resolved_mod = bindings.module_aliases.get(head, head)
-    return _check_resolved_module_attr_call(
-        node,
-        resolved_mod=resolved_mod,
-        attr=attr,
-        display_symbol=".".join(parts),
-        path_label=path_label,
-    )
+    resolved_mods = bindings.module_aliases.get(head) or {head}
+    for resolved_mod in sorted(resolved_mods):
+        found.extend(
+            _check_resolved_module_attr_call(
+                node,
+                resolved_mod=resolved_mod,
+                attr=attr,
+                display_symbol=".".join(parts),
+                path_label=path_label,
+            )
+        )
+    return found
 
 
 class _CallScanner(ast.NodeVisitor):
@@ -583,57 +691,78 @@ def scan_directory_for_unsafe_deserialization(
     return all_violations
 
 
-# ---------------------------------------------------------------------------
-# Blocking production scan across ALL kadi/**/*.py files
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.security
-@pytest.mark.requirement("CC-05")
-def test_all_production_kadi_files_contain_zero_unsafe_deserialization() -> None:
-    """Every production Python file under ``kadi/`` is free of pickle/unsafe deserializers."""
-    py_files = sorted(_KADI_ROOT.rglob("*.py"))
-    assert len(py_files) > 0
-    violations = scan_directory_for_unsafe_deserialization(_KADI_ROOT)
-    assert violations == [], "Unsafe deserialization detected:\n" + "\n".join(
-        v.format_message() for v in violations
-    )
-
-
 def _verify_lazy_exports_getattr_provenance(
     source: str,
     *,
     filename: str = "kadi/__init__.py",
 ) -> None:
-    """Prove via AST that ``__getattr__`` only passes static ``_LAZY_EXPORTS`` targets to ``import_module``."""
+    """Prove via AST that ``_LAZY_EXPORTS`` is frozen, non-escaping, and sole source for ``__getattr__``."""
     tree = ast.parse(source, filename=filename)
 
-    # 1. Locate single module-level _LAZY_EXPORTS static dict definition.
-    lazy_exports_defs: list[ast.Dict] = []
+    # 1. Verify MappingProxyType is imported from types (directly or via types module).
+    proxy_aliases: set[str] = set()
+    types_aliases: set[str] = set()
     for node in tree.body:
+        if isinstance(node, ast.ImportFrom) and node.module == "types":
+            for alias in node.names:
+                if alias.name == "MappingProxyType":
+                    proxy_aliases.add(alias.asname or "MappingProxyType")
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "types":
+                    types_aliases.add(alias.asname or "types")
+
+    # 2. Locate single module-level _LAZY_EXPORTS wrapped in MappingProxyType({...}).
+    lazy_exports_defs: list[tuple[ast.Name, ast.Dict]] = []
+    for node in tree.body:
+        target_name_node: ast.Name | None = None
+        rhs_expr: ast.expr | None = None
         if (
             isinstance(node, ast.AnnAssign)
             and isinstance(node.target, ast.Name)
             and node.target.id == "_LAZY_EXPORTS"
         ):
-            assert isinstance(node.value, ast.Dict), (
-                "_LAZY_EXPORTS must be a dict literal"
-            )
-            lazy_exports_defs.append(node.value)
+            target_name_node = node.target
+            rhs_expr = node.value
         elif (
             isinstance(node, ast.Assign)
             and len(node.targets) == 1
             and isinstance(node.targets[0], ast.Name)
             and node.targets[0].id == "_LAZY_EXPORTS"
         ):
-            assert isinstance(node.value, ast.Dict), (
-                "_LAZY_EXPORTS must be a dict literal"
+            target_name_node = node.targets[0]
+            rhs_expr = node.value
+
+        if target_name_node is None:
+            continue
+
+        assert isinstance(rhs_expr, ast.Call), (
+            "_LAZY_EXPORTS must be wrapped in MappingProxyType({...})"
+        )
+        call_parts = _resolve_dotted_name(rhs_expr.func)
+        is_mapping_proxy = call_parts is not None and (
+            (len(call_parts) == 1 and call_parts[0] in proxy_aliases)
+            or (
+                len(call_parts) == 2
+                and call_parts[0] in types_aliases
+                and call_parts[1] == "MappingProxyType"
             )
-            lazy_exports_defs.append(node.value)
+        )
+        assert is_mapping_proxy, (
+            "_LAZY_EXPORTS must be constructed via types.MappingProxyType({...})"
+        )
+        assert (
+            len(rhs_expr.args) == 1
+            and not rhs_expr.keywords
+            and isinstance(rhs_expr.args[0], ast.Dict)
+        ), "MappingProxyType(...) must wrap a static dict literal"
+        lazy_exports_defs.append((target_name_node, rhs_expr.args[0]))
+
     assert len(lazy_exports_defs) == 1, "Expected exactly one _LAZY_EXPORTS definition"
-    lazy_exports_node = lazy_exports_defs[0]
-    assert len(lazy_exports_node.values) > 0
-    for val in lazy_exports_node.values:
+    def_name_node, lazy_exports_dict = lazy_exports_defs[0]
+    assert isinstance(def_name_node.ctx, ast.Store)
+    assert len(lazy_exports_dict.values) > 0
+    for val in lazy_exports_dict.values:
         assert isinstance(val, ast.Tuple) and len(val.elts) == 2
         mod_elt, attr_elt = val.elts
         assert isinstance(mod_elt, ast.Constant) and isinstance(mod_elt.value, str)
@@ -641,33 +770,7 @@ def _verify_lazy_exports_getattr_provenance(
         assert mod_elt.value.startswith("kadi.")
         assert mod_elt.value.split(".")[0] not in _FORBIDDEN_DYNAMIC_MODULES
 
-    # 2. Prove _LAZY_EXPORTS is never reassigned or mutated anywhere in the module.
-    store_count = 0
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Name) and node.id == "_LAZY_EXPORTS":
-            if isinstance(node.ctx, (ast.Store, ast.Del)):
-                store_count += 1
-        elif (
-            isinstance(node, ast.Subscript)
-            and isinstance(node.value, ast.Name)
-            and node.value.id == "_LAZY_EXPORTS"
-            and isinstance(node.ctx, (ast.Store, ast.Del))
-        ):
-            raise AssertionError("_LAZY_EXPORTS must not be mutated via subscript")
-        elif (
-            isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Attribute)
-            and isinstance(node.func.value, ast.Name)
-            and node.func.value.id == "_LAZY_EXPORTS"
-            and node.func.attr
-            in {"update", "setdefault", "pop", "popitem", "clear", "__setitem__"}
-        ):
-            raise AssertionError(
-                f"_LAZY_EXPORTS must not be mutated via .{node.func.attr}()"
-            )
-    assert store_count == 1, "_LAZY_EXPORTS must not be reassigned"
-
-    # 3. Locate __getattr__(name) and its single importlib.import_module(var) call.
+    # 3. Locate __getattr__(name) and its single importlib.import_module(target_var) call.
     getattr_fn = next(
         (
             n
@@ -707,7 +810,8 @@ def _verify_lazy_exports_getattr_provenance(
 
     # 5. Prove that single binding unpacks _LAZY_EXPORTS[param_name] inside
     #    ``if <param_name> in _LAZY_EXPORTS:`` immediately before import_module(target_var).
-    verified_guard = False
+    guard_name_node: ast.Name | None = None
+    subscript_name_node: ast.Name | None = None
     for stmt in getattr_fn.body:
         if not isinstance(stmt, ast.If):
             continue
@@ -724,9 +828,13 @@ def _verify_lazy_exports_getattr_provenance(
         )
         if not is_lazy_guard:
             continue
+        assert isinstance(test, ast.Compare)
+        assert isinstance(test.comparators[0], ast.Name)
+        candidate_guard = test.comparators[0]
 
         bind_idx: int | None = None
         import_idx: int | None = None
+        candidate_subscript: ast.Name | None = None
         for idx, sub_stmt in enumerate(stmt.body):
             if (
                 isinstance(sub_stmt, ast.Assign)
@@ -742,15 +850,61 @@ def _verify_lazy_exports_getattr_provenance(
                 and sub_stmt.value.slice.id == param_name
             ):
                 bind_idx = idx
+                candidate_subscript = sub_stmt.value.value
             if any(node is import_call for node in ast.walk(sub_stmt)):
                 import_idx = idx
-        if bind_idx is not None and import_idx is not None and bind_idx < import_idx:
-            verified_guard = True
+        if (
+            bind_idx is not None
+            and import_idx is not None
+            and bind_idx < import_idx
+            and candidate_subscript is not None
+        ):
+            guard_name_node = candidate_guard
+            subscript_name_node = candidate_subscript
             break
 
-    assert verified_guard, (
+    assert guard_name_node is not None and subscript_name_node is not None, (
         f"importlib.import_module({target_var}) must directly use "
         f"'{target_var}, _ = _LAZY_EXPORTS[{param_name}]' under 'if {param_name} in _LAZY_EXPORTS:'"
+    )
+    assert isinstance(guard_name_node.ctx, ast.Load)
+    assert isinstance(subscript_name_node.ctx, ast.Load)
+
+    # 6. Strict 3-reference non-escape rule: no 4th ast.Name("_LAZY_EXPORTS") anywhere.
+    all_lazy_name_nodes = [
+        n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == "_LAZY_EXPORTS"
+    ]
+    allowed_ids = {id(def_name_node), id(guard_name_node), id(subscript_name_node)}
+    assert (
+        len(all_lazy_name_nodes) == 3
+        and {id(n) for n in all_lazy_name_nodes} == allowed_ids
+    ), (
+        "_LAZY_EXPORTS must appear solely in its definition, guard, and subscript lookup "
+        f"(found {len(all_lazy_name_nodes)} occurrences)"
+    )
+
+    # 7. Reject dynamic lookup via string constant (e.g. globals()["_LAZY_EXPORTS"]).
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and node.value == "_LAZY_EXPORTS":
+            raise AssertionError(
+                "String constant '_LAZY_EXPORTS' is forbidden in module code"
+            )
+
+
+# ---------------------------------------------------------------------------
+# Blocking production scan across ALL kadi/**/*.py files
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.security
+@pytest.mark.requirement("CC-05")
+def test_all_production_kadi_files_contain_zero_unsafe_deserialization() -> None:
+    """Every production Python file under ``kadi/`` is free of pickle/unsafe deserializers."""
+    py_files = sorted(_KADI_ROOT.rglob("*.py"))
+    assert len(py_files) > 0
+    violations = scan_directory_for_unsafe_deserialization(_KADI_ROOT)
+    assert violations == [], "Unsafe deserialization detected:\n" + "\n".join(
+        v.format_message() for v in violations
     )
 
 
@@ -774,14 +928,60 @@ def test_allowed_dynamic_import_callsites_have_strictly_static_safe_targets() ->
 
 
 @pytest.mark.security
+@pytest.mark.requirement("CC-05")
+def test_root_lazy_exports_mapping_is_immutable_at_runtime() -> None:
+    """``kadi._LAZY_EXPORTS`` is a read-only ``MappingProxyType`` rejecting item mutation."""
+    import kadi
+
+    assert isinstance(kadi._LAZY_EXPORTS, MappingProxyType)
+    lazy_exports = cast("Any", kadi._LAZY_EXPORTS)
+    with pytest.raises(TypeError):
+        lazy_exports["rogue"] = ("pickle", "loads")
+
+
+@pytest.mark.security
+def test_lazy_exports_provenance_proof_accepts_valid_mapping_proxy() -> None:
+    """AST provenance proof accepts a frozen non-escaping MappingProxyType setup."""
+    valid_source = """
+import importlib
+from types import MappingProxyType
+
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+    raise AttributeError(name)
+"""
+    _verify_lazy_exports_getattr_provenance(
+        valid_source,
+        filename="virtual/valid_init.py",
+    )
+
+
+@pytest.mark.security
 @pytest.mark.parametrize(
     ("label", "bad_init_source"),
     [
         (
-            "external_provenance",
+            "plain_dict_without_mapping_proxy",
             """
 import importlib
 _LAZY_EXPORTS = {"read_csv": ("kadi.io", "read_csv")}
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, _ = _LAZY_EXPORTS[name]
+        return importlib.import_module(module_path)
+""",
+        ),
+        (
+            "external_provenance",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
 def __getattr__(name: str):
     if name in _LAZY_EXPORTS:
         module_path = name
@@ -792,7 +992,8 @@ def __getattr__(name: str):
             "wrong_mapping_source",
             """
 import importlib
-_LAZY_EXPORTS = {"read_csv": ("kadi.io", "read_csv")}
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
 _EXTERNAL = {"evil": ("pickle", "loads")}
 def __getattr__(name: str):
     if name in _LAZY_EXPORTS:
@@ -804,7 +1005,8 @@ def __getattr__(name: str):
             "reassigned_module_path",
             """
 import importlib
-_LAZY_EXPORTS = {"read_csv": ("kadi.io", "read_csv")}
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
 def __getattr__(name: str):
     if name in _LAZY_EXPORTS:
         module_path, _ = _LAZY_EXPORTS[name]
@@ -816,8 +1018,51 @@ def __getattr__(name: str):
             "mutated_lazy_exports",
             """
 import importlib
-_LAZY_EXPORTS = {"read_csv": ("kadi.io", "read_csv")}
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
 _LAZY_EXPORTS["evil"] = ("pickle", "loads")
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, _ = _LAZY_EXPORTS[name]
+        return importlib.import_module(module_path)
+""",
+        ),
+        (
+            "aliased_lazy_exports",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+_EXPORTS_ALIAS = _LAZY_EXPORTS
+_EXPORTS_ALIAS["rogue"] = ("pickle", "loads")
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, _ = _LAZY_EXPORTS[name]
+        return importlib.import_module(module_path)
+""",
+        ),
+        (
+            "passed_lazy_exports_to_function",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def helper(m):
+    return m
+helper(_LAZY_EXPORTS)
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, _ = _LAZY_EXPORTS[name]
+        return importlib.import_module(module_path)
+""",
+        ),
+        (
+            "globals_string_lookup",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+globals()["_LAZY_EXPORTS"] = {"rogue": ("pickle", "loads")}
 def __getattr__(name: str):
     if name in _LAZY_EXPORTS:
         module_path, _ = _LAZY_EXPORTS[name]
@@ -830,7 +1075,7 @@ def test_lazy_exports_provenance_proof_rejects_tampered_getattr(
     label: str,
     bad_init_source: str,
 ) -> None:
-    """AST provenance proof fails if __getattr__ breaks the _LAZY_EXPORTS link."""
+    """AST provenance proof fails if _LAZY_EXPORTS is mutable, escapes, or loses provenance."""
     with pytest.raises(AssertionError):
         _verify_lazy_exports_getattr_provenance(
             bad_init_source,
@@ -968,6 +1213,31 @@ def test_legacy_kadi_kidas_package_is_completely_removed() -> None:
             "forbidden-numpy-allow-pickle",
         ),
         (
+            "numpy_load_deep_reverse_alias_chain_gt8",
+            (
+                "import numpy as np\n"
+                "a = b\nb = c\nc = d\nd = e\ne = f\n"
+                "f = g\ng = h\nh = i\ni = j\nj = np.load\n"
+                "def load_data(path):\n    return a(path, None, True)\n"
+            ),
+            "forbidden-numpy-allow-pickle",
+        ),
+        (
+            "numpy_load_multi_target_assignment",
+            "import numpy as np\ndef load_data(path):\n    reader = alias = np.load\n    return reader(path, None, True)\n",
+            "forbidden-numpy-allow-pickle",
+        ),
+        (
+            "numpy_and_pandas_tuple_unpacking_assignment",
+            "import numpy as np\nimport pandas as pd\ndef f(path):\n    a, b = np.load, pd.read_pickle\n    return (a(path, None, True), b(path))\n",
+            "forbidden-numpy-allow-pickle",
+        ),
+        (
+            "numpy_load_walrus_direct_call",
+            "import numpy as np\ndef load_data(path):\n    return (load_npy := np.load)(path, None, True)\n",
+            "forbidden-numpy-allow-pickle",
+        ),
+        (
             "numpy_module_assignment_alias",
             "import numpy as np\ndef load_data(path):\n    np2 = np\n    return np2.load(path, None, True)\n",
             "forbidden-numpy-allow-pickle",
@@ -981,6 +1251,30 @@ def test_legacy_kadi_kidas_package_is_completely_removed() -> None:
             "pandas_read_pickle_assignment_alias",
             "import pandas as pd\ndef f(path):\n    reader = pd.read_pickle\n    return reader(path)\n",
             "forbidden-deserialization-call",
+        ),
+        (
+            "conservative_reassignment_preserves_unsafe_origin",
+            (
+                "import numpy as np\n"
+                "def safe_loader(p, *_args, **_kwargs):\n    return p\n"
+                "def f(path):\n"
+                "    loader = np.load\n"
+                "    loader = safe_loader\n"
+                "    return loader(path, None, True)\n"
+            ),
+            "forbidden-numpy-allow-pickle",
+        ),
+        (
+            "conservative_string_reassignment_preserves_forbidden_module",
+            (
+                "import importlib\n"
+                "def f(cond):\n"
+                "    mod = 'pickle'\n"
+                "    if cond:\n"
+                "        mod = 'json'\n"
+                "    return importlib.import_module(mod)\n"
+            ),
+            "forbidden-dynamic-import",
         ),
         (
             "dunder_import_pickle",
@@ -1044,7 +1338,7 @@ def test_scanner_detects_unsafe_deserialization_patterns(
     snippet: str,
     expected_rule: str,
 ) -> None:
-    """Scanner flags static, aliased, dynamic-import, and non-False allow_pickle calls."""
+    """Scanner flags static, aliased, fixed-point, walrus, dynamic-import, and allow_pickle calls."""
     violations = scan_source_for_unsafe_deserialization(
         snippet,
         path_label=f"virtual/{label}.py",
@@ -1053,6 +1347,49 @@ def test_scanner_detects_unsafe_deserialization_patterns(
     rules = {v.rule for v in violations}
     assert expected_rule in rules
     assert all(f"virtual/{label}.py:" in v.format_message() for v in violations)
+
+
+@pytest.mark.security
+def test_scanner_tuple_unpacking_keeps_distinct_origins_per_target() -> None:
+    """Tuple unpacking maps each target solely to its paired expression."""
+    source = (
+        "import numpy as np\n"
+        "import pandas as pd\n"
+        "def f(path):\n"
+        "    a, b = np.load, pd.read_pickle\n"
+        "    a(path, None, False)\n"
+    )
+    assert (
+        scan_source_for_unsafe_deserialization(source, path_label="virtual/unpack.py")
+        == []
+    )
+
+    source_b = (
+        "import numpy as np\n"
+        "import pandas as pd\n"
+        "def f(path):\n"
+        "    a, b = np.load, pd.read_pickle\n"
+        "    b(path)\n"
+    )
+    violations = scan_source_for_unsafe_deserialization(
+        source_b,
+        path_label="virtual/unpack_b.py",
+    )
+    assert len(violations) == 1
+    assert violations[0].rule == "forbidden-deserialization-call"
+
+
+@pytest.mark.security
+def test_scanner_fixed_point_terminates_on_alias_cycles() -> None:
+    """Cyclic alias assignments converge cleanly without infinite loops."""
+    cyclic_source = "a = b\nb = a\ns1 = 'x'\ns2 = s1 + 'y'\ns1 = s2 + 'z'\n"
+    assert (
+        scan_source_for_unsafe_deserialization(
+            cyclic_source,
+            path_label="virtual/cycle.py",
+        )
+        == []
+    )
 
 
 @pytest.mark.security
