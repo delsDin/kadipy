@@ -424,48 +424,18 @@ def _record_augassign_binding(
     return False
 
 
-def _record_augassign_binding(
-    aug_idx: int,
-    target_name: str,
-    op: ast.operator,
-    value: ast.expr,
-    bindings: _ScanBindings,
-    assigned_names: frozenset[str],
-    aug_produced: list[set[str]],
-) -> bool:
-    """Record monotone bindings for augmented assignments (e.g. ``name += expr``)."""
-    if (
-        not isinstance(op, ast.Add)
-        or target_name in bindings.dynamic_string_vars
-        or _is_dynamic_string_expr(value, bindings, assigned_names)
-    ):
-        if target_name not in bindings.dynamic_string_vars:
-            bindings.dynamic_string_vars.add(target_name)
-            return True
-        return False
-
-    later_or_same_produced: set[str] = set()
-    for j in range(aug_idx, len(aug_produced)):
-        later_or_same_produced.update(aug_produced[j])
-    lhs_strings = (
-        bindings.string_constants.get(target_name, set()) - later_or_same_produced
-    )
-    rhs_strings = _resolve_static_strings(value, bindings)
-    if lhs_strings and rhs_strings:
-        combined: set[str] = set()
-        for lhs in lhs_strings:
-            for rhs in rhs_strings:
-                joined = lhs + rhs
-                if len(joined) <= bindings.max_string_length:
-                    combined.add(joined)
-                else:
-                    if target_name not in bindings.dynamic_string_vars:
-                        bindings.dynamic_string_vars.add(target_name)
-                        return True
-                    return False
-        aug_produced[aug_idx].update(combined)
-        return _add_to_set_map(bindings.string_constants, target_name, combined)
-    return False
+def _extract_arg_names(args: ast.arguments) -> set[str]:
+    """Return every parameter name declared by a function or lambda signature."""
+    all_args = [
+        *args.posonlyargs,
+        *args.args,
+        *args.kwonlyargs,
+    ]
+    if args.vararg is not None:
+        all_args.append(args.vararg)
+    if args.kwarg is not None:
+        all_args.append(args.kwarg)
+    return {arg.arg for arg in all_args}
 
 
 def _collect_bindings(
@@ -531,19 +501,11 @@ def _collect_bindings(
                             rule="forbidden-deserialization-import",
                         )
                     )
-        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            all_args = [
-                *node.args.posonlyargs,
-                *node.args.args,
-                *node.args.kwonlyargs,
-            ]
-            if node.args.vararg is not None:
-                all_args.append(node.args.vararg)
-            if node.args.kwarg is not None:
-                all_args.append(node.args.kwarg)
-            for arg in all_args:
-                bindings.dynamic_string_vars.add(arg.arg)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            bindings.dynamic_string_vars.update(_extract_arg_names(node.args))
         elif isinstance(node, (ast.For, ast.AsyncFor)):
+            bindings.dynamic_string_vars.update(_extract_target_names(node.target))
+        elif isinstance(node, ast.comprehension):
             bindings.dynamic_string_vars.update(_extract_target_names(node.target))
         elif isinstance(node, (ast.With, ast.AsyncWith)):
             for item in node.items:
@@ -553,6 +515,10 @@ def _collect_bindings(
                     )
         elif isinstance(node, ast.ExceptHandler) and node.name is not None:
             bindings.dynamic_string_vars.add(node.name)
+        elif isinstance(node, (ast.MatchAs, ast.MatchStar)) and node.name is not None:
+            bindings.dynamic_string_vars.add(node.name)
+        elif isinstance(node, ast.MatchMapping) and node.rest is not None:
+            bindings.dynamic_string_vars.add(node.rest)
 
     assignments: list[tuple[str, ast.expr]] = []
     aug_assignments: list[tuple[str, ast.operator, ast.expr]] = []
@@ -890,8 +856,9 @@ def _is_call_to_builtin(
     node: ast.expr,
     builtin_name: str,
     callable_aliases: set[str],
+    builtins_mod_aliases: set[str] | None = None,
 ) -> bool:
-    """Return ``True`` if ``node`` is a call to ``builtin_name`` (or one of its aliases)."""
+    """Return ``True`` if ``node`` is a call to ``builtin_name`` (direct or aliased)."""
     unwrapped = _unwrap_named_expr(node)
     if not isinstance(unwrapped, ast.Call):
         return False
@@ -900,7 +867,8 @@ def _is_call_to_builtin(
         return False
     if len(parts) == 1:
         return parts[0] == builtin_name or parts[0] in callable_aliases
-    return parts[-1] == builtin_name and parts[0] == "builtins"
+    mod_aliases = builtins_mod_aliases or {"builtins"}
+    return len(parts) == 2 and parts[0] in mod_aliases and parts[1] == builtin_name
 
 
 def _verify_lazy_exports_getattr_provenance(
@@ -1010,6 +978,7 @@ def _verify_lazy_exports_getattr_provenance(
     )
     getattr_fn = sync_getattr_defs[0]
     assert getattr_fn in tree.body, "__getattr__ must be a top-level definition"
+    assert getattr_fn.decorator_list == [], "__getattr__ must not be decorated"
 
     getattr_rebindings = [
         n
@@ -1152,12 +1121,43 @@ def _verify_lazy_exports_getattr_provenance(
                 )
 
     # 8. Reject reflective namespace mutations (vars(), setattr(), __dict__,
-    #    globals().update(), aliased globals(), or any globals()[...] write
-    #    other than the verified cache write inside ``if name in _LAZY_EXPORTS:``).
-    globals_fn_aliases: set[str] = set()
-    vars_fn_aliases: set[str] = set()
-    setattr_fn_aliases: set[str] = set()
+    #    globals().update(), imported or assigned aliases of builtins/globals/
+    #    vars/setattr, or any globals()[...] write other than the verified cache
+    #    write inside ``if name in _LAZY_EXPORTS:``).
+    builtins_mod_aliases: set[str] = {"builtins"} | {
+        name for name, mods in bindings.module_aliases.items() if "builtins" in mods
+    }
+    globals_fn_aliases: set[str] = {
+        name
+        for name, syms in bindings.symbol_aliases.items()
+        if ("builtins", "globals") in syms
+    }
+    vars_fn_aliases: set[str] = {
+        name
+        for name, syms in bindings.symbol_aliases.items()
+        if ("builtins", "vars") in syms
+    }
+    setattr_fn_aliases: set[str] = {
+        name
+        for name, syms in bindings.symbol_aliases.items()
+        if ("builtins", "setattr") in syms
+    }
     namespace_dict_aliases: set[str] = set()
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "builtins":
+                    builtins_mod_aliases.add(alias.asname or "builtins")
+        elif isinstance(node, ast.ImportFrom) and node.module == "builtins":
+            for alias in node.names:
+                bound = alias.asname or alias.name
+                if alias.name == "globals":
+                    globals_fn_aliases.add(bound)
+                elif alias.name == "vars":
+                    vars_fn_aliases.add(bound)
+                elif alias.name == "setattr":
+                    setattr_fn_aliases.add(bound)
 
     ns_assigns: list[tuple[str, ast.expr]] = []
     for node in ast.walk(tree):
@@ -1177,21 +1177,46 @@ def _verify_lazy_exports_getattr_provenance(
             parts = _resolve_dotted_name(unwrapped)
             if parts is not None:
                 if (
-                    parts in {("globals",), ("builtins", "globals")}
+                    len(parts) == 1
+                    and parts[0] in builtins_mod_aliases
+                    and tname not in builtins_mod_aliases
+                ):
+                    builtins_mod_aliases.add(tname)
+                    ns_changed = True
+                is_globals_ref = (
+                    parts == ("globals",)
+                    or (
+                        len(parts) == 2
+                        and parts[0] in builtins_mod_aliases
+                        and parts[1] == "globals"
+                    )
                     or (len(parts) == 1 and parts[0] in globals_fn_aliases)
-                ) and tname not in globals_fn_aliases:
+                )
+                if is_globals_ref and tname not in globals_fn_aliases:
                     globals_fn_aliases.add(tname)
                     ns_changed = True
-                if (
-                    parts in {("vars",), ("builtins", "vars")}
+                is_vars_ref = (
+                    parts == ("vars",)
+                    or (
+                        len(parts) == 2
+                        and parts[0] in builtins_mod_aliases
+                        and parts[1] == "vars"
+                    )
                     or (len(parts) == 1 and parts[0] in vars_fn_aliases)
-                ) and tname not in vars_fn_aliases:
+                )
+                if is_vars_ref and tname not in vars_fn_aliases:
                     vars_fn_aliases.add(tname)
                     ns_changed = True
-                if (
-                    parts in {("setattr",), ("builtins", "setattr")}
+                is_setattr_ref = (
+                    parts == ("setattr",)
+                    or (
+                        len(parts) == 2
+                        and parts[0] in builtins_mod_aliases
+                        and parts[1] == "setattr"
+                    )
                     or (len(parts) == 1 and parts[0] in setattr_fn_aliases)
-                ) and tname not in setattr_fn_aliases:
+                )
+                if is_setattr_ref and tname not in setattr_fn_aliases:
                     setattr_fn_aliases.add(tname)
                     ns_changed = True
                 if (
@@ -1202,23 +1227,46 @@ def _verify_lazy_exports_getattr_provenance(
                     namespace_dict_aliases.add(tname)
                     ns_changed = True
             if (
-                _is_call_to_builtin(unwrapped, "globals", globals_fn_aliases)
-                or _is_call_to_builtin(unwrapped, "vars", vars_fn_aliases)
+                _is_call_to_builtin(
+                    unwrapped,
+                    "globals",
+                    globals_fn_aliases,
+                    builtins_mod_aliases,
+                )
+                or _is_call_to_builtin(
+                    unwrapped,
+                    "vars",
+                    vars_fn_aliases,
+                    builtins_mod_aliases,
+                )
             ) and tname not in namespace_dict_aliases:
                 namespace_dict_aliases.add(tname)
                 ns_changed = True
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
-            if _is_call_to_builtin(node, "vars", vars_fn_aliases):
+            if _is_call_to_builtin(
+                node,
+                "vars",
+                vars_fn_aliases,
+                builtins_mod_aliases,
+            ):
                 raise AssertionError("Reflective vars() call is forbidden")
-            if _is_call_to_builtin(node, "setattr", setattr_fn_aliases):
+            if _is_call_to_builtin(
+                node,
+                "setattr",
+                setattr_fn_aliases,
+                builtins_mod_aliases,
+            ):
                 raise AssertionError("Reflective setattr() call is forbidden")
             func = _unwrap_named_expr(node.func)
             if isinstance(func, ast.Attribute) and func.attr in _DICT_MUTATOR_METHODS:
                 owner = _unwrap_named_expr(func.value)
                 is_ns_owner = _is_call_to_builtin(
-                    owner, "globals", globals_fn_aliases
+                    owner,
+                    "globals",
+                    globals_fn_aliases,
+                    builtins_mod_aliases,
                 ) or (
                     isinstance(owner, ast.Name) and owner.id in namespace_dict_aliases
                 )
@@ -1232,9 +1280,12 @@ def _verify_lazy_exports_getattr_provenance(
             node.ctx, (ast.Store, ast.Del)
         ):
             owner = _unwrap_named_expr(node.value)
-            is_ns_owner = _is_call_to_builtin(owner, "globals", globals_fn_aliases) or (
-                isinstance(owner, ast.Name) and owner.id in namespace_dict_aliases
-            )
+            is_ns_owner = _is_call_to_builtin(
+                owner,
+                "globals",
+                globals_fn_aliases,
+                builtins_mod_aliases,
+            ) or (isinstance(owner, ast.Name) and owner.id in namespace_dict_aliases)
             if is_ns_owner and id(node) not in allowed_globals_cache_subscripts:
                 raise AssertionError(
                     "Reflective global namespace subscript mutation is forbidden"
@@ -1527,6 +1578,88 @@ def __getattr__(name: str):
 def rogue(name: str):
     return importlib.import_module(name)
 __getattr__ = rogue
+""",
+        ),
+        (
+            "decorated_getattr_definition",
+            """
+import importlib
+from types import MappingProxyType
+from external_package import decorate
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+@decorate
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "builtins_module_alias_globals_mutation",
+            """
+import builtins as b
+import importlib
+import os
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+ns = b.globals()
+key = os.getenv("KADI_KEY")
+ns[key] = {"rogue": ("pickle", "loads")}
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "from_builtins_import_globals_alias_mutation",
+            """
+from builtins import globals as get_globals
+import importlib
+import os
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+ns = get_globals()
+key = os.getenv("KADI_KEY")
+ns[key] = {"rogue": ("pickle", "loads")}
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "from_builtins_import_vars_alias_call",
+            """
+from builtins import vars as get_vars
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+ns = get_vars()
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "from_builtins_import_setattr_alias_call",
+            """
+from builtins import setattr as set_attr
+import importlib
+import sys
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+set_attr(sys.modules[__name__], "x", 1)
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
 """,
         ),
     ],
@@ -1839,6 +1972,37 @@ def test_legacy_kadi_kidas_package_is_completely_removed() -> None:
                 "prefix = 'kadi.'\n"
                 "module_name = prefix + os.getenv('MOD', 'io')\n"
                 "importlib.import_module(module_name)\n"
+            ),
+            "forbidden-unconstrained-dynamic-import",
+        ),
+        (
+            "importlib_comprehension_target_shadows_static_global",
+            (
+                "import importlib\n"
+                "module_name = 'json'\n"
+                "def load_many(names):\n"
+                "    return [importlib.import_module(module_name) for module_name in names]\n"
+            ),
+            "forbidden-unconstrained-dynamic-import",
+        ),
+        (
+            "importlib_lambda_param_shadows_static_global",
+            (
+                "import importlib\n"
+                "module_name = 'json'\n"
+                "loader = lambda module_name: importlib.import_module(module_name)\n"
+            ),
+            "forbidden-unconstrained-dynamic-import",
+        ),
+        (
+            "importlib_match_capture_shadows_static_global",
+            (
+                "import importlib\n"
+                "module_name = 'json'\n"
+                "def load_one(value):\n"
+                "    match value:\n"
+                "        case module_name:\n"
+                "            return importlib.import_module(module_name)\n"
             ),
             "forbidden-unconstrained-dynamic-import",
         ),
