@@ -59,6 +59,9 @@ _WEIGHT_CONSISTENCY = 0.35
 _WEIGHT_ACCURACY = 0.25
 _CONSISTENCY_CHECK_NAMES: frozenset[str] = frozenset({"unique", "reference"})
 _ACCURACY_CHECK_NAMES: frozenset[str] = frozenset({"ranges", "coordinates"})
+_NAN_AWARE_ARRAY_KINDS: frozenset[str] = frozenset({"i", "u", "f", "c", "M", "m"})
+_MISSING_BUCKET_TAG: tuple[str] = ("na",)
+_UNHASHABLE_BUCKET_TAG: tuple[str] = ("unhashable",)
 
 
 @dataclass(frozen=True, slots=True)
@@ -498,24 +501,32 @@ def _arrays_equal(
     left: np.ndarray[Any, Any],
     right: np.ndarray[Any, Any],
 ) -> bool:
-    """Compare two NumPy arrays safely, including object arrays containing ``pd.NA``."""
+    """Compare two NumPy arrays safely with KadiPy missing-value equivalence."""
     if left.shape != right.shape:
         return False
-    if left.dtype != object and right.dtype != object:
-        try:
-            return np.array_equal(left, right)
-        except (TypeError, ValueError):
-            return False
-    return all(
-        _values_equal(item_a, item_b)
-        for item_a, item_b in zip(left.flat, right.flat, strict=True)
+    if left.dtype == object or right.dtype == object:
+        return all(
+            _values_equal(item_a, item_b)
+            for item_a, item_b in zip(left.flat, right.flat, strict=True)
+        )
+    if (left.dtype.kind == "b") != (right.dtype.kind == "b"):
+        return False
+    use_equal_nan = (
+        left.dtype.kind in _NAN_AWARE_ARRAY_KINDS
+        and right.dtype.kind in _NAN_AWARE_ARRAY_KINDS
     )
+    try:
+        return bool(np.array_equal(left, right, equal_nan=use_equal_nan))
+    except (TypeError, ValueError):
+        return False
 
 
 def _values_equal(left: object, right: object) -> bool:
-    """Safely compare two arbitrary values without NumPy or ``pd.NA`` truth-value errors."""
-    if left is pd.NA or right is pd.NA:
-        return left is pd.NA and right is pd.NA
+    """Safely compare two values with KadiPy missing-value and NumPy array rules."""
+    miss_left = _is_scalar_missing(left)
+    miss_right = _is_scalar_missing(right)
+    if miss_left or miss_right:
+        return miss_left and miss_right
     if isinstance(left, (bool, np.bool_)) != isinstance(right, (bool, np.bool_)):
         return False
     if isinstance(left, np.ndarray) or isinstance(right, np.ndarray):
@@ -527,7 +538,7 @@ def _values_equal(left: object, right: object) -> bool:
     except (TypeError, ValueError):
         return False
     if isinstance(result, (bool, np.bool_)):
-        return result
+        return bool(result)
     return False
 
 
@@ -585,17 +596,25 @@ def _validate_checks_arg(
 
 
 def _rows_equal(row_a: tuple[object, ...], row_b: tuple[object, ...]) -> bool:
-    """Compare two rows using pandas-like missing-value equivalence."""
-    for val_a, val_b in zip(row_a, row_b, strict=True):
-        miss_a = _is_scalar_missing(val_a)
-        miss_b = _is_scalar_missing(val_b)
-        if miss_a and miss_b:
-            continue
-        if miss_a != miss_b:
-            return False
-        if not _values_equal(val_a, val_b):
-            return False
-    return True
+    """Compare two rows using KadiPy missing-value and array equivalence."""
+    return all(
+        _values_equal(val_a, val_b) for val_a, val_b in zip(row_a, row_b, strict=True)
+    )
+
+
+def _cell_bucket_key(value: object) -> object:
+    """Return a sound hashable bucket key compatible with ``_values_equal``."""
+    if _is_scalar_missing(value):
+        return _MISSING_BUCKET_TAG
+    if isinstance(value, (bool, np.bool_)):
+        return ("bool", bool(value))
+    if isinstance(value, np.ndarray):
+        return ("ndarray", value.shape)
+    try:
+        hash(value)
+    except TypeError:
+        return _UNHASHABLE_BUCKET_TAG
+    return ("val", value)
 
 
 def _has_ndarray_object_column(df: pd.DataFrame) -> bool:
@@ -610,18 +629,18 @@ def _has_ndarray_object_column(df: pd.DataFrame) -> bool:
 
 
 def _count_duplicated_rows_by_value(df: pd.DataFrame) -> int:
-    """Count duplicated rows (``keep='first'``) using safe value-based equality."""
-    rows = [
-        tuple(df.iloc[row_idx, col_idx] for col_idx in range(len(df.columns)))
-        for row_idx in range(len(df))
-    ]
-    seen: list[tuple[object, ...]] = []
+    """Count duplicated rows (``keep='first'``) via hash-bucketed value comparison."""
+    col_count = len(df.columns)
+    buckets: dict[tuple[object, ...], list[tuple[object, ...]]] = {}
     duplicates = 0
-    for row in rows:
-        if any(_rows_equal(row, prev) for prev in seen):
+    for row_idx in range(len(df)):
+        row = tuple(df.iloc[row_idx, col_idx] for col_idx in range(col_count))
+        key = tuple(_cell_bucket_key(val) for val in row)
+        bucket = buckets.setdefault(key, [])
+        if any(_rows_equal(row, prev) for prev in bucket):
             duplicates += 1
         else:
-            seen.append(row)
+            bucket.append(row)
     return duplicates
 
 

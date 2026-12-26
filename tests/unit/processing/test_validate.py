@@ -986,3 +986,67 @@ def test_object_numpy_arrays_containing_pd_na_do_not_raise_in_reference_or_score
     assert qs.consistency == pytest.approx(2 / 3)
     assert qs.accuracy == 1.0
     assert qs.overall == pytest.approx(0.40 * 1.0 + 0.35 * (2 / 3) + 0.25 * 1.0)
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-DA-24")
+@pytest.mark.requirement("FR-DA-25")
+def test_numpy_arrays_with_nan_nat_and_bool_separation_in_reference_and_score() -> None:
+    """Arrays with np.nan/pd.NaT/datetime64 NaT match equivalently; bool arrays stay distinct from int."""
+    nan_float = np.array([1.0, np.nan], dtype="float64")
+    nan_obj = np.array([1.0, np.nan], dtype=object)
+    nat_obj = np.array([pd.NaT], dtype=object)
+    nat_dt = np.array([np.datetime64("NaT", "D")])
+    bool_arr = np.array([True, False], dtype=bool)
+    int_arr = np.array([1, 0], dtype="int64")
+
+    ref_df = pd.DataFrame(
+        {
+            "arr": pd.Series(
+                [nan_float, nan_obj, nat_obj, nat_dt, bool_arr, int_arr],
+                dtype="object",
+            )
+        }
+    )
+    res_missing = check_reference(
+        ref_df,
+        column="arr",
+        allowed_values=[
+            np.array([1.0, np.nan], dtype="float64"),
+            np.array([pd.NaT], dtype=object),
+            np.array([np.datetime64("NaT", "D")]),
+        ],
+    )
+    # Rows 0..3 match (float NaN, object NaN, object NaT, datetime64 NaT); rows 4..5 fail
+    assert res_missing.failing_rows == (4, 5)
+
+    # Strict bool vs int separation on NumPy arrays
+    res_bool_only = check_reference(
+        ref_df,
+        column="arr",
+        allowed_values=[np.array([True, False], dtype=bool)],
+    )
+    assert res_bool_only.failing_rows == (0, 1, 2, 3, 5)
+
+    # Exact duplicate counting in score() with np.nan, pd.NaT, and hash-bucketed scalar columns
+    dup_missing_df = pd.DataFrame(
+        {
+            "id": ["a", "a", "b", "b", "c"],
+            "arr": pd.Series(
+                [
+                    np.array([1.0, np.nan], dtype="float64"),
+                    np.array([1.0, np.nan], dtype="float64"),
+                    np.array([pd.NaT], dtype=object),
+                    np.array([pd.NaT], dtype=object),
+                    np.array([np.datetime64("NaT", "D")]),
+                ],
+                dtype="object",
+            ),
+        }
+    )
+    # Row 1 duplicates row 0, row 3 duplicates row 2 -> 2 duplicates out of 5 rows -> consistency = 3/5
+    qs = score(dup_missing_df)
+    assert qs.completeness == 1.0
+    assert qs.consistency == pytest.approx(3 / 5)
+    assert qs.accuracy == 1.0
+    assert qs.overall == pytest.approx(0.40 * 1.0 + 0.35 * (3 / 5) + 0.25 * 1.0)
