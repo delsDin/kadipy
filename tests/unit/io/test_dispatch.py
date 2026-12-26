@@ -628,3 +628,118 @@ def test_write_helpers_work_with_write_json_and_write_excel(tmp_path: Path) -> N
     dispatch_xlsx = write(df, tmp_path / "dispatch.xlsx")
     assert isinstance(dispatch_xlsx, Path)
     pd.testing.assert_frame_equal(read_excel(direct_xlsx), read_excel(dispatch_xlsx))
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-IO-51")
+@pytest.mark.requirement("CC-01")
+def test_info_csv_blank_lines_malformed_quotes_and_oserror(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Info skips empty CSV rows, rejects malformed quotes, and surfaces OSError cleanly."""
+    csv_with_blanks = tmp_path / "with_blanks.csv"
+    csv_with_blanks.write_text(
+        "crop,price\nmaize,250\n\nrice,420\n\n", encoding="utf-8"
+    )
+    meta = info(csv_with_blanks)
+    assert meta.format == "csv"
+    assert meta.n_rows == 2
+    assert meta.n_cols == 2
+
+    malformed = tmp_path / "malformed_quote.csv"
+    malformed.write_text('crop,price\n"unclosed,250\n', encoding="utf-8")
+    with pytest.raises(DataError):
+        info(malformed)
+
+    # Simulate OSError when opening the CSV for streaming after dialect detection.
+    real_open = Path.open
+    open_count = 0
+
+    def _fail_third_open(self: Path, *args: Any, **kwargs: Any) -> Any:
+        nonlocal open_count
+        if self == csv_with_blanks:
+            open_count += 1
+            if open_count >= 3:
+                raise OSError("disk read failure")
+        return real_open(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", _fail_third_open)
+    with pytest.raises(SourceUnavailableError):
+        info(csv_with_blanks)
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-IO-51")
+@pytest.mark.requirement("CC-01")
+def test_info_excel_streaming_beyond_header_scan_and_oserror(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Info streams large .xlsx sheets past header scan window, pads wider rows, and maps OSError."""
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    assert ws is not None
+    ws.title = "Large"
+    ws.append(["crop", "price"])
+    for idx in range(60):
+        if idx == 35:
+            ws.append([None, None])
+        else:
+            ws.append([f"crop_{idx}", 100 + idx])
+    # Add a trailing row wider than the header beyond the 50-row scan window.
+    ws.append(["extra_crop", 999, "extra_col_value"])
+
+    xlsx_path = tmp_path / "wide_stream.xlsx"
+    wb.save(xlsx_path)
+    wb.close()
+
+    meta = info(xlsx_path)
+    assert meta.format == "excel"
+    assert meta.n_rows == 61
+    assert meta.n_cols == 3
+    assert meta.columns is not None and len(meta.columns) == 3
+
+    def _fail_load_workbook(*args: Any, **kwargs: Any) -> Any:
+        raise OSError("cannot open workbook")
+
+    monkeypatch.setattr(openpyxl, "load_workbook", _fail_load_workbook)
+    with pytest.raises(SourceUnavailableError):
+        info(xlsx_path)
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-IO-51")
+@pytest.mark.requirement("CC-01")
+def test_info_netcdf_permission_error_and_stat_oserror(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Info maps NetCDF PermissionError and Path.stat OSError to SourceUnavailableError."""
+    import xarray as xr
+
+    nc_path = write_netcdf(
+        pd.DataFrame({"lat": [6.5, 9.5], "rain_mm": [10.0, 12.0]}),
+        tmp_path / "perm.nc",
+        index_cols=["lat"],
+    )
+
+    def _deny_dataset(*args: Any, **kwargs: Any) -> Any:
+        raise PermissionError("permission denied")
+
+    with monkeypatch.context() as ctx:
+        ctx.setattr(xr, "open_dataset", _deny_dataset)
+        with pytest.raises(SourceUnavailableError):
+            info(nc_path)
+
+    real_stat = Path.stat
+
+    def _fail_stat(self: Path, *args: Any, **kwargs: Any) -> Any:
+        if self == nc_path:
+            raise OSError("stat failed")
+        return real_stat(self, *args, **kwargs)
+
+    with monkeypatch.context() as ctx:
+        ctx.setattr(Path, "stat", _fail_stat)
+        with pytest.raises(SourceUnavailableError):
+            info(nc_path)
