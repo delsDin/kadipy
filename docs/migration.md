@@ -2,7 +2,7 @@
 
 This guide documents breaking changes and step-by-step migration patterns from KadiPy `v1.2.2` to KadiPy `v2.0.0` (see `ADR-0004` and `ADR-0006`).
 
-> **Scope note:** KadiPy `v2.0.0` is being delivered incrementally across refactor phases. This document currently covers the completed `kadi.io` module (Phase 3, lots T2 through T6) and core infrastructure (Phase 2). Sections for `kadi.processing`, `kadi.weather`, and `kadi.market` will be added as their respective phases complete.
+> **Scope note:** KadiPy `v2.0.0` is being delivered incrementally across refactor phases. This document currently covers core infrastructure (Phase 2), the completed `kadi.io` module (Phase 3, lots T2 through T6), and the functional `kadi.processing` submodules (`clean`, `validate`, `normalize`, `pipeline`; Phase 3, lots T7 through T10; built-in crop/market reference tables remain gated by `G4` / `DE-3`). Sections for `kadi.weather` and `kadi.market` will be added as their respective phases complete.
 
 ## 1. Core Principles of KadiPy 2.0.0
 
@@ -97,3 +97,85 @@ with HttpClient(settings) as client:
 ### Substituting a Custom or Test HTTP Client
 
 Because `read_api`, `write_api`, `write`, and `ping` depend only on the structural protocols `kadi.io.HttpRequester` and `kadi.io.HttpResponseLike`, tests and custom integrations can inject any lightweight object implementing `get(...)` and `post(...)` without importing `requests` or `kadi._http`.
+
+## 4. Migrating from `kadi.kidas` to `kadi.processing` and `kadi.cache` (`ADR-0003`, `ADR-0004`, `ADR-0008`)
+
+In `v1.2.2`, `kadi.kidas` exposed stateful classes (`Cleaner`, `Validator`, `Normalizer`, `Pipeline`, `Cache`), deprecated aliases (`DataCleaner`, `DataValidator`, `DataNormalizer`, `DataPipeline`, `DataCache`, `load_clean`, `load_and_clean`), implicit caching backed by `pickle` (`~/.kadi/kidas_cache/kidas_cache.db`), and hard-coded reference dictionaries.
+
+In `v2.0.0`, `kadi.processing` provides pure, non-mutating functions and a declarative, serializable `Pipeline` without `pickle` or implicit side effects.
+
+### 4.1 Function Mapping (`clean`, `validate`, `normalize`, `pipeline`)
+
+| v1.2.2 API (`kadi.kidas`) | v2.0.0 Replacement (`kadi.processing`) | Key Behavioral Changes |
+|---|---|---|
+| `Cleaner().drop_dupes(df, ...)` | `kadi.processing.drop_duplicates(df, ...)` | Pure function returning `(DataFrame, int)` without mutating `df`. |
+| `Cleaner().fill_missing(df, ...)` | `kadi.processing.impute(df, strategy=..., columns=...)` | Explicit strategy (`mean`, `median`, `ffill`, `drop`), returns `(DataFrame, int)`. |
+| `Cleaner().remove_outliers(df, ...)` | `kadi.processing.drop_outliers(df, ...)` | Returns immutable `OutlierResult(cleaned, excluded, method, threshold)` without silent data loss. |
+| `Cleaner().fix_dates(df, ...)` | `kadi.processing.parse_dates(df, columns=..., date_format=...)` | Explicit UTC parsing without mutating untouched columns. |
+| `Cleaner().clean_text(df, ...)` | `kadi.processing.normalize_text(df, ...)` / `strip_chars(df, ...)` | Pure Unicode text normalization and explicit character stripping. |
+| `Cleaner().clean(df, ...)` | `kadi.processing.clean(df, ...)` | Fixed deterministic order returning `(DataFrame, CleaningReport)`. |
+| `Validator().check_*(df, ...)` | `check_schema`, `check_ranges`, `check_coordinates`, `check_unique`, `check_reference` | Pure checks returning immutable `CheckResult` with 0-based row positions and safe English messages (no raw cell values). |
+| `Validator().quality_score(df)` | `kadi.processing.score(df, checks=...)` | Deterministic `QualityScore` (`0.40 * completeness + 0.35 * consistency + 0.25 * accuracy`). |
+| `Validator().validate(df, ...)` | `kadi.processing.validate(df, ...)` | Returns `(ok, ValidationReport)` with optional `QualityScore`. |
+| `Normalizer().norm_cols(df)` | `kadi.processing.snake_case_columns(df)` | ASCII NFKD normalization with explicit collision detection (`ValidationError`). |
+| `Normalizer().convert_units(df, ...)` | `kadi.processing.convert_units(df, ...)` | Exact kilogram-base table, `float64` output, zero implicit rounding. |
+| `Normalizer().convert_currency(df, ...)` | `kadi.processing.convert_currency(df, ..., rate=...)` | Explicit finite `rate > 0` required (zero implicit rates, zero network calls). |
+| `Normalizer().std_crops(df, ...)` | `kadi.processing.to_crop_code(df, ..., mapping=...)` | Explicit `mapping` required while built-in tables are gated by `G4` / `DE-3` (`ConfigurationError(key="crops_reference")` if omitted). |
+| `Normalizer().std_markets(df, ...)` | `kadi.processing.to_market(df, ..., reference=...)` | Explicit `reference` required while `G4` / `DE-3` is open; adds `market_lat` and `market_lon` `float64` columns. |
+| `Normalizer().add_geometry(df, ...)` | `kadi.processing.add_geometry(df, lat_col=..., lon_col=...)` | Lazy `shapely` import (`kadipy[geospatial]`, `ADR-0009`), WGS84 `EPSG:4326` validation. |
+| `Pipeline().load(...).add_step(...).run(cache=True)` | `kadi.processing.Pipeline(steps=[PipelineStep(...)]).run(source, cache=adapter)` | Declarative allowlisted steps, JSON-serializable (`to_dict` / `from_dict`), deterministic SHA-256 fingerprint, explicit `PipelineCachePort` injection. |
+
+### 4.2 Migrating the Pipeline and Replacing Legacy `pickle` Cache (`ADR-0008`)
+
+1. **No automatic migration of legacy `pickle` caches:** Legacy `~/.kadi/kidas_cache/kidas_cache.db` files created by `kadi.kidas.cache.Cache` use Python `pickle` and are intentionally **not** read or converted by KadiPy `v2.0.0`. Delete legacy cache files and recompute into `kadi.cache.CacheStore`, which serializes DataFrames using Arrow IPC (when `pyarrow` is installed) or canonical JSON `orient="table"` (`D-CACHE-01`).
+2. **Explicit cache injection via `CacheStorePipelineAdapter`:** `kadi.processing.Pipeline` never opens SQLite directly and never imports `kadi.cache`. Callers instantiate `kadi.cache.CacheStore` and wrap it with `kadi.cache.CacheStorePipelineAdapter`, then pass `cache=adapter` to `Pipeline.run(...)`.
+3. **Deterministic invalidation:** Local file sources are hashed via streaming SHA-256 before cache lookup (modifying file bytes invalidates the cache automatically), Excel `read_params={"sheet": ...}` are included in the fingerprint so sheets never collide, and HTTPS API sources require an explicit `source_digest` whenever `cache` is provided. Tokens and headers are strictly excluded from fingerprints, cache keys, reports, and logs (`CC-15`).
+4. **Validation failure policy:** A failed validation step (`ok=False` or `passed=False`) follows `step.on_error`: `"raise"` raises `DataError` immediately, whereas `"continue"` records a failed `StepReport` (with structured `validation` details), keeps the last valid DataFrame, sets `report.validation_ok = False`, and executes subsequent steps.
+5. **Transitional legacy status:** Legacy `kadi/kidas/` modules (including `kadi/kidas/pipeline.py` and `kadi/kidas/cache.py`, the last legacy file containing `pickle`) remain isolated under `kadi.kidas` until the dedicated legacy teardown lot removes `kadi.kidas` and transitional root aliases in one consistent step.
+
+### Before (KadiPy v1.2.2)
+
+```python
+from kadi.kidas import Pipeline
+
+df, report = (
+    Pipeline()
+    .load("harvest_2024.xlsx", sheet="North")
+    .add_step("norm_cols")
+    .add_step("drop_dupes")
+    .run(cache=True)
+)
+```
+
+### After (KadiPy v2.0.0)
+
+```python
+from pathlib import Path
+from kadi.cache import CacheStore, CacheStorePipelineAdapter
+from kadi.processing import Pipeline, PipelineStep
+
+pipeline = Pipeline(
+    steps=[
+        PipelineStep("normalize", "snake_case_columns"),
+        PipelineStep("clean", "drop_duplicates"),
+        PipelineStep(
+            "validate",
+            "check_ranges",
+            params={"bounds": {"price": (0.0, 10000.0)}},
+            on_error="continue",
+        ),
+    ],
+    name="harvest_north",
+)
+
+with CacheStore(Path(".cache/kadi_v2.db")) as store:
+    adapter = CacheStorePipelineAdapter(store)
+    result = pipeline.run(
+        "harvest_2024.xlsx",
+        read_params={"sheet": "North"},
+        cache=adapter,
+        cache_ttl_s=3600.0,
+    )
+    df = result.data
+    report = result.report
+```

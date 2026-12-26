@@ -219,6 +219,7 @@
         "kadi.core"
       ],
       "consumers": [
+        "kadi.processing",
         "kadi.root"
       ],
       "tests": [
@@ -247,14 +248,16 @@
         "kadi.processing.*"
       ],
       "internal_dependencies": [
-        "kadi.core"
+        "kadi.core",
+        "kadi.io"
       ],
       "consumers": [],
       "tests": [
         "tests/unit/processing",
         "tests/property/processing",
         "tests/security/processing",
-        "tests/integration/processing"
+        "tests/integration/processing",
+        "tests/integrations/io_processing"
       ],
       "transversal": false,
       "shared": false,
@@ -263,7 +266,7 @@
         "ruff_errors": 0,
         "ruff_format_files_to_reformat": 0,
         "mypy_strict_status": "passing",
-        "functional_status": "v2.0.0_processing_clean_validate_normalize_in_progress"
+        "functional_status": "v2.0.0_processing_clean_validate_normalize_pipeline_in_progress"
       }
     },
     "kadi.kidas": {

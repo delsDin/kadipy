@@ -160,6 +160,9 @@ class StepReport:
     rows_out: int
     error_type: str | None = None
     error_message: str | None = None
+    validation: ValidationReport | None = None
+
+    def to_dict(self) -> dict[str, object]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -435,7 +438,7 @@ class PipelineStep:
 
     kind: Literal["clean", "validate", "normalize"]
     operation: str
-    params: Mapping[str, object]
+    params: Mapping[str, object] = ...
     on_error: OnErrorPolicy = "raise"
 
     def to_dict(self) -> dict[str, object]: ...
@@ -482,6 +485,12 @@ class Pipeline:
         name: str = "pipeline",
     ) -> None: ...
 
+    @property
+    def name(self) -> str: ...
+
+    @property
+    def steps(self) -> tuple[PipelineStep, ...]: ...
+
     def to_dict(self) -> dict[str, object]: ...
 
     @classmethod
@@ -504,10 +513,22 @@ class Pipeline:
         cache_ttl_s: float | None = None,
         client: HttpRequester | None = None,
         token: str | None = None,
+        source_digest: str | None = None,
     ) -> PipelineResult: ...
 ```
 
-- **Declarative allowlist (`FR-DA-40`, `FR-DA-42`):** `operation` must match an explicit allowlist of registered public functions from `clean`, `validate`, and `normalize`. Dynamic imports from arbitrary strings and `pickle` are strictly forbidden.
-- **Deterministic fingerprint (`FR-DA-44`):** SHA-256 over canonical JSON combining `SCHEMA_VERSION`, normalized `source_id`, file content SHA-256 `source_digest` (for local files, computed by streaming read before execution; modifying file content invalidates cache), `read_params` (including Excel `sheet` so multi-sheet workbooks never collide), and canonical serialized `steps`. Sensitive arguments (`token`, `headers`) are strictly excluded from fingerprints, cache keys, reports, and logs (`CC-15`).
-- **Error policy (`FR-DA-43`, `UC-7`):** default `on_error="raise"` halts execution immediately and propagates the KadiPy exception. When `on_error="continue"`, the failed step is recorded in `PipelineReport.steps` (`status="failed"`, safe `error_type` and `error_message`), the DataFrame remains at its last valid state before the failed step, and subsequent steps continue.
-- **Cache hit behavior (`FR-DA-44`):** when `cache` is provided and returns a matching `(df, metadata)` for `(namespace="processing.pipeline", key=fingerprint, expected_schema_version=SCHEMA_VERSION)`, `run()` skips reading/recomputing the source and returns `PipelineResult(data=df, report=PipelineReport(..., cache_hit=True))`.
+- **Declarative allowlist and canonical serialization (`FR-DA-40`, `FR-DA-42`, `T10-C5`):**
+  - `kind` must be one of `"clean"`, `"validate"`, or `"normalize"`, and `operation` must match an explicit static allowlist of registered public functions from `kadi.processing.clean`, `kadi.processing.validate`, or `kadi.processing.normalize`. Dynamic imports (`importlib`, `getattr`, `eval`, `exec`) and `pickle` are strictly forbidden.
+  - `PipelineStep.params` is frozen at construction time and restricted to deterministic JSON-compatible values (`str`, `int`, finite `float`, `bool`, `None`, sequences serialized as JSON arrays, and string-keyed mappings). Non-finite floats, callables, non-string dict keys, arbitrary objects (no `repr()` fallback), unknown parameter names for the target operation, and `"df"` are rejected with `ValidationError`.
+  - `Pipeline.to_dict()` / `Pipeline.from_dict()` use the versioned canonical schema `{"schema_version": "2.0.0", "name": <str>, "steps": [...]}` and strictly reject unknown keys or unsupported `schema_version` values (`ValidationError`).
+- **Source dispatch and deterministic fingerprint (`FR-DA-44`, `T10-C2`):**
+  - Local files (`.csv`, `.xlsx`, `.xls`, `.json`, `.nc`, `.netcdf`) are read through public `kadi.io` readers (`read_csv`, `read_excel`, `read_json`, `read_netcdf`); `source_id` is the normalized resolved file path and `source_digest` is the streaming SHA-256 hex digest of the file bytes computed before cache lookup (modifying file content invalidates the cache).
+  - In-memory `pd.DataFrame` inputs are never mutated (`CC-03`), use `source_id="dataframe"`, and compute a deterministic SHA-256 `source_digest` over column names, full dtypes (including `CategoricalDtype.categories`, category element dtype, and `ordered` for both columns and index levels), index, row order, and cell values. Supported cell types are KadiPy §2.4 missing scalars, `bool`, `int`, `float`, `complex`, `str`, `bytes`/`bytearray`, `datetime`/`Timestamp`/`datetime64`, `timedelta`/`Timedelta`/`timedelta64`, `numpy.ndarray`, `list`, `tuple`, `Mapping`, and WKB-bearing geometry objects (such as `shapely` geometries); unsupported arbitrary Python objects raise `ValidationError(argument="source")` with zero `repr()` fallback. Passing `read_params`, `client`, or `token` with a `DataFrame` source raises `ValidationError`.
+  - HTTPS URLs (`https://...`) are read through `kadi.io.read_api` with explicit `client` injection (`ADR-0007`, `CC-08`; non-HTTPS URLs raise `ConfigurationError`). Embedded URL credentials and sensitive query parameter names (including `token`, `access_token`, `refresh_token`, `client_secret`, `api_key`, `x-api-key`, `authorization`, `password`, `signature`, `sig`, `credential`, and variants) are rejected (`ValidationError(argument="source")`). URL query strings are stripped from `source_id`, `PipelineReport.source`, and cache provenance (`https://host[:port]/path` only, `CC-15`), while validated non-secret query pairs still participate in the SHA-256 digest so distinct queries never collide. Per ratified `T10-C2` (Option 2A), when `cache is not None` for an HTTPS URL, an explicit non-empty `source_digest` is required (`ValidationError(argument="source_digest")` if omitted).
+  - `Pipeline.fingerprint(...)` returns the lowercase SHA-256 hex digest over canonical JSON combining `SCHEMA_VERSION`, `source_id`, `source_digest`, normalized `read_params` (including Excel `sheet` so multi-sheet workbooks never collide), and canonical serialized `steps`. Sensitive key names are recursively rejected across nested mappings and sequences (`list`/`tuple`) in `read_params`, and `token` / `headers` are strictly excluded from fingerprints, cache keys, reports, and logs (`CC-15`).
+- **Validation details, error policy, and reports (`FR-DA-41`, `FR-DA-43`, `UC-7`, `T10-C1`, `T10-C4`):**
+  - Per ratified `T10-C1` (Option 1A), `StepReport` carries `validation: ValidationReport | None = None`. A `validate` step stores its returned `ValidationReport`; a single-check step (`check_schema`, `check_ranges`, `check_coordinates`, `check_unique`, `check_reference`) wraps its `CheckResult` in `ValidationReport(ok=result.passed, checks=(result,), quality_score=None)`; a `score` step wraps its `QualityScore` in `ValidationReport(ok=True, checks=(), quality_score=result)`. `StepReport.to_dict()` and `PipelineReport.to_dict()` serialize all step and validation details into fresh JSON-safe dictionaries without raw cell values or secrets.
+  - Per ratified `T10-C4` (Option 4A), a failed validation (`passed=False` or `ok=False`) is governed by `step.on_error`: `on_error="raise"` halts immediately and raises `DataError` (distinct from `ValidationError` reserved for invalid caller arguments); `on_error="continue"` records `StepReport(..., status="failed", error_type="DataError", error_message=..., validation=...)`, preserves the last valid `DataFrame`, sets `PipelineReport.validation_ok = False`, and continues executing subsequent steps. Any `KadiError` raised by a `clean`, `validate`, or `normalize` step follows the same `on_error` policy. `PipelineReport.validation_ok` is `None` if no `kind="validate"` step ran, `True` if all executed validation steps passed, and `False` otherwise. The literal `"skipped"` is retained in `StepReport.status` for contract compatibility; v2.0.0 pipelines emit `"succeeded"` or `"failed"` only (no silent step skipping).
+- **Cache hit behavior and adapter storage (`FR-DA-44`, `ADR-0008`, `T10-C3`):**
+  - When `cache` is provided and returns a matching `(df, metadata)` for `(namespace="processing.pipeline", key=fingerprint, expected_schema_version=SCHEMA_VERSION)`, `run()` strictly validates that the cached metadata's `pipeline_version`, `source`, and `fingerprint` match the expected execution identity and that all fields have valid strict types (booleans, non-negative non-boolean integers, allowed step statuses, finite score floats). Valid hits skip reading/recomputing the source and return `PipelineResult(data=df_copy, report=PipelineReport(..., cache_hit=True))`; malformed or mismatched metadata logs a warning and falls back to recomputation.
+  - Per ratified `T10-C3` (Option 3A), `kadi.cache.CacheStorePipelineAdapter` implements `PipelineCachePort` structurally without importing `kadi.processing`. Inside the single SQLite `CacheStore` and the same `namespace`, it atomically writes the DataFrame (`data:<key>`) and JSON metadata (`meta:<key>`) in a single SQLite transaction with identical `schema_version`, `ProvenanceEntry`, and `ttl_s`. A cache hit is valid only when both entries exist and pass type/schema validation; incomplete or corrupted pairs are cleaned up and returned as a miss (`None`). `CacheStore.invalidate_namespace(namespace)` invalidates both data and metadata entries together with zero `pickle` and zero secondary SQLite database.

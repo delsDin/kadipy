@@ -69,20 +69,24 @@ def test_processing_ast_forbids_unsafe_calls_shims_and_disallowed_imports() -> N
         "kadi.exceptions",
     }
     for py_file in sorted(_PROCESSING_DIR.glob("*.py")):
+        # ADR-0003: only pipeline.py may import public kadi.io readers.
+        file_forbidden = (
+            forbidden_modules - {"kadi.io"}
+            if py_file.name == "pipeline.py"
+            else forbidden_modules
+        )
         tree = ast.parse(py_file.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
-                    assert alias.name not in forbidden_modules, (
-                        f"{py_file}: {alias.name}"
-                    )
+                    assert alias.name not in file_forbidden, f"{py_file}: {alias.name}"
                     assert alias.name.split(".")[0] not in {
                         "pickle",
                         "marshal",
                         "requests",
                     }
             elif isinstance(node, ast.ImportFrom) and node.module:
-                assert node.module not in forbidden_modules, f"{py_file}: {node.module}"
+                assert node.module not in file_forbidden, f"{py_file}: {node.module}"
                 assert node.module.split(".")[0] not in {
                     "pickle",
                     "marshal",

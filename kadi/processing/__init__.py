@@ -27,6 +27,14 @@ from kadi.processing.normalize import (
     to_crop_code,
     to_market,
 )
+from kadi.processing.pipeline import (
+    Pipeline,
+    PipelineCachePort,
+    PipelineReport,
+    PipelineResult,
+    PipelineStep,
+    StepReport,
+)
 from kadi.processing.validate import (
     CheckResult,
     QualityScore,
@@ -44,7 +52,13 @@ __all__ = [
     "CheckResult",
     "CleaningReport",
     "OutlierResult",
+    "Pipeline",
+    "PipelineCachePort",
+    "PipelineReport",
+    "PipelineResult",
+    "PipelineStep",
     "QualityScore",
+    "StepReport",
     "ValidationReport",
     "add_geometry",
     "check_coordinates",
