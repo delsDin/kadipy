@@ -91,17 +91,49 @@ _VALID_KINDS: frozenset[str] = frozenset({"clean", "validate", "normalize"})
 _VALID_ON_ERROR: frozenset[str] = frozenset({"raise", "continue"})
 _STEP_DICT_KEYS: frozenset[str] = frozenset({"kind", "operation", "params", "on_error"})
 _PIPELINE_DICT_KEYS: frozenset[str] = frozenset({"schema_version", "name", "steps"})
-_FORBIDDEN_SECRET_KEYS: frozenset[str] = frozenset(
+_KEY_SPLIT_RE = re.compile(r"[^a-z0-9]+")
+_SENSITIVE_KEY_TOKENS: frozenset[str] = frozenset(
     {
         "token",
-        "headers",
-        "authorization",
-        "api_key",
-        "apikey",
         "secret",
         "password",
+        "passwd",
+        "pwd",
+        "apikey",
+        "authorization",
+        "auth",
+        "headers",
+        "signature",
+        "sig",
+        "credential",
+        "credentials",
+        "cookie",
+        "bearer",
     }
 )
+_SENSITIVE_KEY_SUBSTRINGS: tuple[str, ...] = (
+    "token",
+    "secret",
+    "password",
+    "passwd",
+    "apikey",
+    "signature",
+    "credential",
+    "bearer",
+)
+_SENSITIVE_KEY_PREFIXES: frozenset[str] = frozenset(
+    {
+        "api",
+        "access",
+        "client",
+        "private",
+        "secret",
+        "auth",
+        "subscription",
+        "app",
+    }
+)
+_VALID_STEP_STATUSES: frozenset[str] = frozenset({"succeeded", "failed", "skipped"})
 _EXTENSION_TO_SOURCE_KIND: dict[str, _SourceKind] = {
     ".csv": "csv",
     ".xlsx": "excel",
@@ -317,16 +349,31 @@ def _validate_non_empty_str(value: object, *, argument: str) -> str:
     return value.strip()
 
 
-def _reject_secret_keys(mapping: Mapping[str, object], *, argument: str) -> None:
-    """Reject sensitive key names recursively inside a configuration mapping."""
-    for key, value in mapping.items():
-        if key.lower() in _FORBIDDEN_SECRET_KEYS:
-            raise ValidationError(
-                f"{argument} must not contain sensitive key '{key}'",
-                argument=argument,
-            )
-        if isinstance(value, Mapping):
-            _reject_secret_keys(value, argument=argument)
+def _is_sensitive_key(key: str) -> bool:
+    """Return ``True`` if ``key`` looks like a credential, token, or signature name."""
+    lowered = key.lower()
+    if any(sub in lowered for sub in _SENSITIVE_KEY_SUBSTRINGS):
+        return True
+    tokens = tuple(tok for tok in _KEY_SPLIT_RE.split(lowered) if tok)
+    if any(tok in _SENSITIVE_KEY_TOKENS for tok in tokens):
+        return True
+    return "key" in tokens and any(tok in _SENSITIVE_KEY_PREFIXES for tok in tokens)
+
+
+def _reject_secret_keys(value: object, *, argument: str) -> None:
+    """Reject sensitive key names recursively across nested mappings and sequences."""
+    if isinstance(value, Mapping):
+        for key, item in value.items():
+            if isinstance(key, str) and _is_sensitive_key(key):
+                raise ValidationError(
+                    f"{argument} must not contain sensitive key '{key}'",
+                    argument=argument,
+                )
+            _reject_secret_keys(item, argument=argument)
+        return
+    if isinstance(value, (list, tuple)):
+        for item in value:
+            _reject_secret_keys(item, argument=argument)
 
 
 def _validate_step_params(
@@ -617,8 +664,15 @@ def _feed_scalar_value(hasher: hashlib._Hash, value: object) -> None:
     _feed_complex_value(hasher, value)
 
 
+def _canonical_value_bytes(value: object) -> bytes:
+    """Return a deterministic canonical byte digest for sorting mapping keys."""
+    sub_hasher = hashlib.sha256()
+    _feed_scalar_value(sub_hasher, value)
+    return sub_hasher.digest()
+
+
 def _feed_complex_value(hasher: hashlib._Hash, value: object) -> None:
-    """Encode temporal, array, container, or custom object values into ``hasher``."""
+    """Encode temporal, array, container, or geometry values deterministically."""
     if isinstance(value, (complex, np.complexfloating)):
         cval = complex(value)
         payload = f"{cval.real.hex()},{cval.imag.hex()}".encode("ascii")
@@ -646,7 +700,7 @@ def _feed_complex_value(hasher: hashlib._Hash, value: object) -> None:
     if isinstance(value, Mapping):
         items = sorted(
             value.items(),
-            key=lambda kv: (type(kv[0]).__qualname__, repr(kv[0])),
+            key=lambda kv: _canonical_value_bytes(kv[0]),
         )
         hasher.update(f"MAP:{len(items)}{{".encode("ascii"))
         for k, v in items:
@@ -662,10 +716,10 @@ def _feed_complex_value(hasher: hashlib._Hash, value: object) -> None:
             bytes(wkb),
         )
         return
-    _update_length_prefixed(
-        hasher,
-        f"OBJ:{type(value).__qualname__}".encode(),
-        repr(value).encode("utf-8"),
+    raise ValidationError(
+        f"Unsupported non-deterministic value of type '{type(value).__qualname__}' "
+        "in DataFrame source",
+        argument="source",
     )
 
 
@@ -678,25 +732,42 @@ def _feed_ndarray(hasher: hashlib._Hash, arr: np.ndarray) -> None:
     hasher.update(b";")
 
 
+def _feed_dtype(hasher: hashlib._Hash, dtype: object) -> None:
+    """Encode a pandas or NumPy dtype including full ``CategoricalDtype`` metadata."""
+    if isinstance(dtype, pd.CategoricalDtype):
+        hasher.update(b"CAT_DTYPE:")
+        hasher.update(b"ORDERED:1;" if dtype.ordered else b"ORDERED:0;")
+        _update_length_prefixed(
+            hasher,
+            b"CAT_ELEM_DTYPE",
+            str(dtype.categories.dtype).encode("utf-8"),
+        )
+        cats = dtype.categories.tolist()
+        hasher.update(f"CATS:{len(cats)}[".encode("ascii"))
+        for cat in cats:
+            _feed_scalar_value(hasher, cat)
+        hasher.update(b"];")
+        return
+    _update_length_prefixed(hasher, b"DTYPE", str(dtype).encode("utf-8"))
+
+
 def _digest_dataframe(df: pd.DataFrame) -> str:
     """Compute a deterministic SHA-256 hex digest of a DataFrame's schema, index, and data."""
     hasher = hashlib.sha256()
     hasher.update(f"SHAPE:{len(df)}x{len(df.columns)};".encode("ascii"))
     for idx in range(len(df.columns)):
         _feed_scalar_value(hasher, df.columns[idx])
-        _update_length_prefixed(
-            hasher,
-            b"DTYPE",
-            str(df.iloc[:, idx].dtype).encode("utf-8"),
-        )
+        _feed_dtype(hasher, df.iloc[:, idx].dtype)
     _update_length_prefixed(
         hasher, b"IDX_TYPE", type(df.index).__qualname__.encode("utf-8")
     )
     if isinstance(df.index, pd.MultiIndex):
-        idx_dtype_str = ",".join(str(d) for d in df.index.dtypes)
+        hasher.update(f"IDX_LEVELS:{len(df.index.dtypes)}[".encode("ascii"))
+        for lvl_dtype in df.index.dtypes:
+            _feed_dtype(hasher, lvl_dtype)
+        hasher.update(b"];")
     else:
-        idx_dtype_str = str(df.index.dtype)
-    _update_length_prefixed(hasher, b"IDX_DTYPE", idx_dtype_str.encode("utf-8"))
+        _feed_dtype(hasher, df.index.dtype)
     _feed_scalar_value(hasher, df.index.names)
     for idx_val in df.index.tolist():
         _feed_scalar_value(hasher, idx_val)
@@ -755,8 +826,14 @@ def _extract_url_scheme(raw: str) -> str | None:
     return match.group(1).lower() if match is not None else None
 
 
-def _normalize_https_url(raw_url: str) -> str:
-    """Validate and normalize an HTTPS URL, rejecting embedded credentials."""
+def _normalize_https_url(
+    raw_url: str,
+) -> tuple[str, str, tuple[tuple[str, str], ...]]:
+    """Validate and normalize an HTTPS URL, stripping query strings from persisted IDs.
+
+    Returns ``(request_url, safe_source_id, sorted_query_pairs)`` where
+    ``safe_source_id`` excludes credentials, query strings, and fragments (CC-15).
+    """
     cleaned = raw_url.strip()
     try:
         parsed = urlsplit(cleaned)
@@ -770,8 +847,9 @@ def _normalize_https_url(raw_url: str) -> str:
         )
     if not parsed.hostname:
         raise ValidationError("API URL must include a hostname", argument="source")
-    for q_key, _ in parse_qsl(parsed.query, keep_blank_values=True):
-        if q_key.lower() in _FORBIDDEN_SECRET_KEYS:
+    query_pairs = parse_qsl(parsed.query, keep_blank_values=True)
+    for q_key, _ in query_pairs:
+        if _is_sensitive_key(q_key):
             raise ValidationError(
                 f"API URL query must not contain sensitive parameter '{q_key}'",
                 argument="source",
@@ -779,7 +857,9 @@ def _normalize_https_url(raw_url: str) -> str:
     netloc = parsed.hostname.lower()
     if parsed.port is not None:
         netloc = f"{netloc}:{parsed.port}"
-    return urlunsplit(("https", netloc, parsed.path, parsed.query, ""))
+    request_url = urlunsplit(("https", netloc, parsed.path, parsed.query, ""))
+    safe_source_id = urlunsplit(("https", netloc, parsed.path, "", ""))
+    return (request_url, safe_source_id, tuple(sorted(query_pairs)))
 
 
 def _validate_read_params(
@@ -806,7 +886,7 @@ def _validate_read_params(
                 "read_params keys must be strings",
                 argument="read_params",
             )
-        if key.lower() in _FORBIDDEN_SECRET_KEYS:
+        if _is_sensitive_key(key):
             raise ValidationError(
                 f"read_params must not contain sensitive key '{key}'",
                 argument="read_params",
@@ -830,7 +910,7 @@ def _resolve_api_source(
     token: str | None,
     source_digest: str | None,
 ) -> _ResolvedSource:
-    """Resolve and validate an HTTPS API source (T10-C2 Option 2A)."""
+    """Resolve and validate an HTTPS API source (T10-C2 Option 2A, CC-15)."""
     if scheme == "http":
         raise ConfigurationError(
             "Pipeline API sources must use HTTPS",
@@ -841,7 +921,7 @@ def _resolve_api_source(
             f"Unsupported URL scheme '{scheme}'",
             argument="source",
         )
-    normalized_url = _normalize_https_url(raw)
+    request_url, safe_source_id, query_pairs = _normalize_https_url(raw)
     if client is None:
         raise ValidationError(
             "client is required when source is an HTTPS URL",
@@ -850,19 +930,28 @@ def _resolve_api_source(
     if token is not None and (not isinstance(token, str) or not token.strip()):
         raise ValidationError("token must be a non-empty string", argument="token")
     if source_digest is not None:
-        clean_digest = _validate_non_empty_str(source_digest, argument="source_digest")
+        base_digest = _validate_non_empty_str(source_digest, argument="source_digest")
     elif cache is not None:
         raise ValidationError(
             "source_digest is required when caching an HTTPS API source",
             argument="source_digest",
         )
     else:
-        clean_digest = hashlib.sha256(normalized_url.encode("utf-8")).hexdigest()
+        base_digest = hashlib.sha256(safe_source_id.encode("utf-8")).hexdigest()
+    if query_pairs:
+        query_payload = json.dumps(
+            {"source_digest": base_digest, "query": list(query_pairs)},
+            separators=(",", ":"),
+            ensure_ascii=True,
+        )
+        clean_digest = hashlib.sha256(query_payload.encode("utf-8")).hexdigest()
+    else:
+        clean_digest = base_digest
     return _ResolvedSource(
         kind="api",
-        source_id=normalized_url,
+        source_id=safe_source_id,
         source_digest=clean_digest,
-        raw_path=normalized_url,
+        raw_path=request_url,
         dataframe=None,
     )
 
@@ -1112,36 +1201,107 @@ def _execute_step(
     return (next_df, succeeded, val_flag)
 
 
+def _require_strict_bool(value: object) -> bool:
+    """Validate that ``value`` is strictly a ``bool``."""
+    if not isinstance(value, bool):
+        raise ValueError("expected boolean metadata value")
+    return value
+
+
+def _require_non_negative_int(value: object) -> int:
+    """Validate that ``value`` is strictly a non-boolean integer ``>= 0``."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError("expected non-negative integer metadata value")
+    return value
+
+
+def _require_finite_float(value: object) -> float:
+    """Validate that ``value`` is a finite non-boolean number."""
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(float(value))
+    ):
+        raise ValueError("expected finite numeric metadata value")
+    return float(value)
+
+
+def _require_non_empty_meta_str(value: object) -> str:
+    """Validate that ``value`` is a non-empty string."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("expected non-empty string metadata value")
+    return value
+
+
+def _require_optional_meta_str(value: object) -> str | None:
+    """Validate that ``value`` is ``None`` or a string."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError("expected optional string metadata value")
+    return value
+
+
+def _parse_check_result_meta(item: object) -> CheckResult:
+    """Strictly validate and reconstruct one :class:`CheckResult` from cache metadata."""
+    if not isinstance(item, Mapping):
+        raise ValueError("check entry must be a mapping")
+    raw_rows = item["failing_rows"]
+    raw_msgs = item["messages"]
+    if not isinstance(raw_rows, list) or not isinstance(raw_msgs, list):
+        raise ValueError("check lists must be lists")
+    return CheckResult(
+        name=_require_non_empty_meta_str(item["name"]),
+        passed=_require_strict_bool(item["passed"]),
+        failing_rows=tuple(_require_non_negative_int(r) for r in raw_rows),
+        messages=tuple(_require_non_empty_meta_str(m) for m in raw_msgs),
+    )
+
+
 def _validation_report_from_dict(raw: object) -> ValidationReport | None:
-    """Reconstruct a :class:`ValidationReport` from cached JSON metadata."""
+    """Strictly reconstruct a :class:`ValidationReport` from cached JSON metadata."""
     if raw is None:
         return None
     if not isinstance(raw, Mapping):
         raise ValueError("validation metadata must be a mapping")
-    raw_checks = raw.get("checks")
+    raw_checks = raw["checks"]
     if not isinstance(raw_checks, list):
         raise ValueError("checks metadata must be a list")
-    checks = tuple(
-        CheckResult(
-            name=str(item["name"]),
-            passed=bool(item["passed"]),
-            failing_rows=tuple(int(r) for r in item["failing_rows"]),
-            messages=tuple(str(m) for m in item["messages"]),
-        )
-        for item in raw_checks
-    )
+    checks = tuple(_parse_check_result_meta(item) for item in raw_checks)
     raw_qs = raw.get("quality_score")
     qs: QualityScore | None = None
     if raw_qs is not None:
         if not isinstance(raw_qs, Mapping):
             raise ValueError("quality_score metadata must be a mapping")
         qs = QualityScore(
-            completeness=float(raw_qs["completeness"]),
-            consistency=float(raw_qs["consistency"]),
-            accuracy=float(raw_qs["accuracy"]),
-            overall=float(raw_qs["overall"]),
+            completeness=_require_finite_float(raw_qs["completeness"]),
+            consistency=_require_finite_float(raw_qs["consistency"]),
+            accuracy=_require_finite_float(raw_qs["accuracy"]),
+            overall=_require_finite_float(raw_qs["overall"]),
         )
-    return ValidationReport(ok=bool(raw["ok"]), checks=checks, quality_score=qs)
+    return ValidationReport(
+        ok=_require_strict_bool(raw["ok"]),
+        checks=checks,
+        quality_score=qs,
+    )
+
+
+def _parse_step_report_meta(item: object) -> StepReport:
+    """Strictly validate and reconstruct one :class:`StepReport` from cache metadata."""
+    if not isinstance(item, Mapping):
+        raise ValueError("step metadata must be a mapping")
+    status = item["status"]
+    if not isinstance(status, str) or status not in _VALID_STEP_STATUSES:
+        raise ValueError("invalid step status metadata")
+    return StepReport(
+        name=_require_non_empty_meta_str(item["name"]),
+        status=cast(StepStatus, status),
+        rows_in=_require_non_negative_int(item["rows_in"]),
+        rows_out=_require_non_negative_int(item["rows_out"]),
+        error_type=_require_optional_meta_str(item.get("error_type")),
+        error_message=_require_optional_meta_str(item.get("error_message")),
+        validation=_validation_report_from_dict(item.get("validation")),
+    )
 
 
 def _report_from_cache_metadata(
@@ -1151,46 +1311,39 @@ def _report_from_cache_metadata(
     expected_source: str,
     expected_fingerprint: str,
 ) -> PipelineReport | None:
-    """Reconstruct a cached :class:`PipelineReport` with ``cache_hit=True`` or ``None``."""
+    """Strictly validate and reconstruct a cached :class:`PipelineReport` or return ``None``."""
     try:
+        version = _require_non_empty_meta_str(metadata["pipeline_version"])
+        source = _require_non_empty_meta_str(metadata["source"])
+        fingerprint = _require_non_empty_meta_str(metadata["fingerprint"])
+        if (
+            version != expected_version
+            or source != expected_source
+            or fingerprint != expected_fingerprint
+        ):
+            raise ValueError("cached report identity does not match expected execution")
+
         raw_steps = metadata["steps"]
         if not isinstance(raw_steps, list):
             raise ValueError("steps metadata must be a list")
-        steps = tuple(
-            StepReport(
-                name=str(item["name"]),
-                status=cast(StepStatus, str(item["status"])),
-                rows_in=int(item["rows_in"]),
-                rows_out=int(item["rows_out"]),
-                error_type=(
-                    str(item["error_type"])
-                    if item.get("error_type") is not None
-                    else None
-                ),
-                error_message=(
-                    str(item["error_message"])
-                    if item.get("error_message") is not None
-                    else None
-                ),
-                validation=_validation_report_from_dict(item.get("validation")),
-            )
-            for item in raw_steps
-        )
+        steps = tuple(_parse_step_report_meta(item) for item in raw_steps)
+
         raw_val_ok = metadata.get("validation_ok")
-        val_ok = None if raw_val_ok is None else bool(raw_val_ok)
+        val_ok = None if raw_val_ok is None else _require_strict_bool(raw_val_ok)
         return PipelineReport(
-            pipeline_version=str(metadata.get("pipeline_version", expected_version)),
-            source=str(metadata.get("source", expected_source)),
-            fingerprint=str(metadata.get("fingerprint", expected_fingerprint)),
+            pipeline_version=version,
+            source=source,
+            fingerprint=fingerprint,
             cache_hit=True,
-            input_rows=cast(int, metadata["input_rows"]),
-            output_rows=cast(int, metadata["output_rows"]),
+            input_rows=_require_non_negative_int(metadata["input_rows"]),
+            output_rows=_require_non_negative_int(metadata["output_rows"]),
             steps=steps,
             validation_ok=val_ok,
         )
     except (KeyError, TypeError, ValueError):
         logger.warning(
-            "Malformed pipeline cache metadata for fingerprint '%s'; ignoring cache hit.",
+            "Malformed or mismatched pipeline cache metadata for fingerprint '%s'; "
+            "ignoring cache hit.",
             expected_fingerprint,
         )
         return None

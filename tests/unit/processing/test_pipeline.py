@@ -981,7 +981,7 @@ def test_pipeline_recovers_cleanly_from_malformed_cache_metadata(
     with caplog.at_level(logging.WARNING, logger="kadi.processing.pipeline"):
         second = pipe.run(df, cache=cache)
     assert second.report.cache_hit is False
-    assert "Malformed pipeline cache metadata" in caplog.text
+    assert "Malformed or mismatched pipeline cache metadata" in caplog.text
     assert isinstance(cache, object)
     # Confirm PipelineCachePort is a Protocol
     assert hasattr(PipelineCachePort, "__protocol_attrs__") or issubclass(
@@ -991,3 +991,178 @@ def test_pipeline_recovers_cleanly_from_malformed_cache_metadata(
         StepReport("clean.drop_duplicates", "succeeded", 1, 1).to_dict()["status"]
         == "succeeded"
     )
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-DA-44")
+def test_pipeline_categorical_dtype_categories_and_ordered_prevent_cache_collision() -> (
+    None
+):
+    """CategoricalDtype categories and ordered flag participate in the fingerprint."""
+    df_a = pd.DataFrame(
+        {
+            "crop": pd.Categorical(
+                ["maize"],
+                categories=["maize", "rice"],
+                ordered=True,
+            )
+        }
+    )
+    df_b = pd.DataFrame(
+        {
+            "crop": pd.Categorical(
+                ["maize"],
+                categories=["maize", "sorghum"],
+                ordered=False,
+            )
+        }
+    )
+    df_c = pd.DataFrame(
+        {
+            "crop": pd.Categorical(
+                ["maize"],
+                categories=["maize", "rice"],
+                ordered=False,
+            )
+        }
+    )
+    # CategoricalIndex with distinct categories must also not collide
+    idx_a = pd.CategoricalIndex(["a"], categories=["a", "b"], ordered=True)
+    idx_b = pd.CategoricalIndex(["a"], categories=["a", "c"], ordered=False)
+    df_idx_a = pd.DataFrame({"v": [1]}, index=idx_a)
+    df_idx_b = pd.DataFrame({"v": [1]}, index=idx_b)
+
+    pipe = Pipeline(steps=[])
+    cache = _InMemoryCachePort()
+
+    res_a = pipe.run(df_a, cache=cache)
+    res_b = pipe.run(df_b, cache=cache)
+    res_c = pipe.run(df_c, cache=cache)
+
+    assert res_a.report.cache_hit is False
+    assert res_b.report.cache_hit is False
+    assert res_c.report.cache_hit is False
+    assert (
+        len(
+            {
+                res_a.report.fingerprint,
+                res_b.report.fingerprint,
+                res_c.report.fingerprint,
+            }
+        )
+        == 3
+    )
+    assert list(res_b.data["crop"].cat.categories) == ["maize", "sorghum"]
+    assert res_b.data["crop"].cat.ordered is False
+
+    res_idx_a = pipe.run(df_idx_a)
+    res_idx_b = pipe.run(df_idx_b)
+    assert res_idx_a.report.fingerprint != res_idx_b.report.fingerprint
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-DA-44")
+@pytest.mark.requirement("CC-02")
+def test_pipeline_rejects_unsupported_custom_objects_without_repr_fallback() -> None:
+    """Arbitrary custom Python objects in a DataFrame source raise ValidationError."""
+
+    class _CustomOpaqueRecord:
+        def __init__(self, value: int) -> None:
+            self.value = value
+
+    df = pd.DataFrame({"obj": [_CustomOpaqueRecord(1)]})
+    pipe = Pipeline(steps=[])
+    with pytest.raises(ValidationError) as exc_info:
+        pipe.run(df)
+    assert exc_info.value.argument == "source"
+    assert "_CustomOpaqueRecord" in str(exc_info.value)
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-DA-41")
+@pytest.mark.requirement("FR-DA-44")
+def test_pipeline_strictly_validates_cached_report_identity_and_types(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Mismatched identity fields or wrongly typed cached metadata force recomputation."""
+    pipe = Pipeline(
+        steps=[
+            PipelineStep(
+                "validate",
+                "check_ranges",
+                {"bounds": {"price": (0.0, 500.0)}},
+                on_error="continue",
+            )
+        ]
+    )
+    df = pd.DataFrame({"price": [100.0]})
+    cache = _InMemoryCachePort()
+    first = pipe.run(df, cache=cache)
+    key_tuple = ("processing.pipeline", first.report.fingerprint, "2.0.0")
+    valid_meta = first.report.to_dict()
+
+    bad_variants: list[dict[str, object]] = [
+        {**valid_meta, "fingerprint": "0" * 64},
+        {**valid_meta, "source": "other.csv"},
+        {**valid_meta, "pipeline_version": "1.9.0"},
+        {**valid_meta, "validation_ok": "false"},
+        {**valid_meta, "input_rows": True},
+        {**valid_meta, "output_rows": -1},
+        {
+            **valid_meta,
+            "steps": [
+                {
+                    "name": "validate.check_ranges",
+                    "status": "unknown_status",
+                    "rows_in": 1,
+                    "rows_out": 1,
+                }
+            ],
+        },
+        {
+            **valid_meta,
+            "steps": [
+                {
+                    "name": "validate.check_ranges",
+                    "status": "succeeded",
+                    "rows_in": 1,
+                    "rows_out": 1,
+                    "validation": {"ok": "true", "checks": [], "quality_score": None},
+                }
+            ],
+        },
+    ]
+
+    for bad_meta in bad_variants:
+        cache.entries[key_tuple] = (first.data, bad_meta)
+        caplog.clear()
+        with caplog.at_level(logging.WARNING, logger="kadi.processing.pipeline"):
+            recomputed = pipe.run(df, cache=cache)
+        assert recomputed.report.cache_hit is False
+        assert "Malformed or mismatched pipeline cache metadata" in caplog.text
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-DA-44")
+@pytest.mark.requirement("CC-15")
+def test_pipeline_https_non_secret_query_excluded_from_report_source_but_distinguishes_cache() -> (
+    None
+):
+    """Safe URL query strings never appear in report.source yet produce distinct cache fingerprints."""
+    client = _StubHttpClient({"data": [{"Crop": "maize"}]})
+    pipe = Pipeline(steps=[PipelineStep("normalize", "snake_case_columns")])
+
+    res_bj = pipe.run(
+        "https://api.example.org/v1/prices?country=BJ",
+        client=client,
+        source_digest="v1",
+    )
+    res_tg = pipe.run(
+        "https://api.example.org/v1/prices?country=TG",
+        client=client,
+        source_digest="v1",
+    )
+    assert res_bj.report.source == "https://api.example.org/v1/prices"
+    assert res_tg.report.source == "https://api.example.org/v1/prices"
+    assert "country=" not in res_bj.report.source
+    assert res_bj.report.fingerprint != res_tg.report.fingerprint

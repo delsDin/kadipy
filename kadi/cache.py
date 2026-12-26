@@ -13,7 +13,7 @@ import json
 import logging
 import math
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -406,6 +406,80 @@ class CacheStore:
             expires_at_utc=expires_at,
         )
 
+    def _set_many(
+        self,
+        namespace: str,
+        entries: Sequence[tuple[str, CachePayload]],
+        *,
+        schema_version: str,
+        provenance: ProvenanceEntry,
+        ttl_s: float | None,
+    ) -> None:
+        """Atomically persist multiple entries in a single SQLite transaction."""
+        clean_ns = _validate_non_empty(namespace, argument="namespace")
+        clean_schema = _validate_non_empty(schema_version, argument="schema_version")
+        if ttl_s is not None and (
+            isinstance(ttl_s, bool) or not math.isfinite(ttl_s) or ttl_s <= 0.0
+        ):
+            raise ValidationError(
+                "must be None or a finite number > 0", argument="ttl_s"
+            )
+
+        prepared: list[tuple[str, PayloadKind, str, bytes]] = []
+        for raw_key, payload in entries:
+            clean_key = _validate_non_empty(raw_key, argument="key")
+            payload_kind, ser_format, raw_blob = _serialize_payload(payload)
+            prepared.append((clean_key, payload_kind, ser_format, raw_blob))
+
+        created_at = self._now_utc()
+        expires_at = (
+            created_at + timedelta(seconds=ttl_s) if ttl_s is not None else None
+        )
+        created_iso = created_at.isoformat()
+        expires_iso = expires_at.isoformat() if expires_at is not None else None
+
+        conn = self._ensure_connection()
+        try:
+            with conn:
+                conn.executemany(
+                    """
+                    INSERT OR REPLACE INTO kadi_cache_entries (
+                        namespace,
+                        cache_key,
+                        payload_kind,
+                        serialization_format,
+                        payload_blob,
+                        schema_version,
+                        provenance_source,
+                        provenance_simulated,
+                        provenance_fetched_at_utc,
+                        created_at_utc,
+                        expires_at_utc
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    [
+                        (
+                            clean_ns,
+                            clean_key,
+                            payload_kind,
+                            ser_format,
+                            sqlite3.Binary(raw_blob),
+                            clean_schema,
+                            provenance.source,
+                            int(provenance.simulated),
+                            provenance.fetched_at_utc.isoformat(),
+                            created_iso,
+                            expires_iso,
+                        )
+                        for clean_key, payload_kind, ser_format, raw_blob in prepared
+                    ],
+                )
+        except sqlite3.Error as exc:
+            raise SourceUnavailableError(
+                f"Failed to write to cache database '{self._db_path}'.",
+                source=str(self._db_path),
+            ) from exc
+
     def delete(self, namespace: str, key: str) -> bool:
         """Delete a single entry; return ``True`` if a row was removed."""
         clean_ns = _validate_non_empty(namespace, argument="namespace")
@@ -696,33 +770,13 @@ class CacheStorePipelineAdapter:
         data_key = f"{_PIPELINE_DATA_PREFIX}{clean_key}"
         meta_key = f"{_PIPELINE_META_PREFIX}{clean_key}"
 
-        self._store.set(
+        self._store._set_many(
             clean_ns,
-            meta_key,
-            clean_meta,
+            [(meta_key, clean_meta), (data_key, df)],
             schema_version=clean_schema,
             provenance=provenance,
             ttl_s=ttl_s,
         )
-        try:
-            self._store.set(
-                clean_ns,
-                data_key,
-                df,
-                schema_version=clean_schema,
-                provenance=provenance,
-                ttl_s=ttl_s,
-            )
-        except Exception:
-            try:
-                self._store.delete(clean_ns, meta_key)
-            except Exception:
-                logger.warning(
-                    "Failed to roll back companion metadata entry (%s/%s).",
-                    clean_ns,
-                    meta_key,
-                )
-            raise
 
     def _cleanup_pair(
         self,

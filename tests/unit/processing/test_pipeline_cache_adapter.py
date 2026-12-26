@@ -320,18 +320,11 @@ def test_cache_store_pipeline_adapter_validates_inputs_and_rolls_back_on_error(
         )
         assert store.stats().total_entries == 0
 
-        # Simulate write failure on the second store.set call (data:) -> meta: rolled back
-        real_set = store.set
-        call_count = 0
+        # Atomic write failure (e.g. SQLite error) leaves zero partial entries in DB
+        def _fail_set_many(*args: object, **kwargs: object) -> None:
+            raise SourceUnavailableError("disk full", source=str(tmp_path))
 
-        def _fail_second_set(*args: object, **kwargs: object) -> object:
-            nonlocal call_count
-            call_count += 1
-            if call_count == 2:
-                raise SourceUnavailableError("disk full", source=str(tmp_path))
-            return real_set(*args, **kwargs)  # type: ignore[arg-type]
-
-        monkeypatch.setattr(store, "set", _fail_second_set)
+        monkeypatch.setattr(store, "_set_many", _fail_set_many)
         with pytest.raises(SourceUnavailableError):
             adapter.set_dataframe(
                 "processing.pipeline",
@@ -344,6 +337,23 @@ def test_cache_store_pipeline_adapter_validates_inputs_and_rolls_back_on_error(
                 fetched_at_utc=ts,
                 ttl_s=None,
             )
+        assert store.stats().total_entries == 0
+
+        # Invalid ttl_s rejected atomically before writing any entry
+        monkeypatch.undo()
+        with pytest.raises(ValidationError) as exc_ttl:
+            adapter.set_dataframe(
+                "processing.pipeline",
+                "k-bad-ttl",
+                df,
+                {"input_rows": 1},
+                schema_version="2.0.0",
+                source="s",
+                simulated=False,
+                fetched_at_utc=ts,
+                ttl_s=-5.0,
+            )
+        assert exc_ttl.value.argument == "ttl_s"
         assert store.stats().total_entries == 0
 
 

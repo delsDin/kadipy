@@ -184,30 +184,60 @@ def test_pipeline_rejects_non_https_embedded_creds_and_never_leaks_token(
         )
     assert exc_creds.value.argument == "source"
 
-    # Secret key in URL query string is rejected
-    with pytest.raises(ValidationError) as exc_q:
-        pipe.run(
-            f"https://api.example.org/prices?token={secret_sentinel}",
-            client=client,
-        )
-    assert exc_q.value.argument == "source"
+    # Secret key variants in URL query string are rejected
+    for sensitive_param in (
+        "token",
+        "access_token",
+        "refresh_token",
+        "client_secret",
+        "x-api-key",
+        "X-Amz-Signature",
+        "sig",
+        "aws_access_key_id",
+        "credential",
+    ):
+        with pytest.raises(ValidationError) as exc_q:
+            pipe.run(
+                f"https://api.example.org/prices?{sensitive_param}={secret_sentinel}",
+                client=client,
+            )
+        assert exc_q.value.argument == "source"
 
-    # Secret key in read_params is rejected
-    with pytest.raises(ValidationError) as exc_rp:
-        pipe.run(
-            "https://api.example.org/prices",
-            client=client,
-            read_params={"params": {"api_key": secret_sentinel}},
-        )
-    assert exc_rp.value.argument == "read_params"
+    # Secret key variants in read_params (including nested inside lists/tuples) are rejected
+    for bad_read_params in (
+        {"params": {"api_key": secret_sentinel}},
+        {"params": {"access_token": secret_sentinel}},
+        {"params": {"client_secret": secret_sentinel}},
+        {"params": {"x-api-key": secret_sentinel}},
+        {"params": {"nested": [{"refresh_token": secret_sentinel}]}},
+        {"params": {"nested": ({"X-Amz-Signature": secret_sentinel},)}},
+    ):
+        with pytest.raises(ValidationError) as exc_rp:
+            pipe.run(
+                "https://api.example.org/prices",
+                client=client,
+                read_params=bad_read_params,
+            )
+        assert exc_rp.value.argument == "read_params"
 
-    # Valid HTTPS execution with token and SQLite cache: token must not leak anywhere
+    # fingerprint() also rejects sensitive keys nested inside lists/tuples
+    with pytest.raises(ValidationError) as exc_fp_nested:
+        pipe.fingerprint(
+            source_id="https://api.example.org/prices",
+            source_digest="v1",
+            read_params={"items": [{"client_secret": secret_sentinel}]},
+        )
+    assert exc_fp_nested.value.argument == "read_params"
+
+    # Valid HTTPS execution with non-secret query + token + SQLite cache:
+    # neither token nor query string values leak into report, SQLite provenance, or logs
     db_path = tmp_path / "pipeline_sec.db"
+    query_val = "BENIN_INTERNAL_QUERY_TAG"
     with CacheStore(db_path) as store:
         adapter = CacheStorePipelineAdapter(store)
         with caplog.at_level(logging.DEBUG, logger="kadi"):
             result = pipe.run(
-                "https://api.example.org/prices",
+                f"https://api.example.org/prices?region={query_val}",
                 client=client,
                 token=secret_sentinel,
                 cache=adapter,
@@ -215,7 +245,7 @@ def test_pipeline_rejects_non_https_embedded_creds_and_never_leaks_token(
                 source_digest="digest-v1",
             )
             hit = pipe.run(
-                "https://api.example.org/prices",
+                f"https://api.example.org/prices?region={query_val}",
                 client=client,
                 token=secret_sentinel,
                 cache=adapter,
@@ -224,12 +254,15 @@ def test_pipeline_rejects_non_https_embedded_creds_and_never_leaks_token(
             )
 
     assert hit.report.cache_hit is True
+    assert result.report.source == "https://api.example.org/prices"
+    assert query_val not in result.report.source
+    assert query_val not in json.dumps(result.report.to_dict())
     assert secret_sentinel not in result.report.fingerprint
     assert secret_sentinel not in json.dumps(result.report.to_dict())
     assert secret_sentinel not in json.dumps(hit.report.to_dict())
     assert secret_sentinel not in caplog.text
 
-    # Inspect raw SQLite database bytes to confirm secret never persisted on disk
+    # Inspect raw SQLite database bytes to confirm neither token nor URL query persisted
     with contextlib.closing(sqlite3.connect(db_path)) as conn:
         rows = conn.execute("SELECT * FROM kadi_cache_entries").fetchall()
         assert len(rows) == 2
@@ -237,8 +270,10 @@ def test_pipeline_rejects_non_https_embedded_creds_and_never_leaks_token(
             for field_val in row:
                 if isinstance(field_val, bytes):
                     assert secret_sentinel.encode("utf-8") not in field_val
+                    assert query_val.encode("utf-8") not in field_val
                 elif field_val is not None:
                     assert secret_sentinel not in str(field_val)
+                    assert query_val not in str(field_val)
 
 
 @pytest.mark.security
