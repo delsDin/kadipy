@@ -1,4 +1,4 @@
-# Matrice T11 : migration des API et correspondance des 151 tests `tests/test_kidas/`
+# Matrice T11 : migration des API et correspondance des 27 fichiers (151 tests) de `tests/test_kidas/`
 
 | Champ | Valeur |
 |---|---|
@@ -25,7 +25,7 @@
 | `Cache`, `DataCache` | Remplacé | `kadi.cache.CacheStore`, `CacheStorePipelineAdapter` | Stockage SQLite unique (`D-CACHE-01`), TTL par appel, version de schéma, écriture atomique, zéro `pickle`, aucune lecture de `kidas_cache.db`. |
 | `load_clean`, `load_and_clean` | Retiré (`ADR-0004`) | Composition explicite de `kadi.processing.Pipeline` ou appels `kadi.io` + `kadi.processing` | Aucun alias global caché. |
 
-## 2. Correspondance des 25 fichiers / 151 tests de `tests/test_kidas/`
+## 2. Correspondance des 27 fichiers supprimés (25 fichiers `test_*.py` + 2 supports, 151 tests)
 
 Légende des décisions :
 - **Conserver (couvert v2)** : comportement contractuel préservé et déjà prouvé par un test v2 existant (ou renforcé en T11).
@@ -35,12 +35,13 @@ Légende des décisions :
 
 | Fichier legacy (`tests/test_kidas/`) | Nb tests | Décision | Preuve v2 / justification |
 |---|---:|---|---|
-| `conftest.py` | 0 | Retirer (ADR-0004) | Fixture autouse substituant `kadi.kidas.pipeline.Cache` ; inutile car `kadi.cache.CacheStore` ne touche jamais `HOME` sans chemin explicite (`tests/security/test_core_security.py`). |
+| `__init__.py` (support) | 0 | Retirer (ADR-0004) | Marqueur de package de la suite legacy `tests/test_kidas/`. |
+| `conftest.py` (support) | 0 | Retirer (ADR-0004) | Fixture autouse substituant `kadi.kidas.pipeline.Cache` ; inutile car `kadi.cache.CacheStore` ne touche jamais `HOME` sans chemin explicite (`tests/security/test_core_security.py`). |
 | `test_csv_source.py` | 16 | Conserver (14) / Retirer (2) | 14 comportements `ping`/`info`/encodage/séparateur/lecture/écriture couverts par `tests/unit/io/test_csv.py` et `test_dispatch.py` ; 2 tests v1 retirés (`CSVDataSource` warning, attribut mutable `_last_read`). |
 | `test_sources.py` | 29 | Conserver (18) / Remplacer (8) / Retirer (3) | Excel (7 couverts par `test_excel.py` + `test_dispatch.py`, `test_unmerge_forward_fill` retiré car `ffill` global interdit en v2), JSON (7 couverts par `test_json.py` + `test_dispatch.py`), API (5 couverts par `test_api.py` + `test_http.py`, `APIDataSource` warning retiré), Cache (8 remplacés par `tests/unit/test_cache_v2.py` + `test_pipeline_cache_adapter.py`, historique v1 retiré). |
 | `test_netcdf_source.py` | 5 | Conserver (3) / Remplacer (1) / Retirer (1) | `info`/dimensions, écriture et erreurs couverts par `test_netcdf.py` + `test_dispatch.py` ; emprise Bénin implicite remplacée par bornes explicites `lat_bounds`/`lon_bounds` (`test_netcdf.py`) ; alias déprécié retiré (`ADR-0004`). |
 | `test_optional_netcdf.py` | 1 | Conserver | Couvert par `tests/security/io/test_netcdf_security.py` (blocage isolé `xarray`/`netCDF4` via `sys.meta_path`). |
-| `test_processing.py` | 53 | Conserver (33) / Remplacer (13) / Différer (4) / Retirer (3) | `Cleaner` (15) couverts par `tests/unit/processing/test_clean.py` ; `Validator` (15) couverts par `test_validate.py` ; `Normalizer` (6 couverts par `test_normalize.py`, 4 tests de dictionnaires intégrés `std_crops`/`std_markets`/`mappings` différés par `G4`/`DE-3`) ; `Pipeline` (10 couverts/remplacés par `test_pipeline.py` + `test_uc7_pipeline_cache.py`, 3 tests spécifiques clé 16 caractères / raccourcis fluides v1 retirés par `ADR-0004`). |
+| `test_processing.py` | 61 | Conserver (37) / Remplacer (17) / Différer (4) / Retirer (3) | `TestCleaner` (15) couverts par `tests/unit/processing/test_clean.py` ; `TestValidator` (16) couverts par `test_validate.py` ; `TestNormalizer` (10 : 6 couverts par `test_normalize.py`, 4 tests de dictionnaires intégrés `std_crops`/`std_markets`/`mappings` différés par `G4`/`DE-3`) ; `TestPipeline` (20 : 17 couverts/remplacés par `test_pipeline.py` + `test_uc7_pipeline_cache.py`, 3 tests spécifiques clé 16 caractères / raccourcis fluides v1 retirés par `ADR-0004`). |
 | `test_issue_65.py` | 1 | Conserver | Restitution du rapport depuis le cache et distinction des étapes couvertes par `test_uc7_pipeline_cache.py` et `test_pipeline.py`. |
 | `test_issue_177.py` | 3 | Conserver | Conservation des valeurs manquantes par `drop_outliers` (`iqr`, `zscore`, `mad`) couverte par `tests/unit/processing/test_clean.py`. |
 | `test_issue_179.py` | 1 | Conserver | Marchés vides / manquants sans coordonnées couverts par `tests/unit/processing/test_normalize.py`. |
@@ -60,5 +61,5 @@ Légende des décisions :
 | `test_pipeline_excel_cache.py` | 1 | Conserver | Séparation des clés de cache par feuille Excel couverte par `tests/integrations/io_processing/test_uc7_pipeline_cache.py::test_uc7_multisheet_excel_does_not_collide_in_cache`. |
 | `test_pipeline_normalization_report.py` | 1 | Remplacer | Rapports immuables par exécution dans `PipelineReport.steps` (`test_pipeline.py`). |
 | `test_pipeline_normalization_routes.py` | 4 | Remplacer (2) / Retirer (2) | Routage allowlisté vers `normalize` couvert par `test_pipeline.py` ; noms legacy `norm_cols` et routes non nommées retirés (`ADR-0004`). |
-| `test_pipeline_validation.py` | 10 | Conserver (7) / Remplacer (2) / Retirer (1) | Exécution de toutes les fonctions `validate` (`check_schema`, `check_ranges`, `check_coordinates`, `check_unique`, `check_reference`, `score`, `validate`) et rejet des paramètres non nommés couverts par `test_pipeline.py` ; alias legacy `check_fk` retiré (`ADR-0004`). |
-| **Total** | **151** | **Couverture complète auditée** | **Aucun comportement contractuel v2 perdu ; scénarios UC-1, UC-7 et UC-10 vérifiés de bout en bout dans `tests/integrations/io_processing/`.** |
+| `test_pipeline_validation.py` | 9 | Conserver (6) / Remplacer (2) / Retirer (1) | Exécution de toutes les fonctions `validate` (`check_schema`, `check_ranges`, `check_coordinates`, `check_unique`, `check_reference`, `score`, `validate`) et rejet des paramètres non nommés couverts par `test_pipeline.py` ; alias legacy `check_fk` retiré (`ADR-0004`). |
+| **Total (27 fichiers : 25 tests + 2 supports)** | **151** | **Couverture complète auditée** | **Somme vérifiée sur baseline (`ab6637f`) = 151 tests. Aucun comportement contractuel v2 perdu ; scénarios UC-1, UC-7 et UC-10 vérifiés de bout en bout dans `tests/integrations/io_processing/`.** |

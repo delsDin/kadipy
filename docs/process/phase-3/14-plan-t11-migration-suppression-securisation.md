@@ -11,10 +11,10 @@
 | Branche de travail proposée | `refactor/phase3-t11-legacy-retirement` |
 | Baseline examinée | `refactor/v2.0.0`, commit `ab6637fcb85f1ea5ea6650f09a4943df2505bde8` (`ab6637f`, PR #342 fusionnée) |
 | Environnement | `.kadi_venv` (Python 3.14.4, pandas 3.1.2 verrouillé) |
-| Statut du plan | Implémentation locale validée sur `refactor/phase3-t11-legacy-retirement` (en attente d'approbation de commit, push et PR) |
+| Statut du plan | PR #343 ouverte sur `refactor/phase3-t11-legacy-retirement` (CI bloquante verte sur `63d668a` ; correctifs de revue appliqués) |
 | Références normatives | ADR-0003, ADR-0004, ADR-0008, `processing-contracts.md`, `io-contracts.md`, `module-migration-registry.json` |
 
-> **Suivi d'exécution :** les décisions `T11-G2` (Option 2A : report `WeatherSession`/`MarketSession` aux Phases 4/5), `T11-G3` (Option 3B : préservation de `kadi/exceptions.py`), `T11-G4`/`G5`/`G6` (préservation `kadi/_legacy/`, `kadi/_sources/`, données utilisateur), `T11-G7` (Option 4A : `retired_paths` CI) et Option 5A (retrait navigation `mkdocs.yml` + bandeaux d'archive) ont été ratifiées par le mainteneur le 2026-12-26. L'implémentation et les vérifications locales (incluant build wheel/sdist et installation isolée) sont vertes ; la PR et la CI GitHub restent en attente d'approbation.
+> **Suivi d'exécution :** les décisions `T11-G2` (Option 2A : report `WeatherSession`/`MarketSession` aux Phases 4/5), `T11-G3` (Option 3B : préservation de `kadi/exceptions.py`), `T11-G4`/`G5`/`G6` (préservation `kadi/_legacy/`, `kadi/_sources/`, données utilisateur), `T11-G7` (Option 4A : `retired_paths` CI) et Option 5A (retrait navigation `mkdocs.yml` + bandeaux d'archive) ont été ratifiées par le mainteneur le 2026-12-26. La PR #343 a été ouverte (`63d668a`, contrôles CI bloquants verts sur Python 3.12/3.13/3.14 et extra `.xls` ; 2 timeouts réseau non bloquants consignés en §17). Les correctifs de revue P1/P2 (durcissement du scanner AST contre `__import__`, `importlib.import_module` et `numpy.load(allow_pickle=...)` non littéral, réconciliation exacte des 27 fichiers / 151 tests et élimination du faux positif CodeQL dans `test_ci_quality_scope.py`) sont appliqués sur la PR #343.
 
 ---
 
@@ -640,8 +640,8 @@ T11 ne peut être déclaré terminé que si tous les points applicables sont dé
 - [x] `kadi/_sources/`, `kadi/_legacy/` et les domaines météo/marché n'ont pas été supprimés par effet de bord.
 - [x] `G4` / `DE-3` et `QU-5` conservent leur statut réel ; aucune promotion prématurée de `kadi.processing` n'a été faite.
 - [x] `tests/reference/` et ses oracles gelés sont intacts.
-- [ ] Les matrices Python 3.12, 3.13 et 3.14 ainsi que les contrôles bloquants CI sont terminés avec succès (en attente de push et ouverture de la PR T11).
-- [ ] La revue du mainteneur est approuvée et le rapport de clôture est renseigné.
+- [x] Les matrices Python 3.12, 3.13 et 3.14 ainsi que les contrôles bloquants CI sont terminés avec succès (vérifié sur `63d668a` de la PR #343, à reconfirmer sur le commit correctif).
+- [ ] La revue du mainteneur est approuvée et le rapport de clôture est renseigné (revue incrémentale en attente sur la PR #343).
 
 ## 14. Livrables attendus
 
@@ -686,33 +686,32 @@ Le statut final de T11 doit distinguer explicitement le retrait réussi de `kadi
 
 ---
 
-## 17. Fiche de clôture T11 (résultats locaux vérifiés ; CI GitHub en attente de PR)
+## 17. Fiche de clôture T11 (PR #343 ouverte ; CI vérifiée sur `63d668a` et correctifs de revue appliqués)
 
 | Élément | Résultat observé |
 |---|---|
 | SHA de départ `refactor/v2.0.0` | `ab6637fcb85f1ea5ea6650f09a4943df2505bde8` (`ab6637f`, PR #342) |
 | Branche T11 | `refactor/phase3-t11-legacy-retirement` |
-| SHA final de la branche | En attente de commit et push |
-| PR T11 | En attente d'ouverture vers `refactor/v2.0.0` |
-| Commit de fusion | En attente de fusion |
-| Inventaire et matrice ancien-vers-nouveau | Publiés dans `docs/audit/phase-3/t11-legacy-retirement-audit.md` et `docs/audit/phase-3/t11-api-migration-matrix.md` |
+| SHA vérifié en CI (initial) | `63d668a2b33988948dbe2dbd1f9381e2b5eaafc4` (`63d668a`) |
+| PR T11 | [#343](https://github.com/delsDin/kadipy/pull/343) (`refactor/phase3-t11-legacy-retirement` -> `refactor/v2.0.0`, ouverte) |
+| Commit de fusion | En attente de revue incrémentale et fusion |
+| Inventaire et matrice ancien-vers-nouveau | Publiés dans `docs/audit/phase-3/t11-legacy-retirement-audit.md` et `docs/audit/phase-3/t11-api-migration-matrix.md` (comptages réconciliés : 27 fichiers = 25 `test_*.py` + 2 supports, 151 tests exacts) |
 | Consommateurs Kidas migrés | `kadi/__init__.py` nettoyé (seul consommateur actif hors `kadi/kidas/`) ; zéro import dans `weather`, `market`, `_sources`, `_legacy`, `io`, `processing`, `scripts` |
 | Package `kadi.kidas` supprimé | Oui (14 fichiers supprimés, `find_spec("kadi.kidas") is None`, `ModuleNotFoundError`) |
-| Tests `tests/test_kidas` remplacés/supprimés | Oui (25 fichiers / 151 tests audités individuellement dans la matrice, remplacés par suites v2 + UC-1/UC-7/UC-10 hors ligne) |
+| Tests `tests/test_kidas` remplacés/supprimés | Oui (27 fichiers : 25 fichiers de tests / 151 tests + `conftest.py` et `__init__.py`, audités individuellement dans la matrice et remplacés par suites v2 + UC-1/UC-7/UC-10 hors ligne) |
 | Surface publique racine approuvée | `Weather`, `Market`, 14 fonctions I/O v2 ; symboles et alias Kidas retirés ; `WeatherSession`/`MarketSession` reportés aux Phases 4/5 (Option 2A) |
-| Scanner AST global | `tests/security/test_deserialization_security.py` : 16 tests (scan de 43 fichiers `kadi/**/*.py`, cas positifs aliasés et cas négatifs) passés |
+| Scanner AST global | `tests/security/test_deserialization_security.py` : 23 tests (scan de 43 fichiers `kadi/**/*.py`, imports statiques/aliasés, imports dynamiques `__import__`/`importlib.import_module`, `numpy.load` avec `allow_pickle` non littéral ou `**kwargs`, cas négatifs) passés |
 | Absence de pickle dans le code de production | Vérifiée par scanner AST + `git grep` sur `kadi/` (0 usage exécutable) |
-| Registre et détecteur CI | `kadi.kidas` retiré des modules actifs, bloc `retired_paths` ajouté dans `module-migration-registry.json` et `scripts/ci_detect_quality_scope.py`, 18/18 tests `test_ci_quality_scope.py` passés |
-| Mypy / Ruff / import-linter | `ruff check`, `ruff format --check` (28 fichiers), `mypy` (13 fichiers), `lint-imports` (5/5 contrats, 43 fichiers, 85 dépendances), `uv lock --check` (93 paquets) : 0 erreur |
-| Tests locaux Python 3.14.4 | Suite complète : `1011 passed, 1 skipped (xlrd absent), 4 deselected (-m integration)`, couverture globale `kadi/` : **87 %** ; doctests : `44 passed` |
-| Tests Python 3.12 / 3.13 / 3.14 (CI) | En attente d'exécution sur la PR T11 |
-| Tests d'intégration | Hors ligne `tests/integrations/io_processing/` : `5 passed` (UC-1, UC-7, UC-10) ; marqueur `-m integration` collecte 4/9 tests (réseau météo uniquement) |
+| Registre et détecteur CI | `kadi.kidas` retiré des modules actifs, bloc `retired_paths` ajouté dans `module-migration-registry.json` et `scripts/ci_detect_quality_scope.py`, 18/18 tests `test_ci_quality_scope.py` passés (faux positif CodeQL résolu par assertion d'ensemble exacte) |
+| Mypy / Ruff / import-linter | `ruff check`, `ruff format --check`, `mypy`, `lint-imports` (5/5 contrats, 43 fichiers, 85 dépendances), `uv lock --check` (93 paquets) : 0 erreur |
+| Tests Python 3.12 / 3.13 / 3.14 (CI sur `63d668a`) | Python 3.12, 3.13 et 3.14 : `1011 passed, 1 skipped (xlrd absent), 4 deselected` ; couverture globale `86,98 %` ; extra Excel `.xls` réussi ; Gitleaks, Import contracts et Quality Gate réussis |
+| Tests d'intégration | Hors ligne `tests/integrations/io_processing/` : `5 passed` (UC-1, UC-7, UC-10). Réserve réseau non bloquante (`continue-on-error: true` sur `63d668a`) : 2 timeouts dans `tests/integrations/test_weather_integration.py` (`test_phenology_and_hydrology_integration` et `test_risk_indicators_integration`) |
 | Wheel / sdist | `uv build` : `kadipy-2.0.0.dev0-py3-none-any.whl` (50 entrées, 0 `kidas`) et `kadipy-2.0.0.dev0.tar.gz` (72 entrées, 0 `kadi/kidas`) ; installation isolée vérifiée (`ISOLATED_WHEEL_INSTALL_OK`) |
 | `kadi/_legacy` et `kadi.exceptions` | Préservés intacts en T11 (Options 3B et T11-G4) pour les domaines non migrés ; retrait coordonné planifié en Phases 4/5 |
 | `kadi/_sources` | Strictement préservé pour `kadi.weather` et `kadi.market` |
 | `G4` / `DE-3` et `QU-5` | Restent `open` (`kadi/processing` conservé à `in_progress`, `crops.py` absent) |
 | Références gelées | `tests/reference/` strictement intact (`git diff tests/reference/` vide) |
-| Réserves restantes | `kadi/_legacy`, `kadi.exceptions`, `WeatherSession`/`MarketSession` (Phases 4/5) ; `G4`/`DE-3` et `QU-5` ; CI multi-Python à exécuter sur PR |
-| Approbation du mainteneur | Décisions T11 ratifiées le 2026-12-26 ; approbation commit/push/PR en attente |
+| Réserves restantes | `kadi/_legacy`, `kadi.exceptions`, `WeatherSession`/`MarketSession` (Phases 4/5) ; `G4`/`DE-3` et `QU-5` ; 2 timeouts réseau non bloquants CHIRPS/météo ; re-vérification CI sur le commit correctif |
+| Approbation du mainteneur | Décisions T11 ratifiées le 2026-12-26 ; revue incrémentale et fusion PR #343 à statuer |
 
 **T11 ne sera déclaré clôturé qu'après vérification des critères de la section 13, revue du diff de suppression, validation des contrôles bloquants CI et approbation du mainteneur.**

@@ -50,7 +50,7 @@ La recherche statique sur `pickle`, `shelve`, `marshal`, `dill`, `cloudpickle`, 
 
 ### 2.3 Suite de tests (`tests/`)
 
-- `tests/test_kidas/` : 25 fichiers, **151 tests** collectés, tous dédiés à `kadi.kidas` (classés individuellement dans `t11-api-migration-matrix.md`).
+- `tests/test_kidas/` : **27 fichiers** (25 fichiers de tests `test_*.py` collectant **151 tests** + 2 fichiers de support `conftest.py` et `__init__.py`), tous dédiés à `kadi.kidas` (classés individuellement dans `t11-api-migration-matrix.md`).
 - `tests/test_root_api.py` : vérifiait les 5 exports racine Kidas et 3 alias dépréciés Kidas (`DataCleaner`, `DataValidator`, `DataNormalizer`) ; mis à jour pour vérifier leur absence (`AttributeError`) et les exports v2 retenus.
 - `tests/test_ci_quality_scope.py` : scénario 7 utilisait `kadi/kidas/cache.py` ; mis à jour avec des tests explicites pour `retired_paths` (suppression, renommage et réintroduction interdite).
 - `tests/security/` : listes d'imports interdits mentionnant `'kadi.kidas'` conservées et complétées par la preuve que `import kadi.kidas` lève `ModuleNotFoundError` et que `importlib.util.find_spec("kadi.kidas")` retourne `None`.

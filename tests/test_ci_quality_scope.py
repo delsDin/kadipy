@@ -211,9 +211,12 @@ def test_retired_path_deletion_triggers_v2_replacement_checks() -> None:
     result = compute_scope(changes, reg)
 
     assert result.detected_modules == ()
-    assert "kadi.io" in result.impacted_modules
-    assert "kadi.processing" in result.impacted_modules
-    assert "kadi.core" in result.impacted_modules
+    assert set(result.impacted_modules) == {
+        "kadi.core",
+        "kadi.io",
+        "kadi.processing",
+        "kadi.root",
+    }
     assert result.run_ruff is True
     assert result.run_mypy is True
     assert result.run_tests is True
