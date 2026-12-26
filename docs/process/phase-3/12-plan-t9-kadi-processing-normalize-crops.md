@@ -815,7 +815,7 @@ Bilan local relevé sur `feat/processing-normalize` (`.kadi_venv`, Python 3.14.4
 | Contrôle | Résultat | Référence / preuve |
 |---|---|---|
 | SHA d'entrée de T9 | `98d94f8db028e78f78e7c8a76244e90015d9f673` | Merge PR #339 sur `refactor/v2.0.0` |
-| SHA final de la PR | `99cd5d3fe9eac29029c05f37eae2be52efa4254e` (code/tests validés en CI ; mise à jour documentaire finale de ce bilan en suivi) | Branche `feat/processing-normalize`, PR #340 |
+| SHA de validation du code | `99cd5d3fe9eac29029c05f37eae2be52efa4254e` | Branche `feat/processing-normalize`, PR #340 (aucun changement de code ni de tests après ce commit) |
 | `uv lock --check` | Réussi (`Resolved 93 packages`) | `uv.lock` et `pyproject.toml` inchangés |
 | `lint-imports` | Réussi (`5 kept, 0 broken`) | `55 files, 111 dependencies` |
 | Ruff lint / format | Réussi (0 erreur, 15 fichiers conformes) | `kadi/processing`, `tests/*/processing` |
