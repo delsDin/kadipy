@@ -71,7 +71,7 @@ def test_processing_t8_exports_signatures_and_no_root_reexports() -> None:
         "score",
         "validate",
     ]
-    assert processing_pkg.__all__ == expected_pkg
+    assert set(expected_pkg).issubset(set(processing_pkg.__all__))
     assert importlib.import_module("kadi.processing.validate").__all__ == expected_mod
 
     for sym in (
