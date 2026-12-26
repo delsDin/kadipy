@@ -11,10 +11,10 @@
 | Branche de travail proposée | `refactor/phase3-t11-legacy-retirement` |
 | Baseline examinée | `refactor/v2.0.0`, commit `ab6637fcb85f1ea5ea6650f09a4943df2505bde8` (`ab6637f`, PR #342 fusionnée) |
 | Environnement | `.kadi_venv` (Python 3.14.4, pandas 3.1.2 verrouillé) |
-| Statut du plan | PR #343 ouverte et prête pour approbation de fusion (`1490cf0` : CI bloquante verte sur Python 3.12/3.13/3.14, 0 P1 restant) |
+| Statut du plan | Fusionné dans `refactor/v2.0.0` (PR #343, commit `3f9718c5963a15761b7ff6ecb46b41f3ac9eeb2b`) |
 | Références normatives | ADR-0003, ADR-0004, ADR-0008, `processing-contracts.md`, `io-contracts.md`, `module-migration-registry.json` |
 
-> **Suivi d'exécution :** les décisions `T11-G2` (Option 2A : report `WeatherSession`/`MarketSession` aux Phases 4/5), `T11-G3` (Option 3B : préservation de `kadi/exceptions.py`), `T11-G4`/`G5`/`G6` (préservation `kadi/_legacy/`, `kadi/_sources/`, données utilisateur), `T11-G7` (Option 4A : `retired_paths` CI) et Option 5A (retrait navigation `mkdocs.yml` + bandeaux d'archive) ont été ratifiées par le mainteneur le 2026-12-26. La PR #343 a été validée sur le SHA de code `1490cf0` : 117 tests du scanner AST (0 P1 restant), matrices Python 3.12, 3.13 et 3.14 toutes réussies (`1112 passed, 1 skipped, 4 deselected`, couverture `86,98 %`), `Quality` et `Secrets Scan` réussis, et workflow d'intégration réseau réel (`continue-on-error: true`) terminé (confirmé par le mainteneur). Le présent commit documentaire synchronise uniquement la fiche de clôture T11 sans modifier aucun fichier de code ou de test.
+> **Suivi d'exécution :** les décisions `T11-G2` (Option 2A : report `WeatherSession`/`MarketSession` aux Phases 4/5), `T11-G3` (Option 3B : préservation de `kadi/exceptions.py`), `T11-G4`/`G5`/`G6` (préservation `kadi/_legacy/`, `kadi/_sources/`, données utilisateur), `T11-G7` (Option 4A : `retired_paths` CI) et Option 5A (retrait navigation `mkdocs.yml` + bandeaux d'archive) ont été ratifiées par le mainteneur le 2026-12-26. La PR #343 a été approuvée et fusionnée dans `refactor/v2.0.0` au SHA `3f9718c5963a15761b7ff6ecb46b41f3ac9eeb2b` (`3f9718c`). Sur le SHA final de la PR (`31f67dc`, SHA de code/tests `1490cf0`), les contrôles CI bloquants sont tous au vert : 117 tests du scanner AST (0 P1 restant), matrices Python 3.12, 3.13 et 3.14 toutes réussies (`1112 passed, 1 skipped, 4 deselected`, couverture globale `86,98 %`), `Excel optional extra`, `Import Contracts`, `Detect quality scope`, `Mypy targeted`, `Ruff targeted`, `Tests targeted`, `Quality Gate` et `Gitleaks`. Le job d'intégration réseau réel (`continue-on-error: true`, non bloquant) s'est terminé avec une conclusion GitHub `success`, mais sa sortie `pytest` réelle dans les logs CI est `2 failed, 2 passed, 5 deselected` (échecs sur `test_phenology_and_hydrology_integration` et `test_risk_indicators_integration` causés par des expirations de délai et des réponses `HTTP 403` externes CHIRPS). Les réserves hors T11 (`kadi/_legacy/`, `kadi.exceptions`, `WeatherSession`/`MarketSession`, `G4`/`DE-3`, `QU-5`, `kadi.processing` à `in_progress`) restent explicitement ouvertes.
 
 ---
 
@@ -640,8 +640,8 @@ T11 ne peut être déclaré terminé que si tous les points applicables sont dé
 - [x] `kadi/_sources/`, `kadi/_legacy/` et les domaines météo/marché n'ont pas été supprimés par effet de bord.
 - [x] `G4` / `DE-3` et `QU-5` conservent leur statut réel ; aucune promotion prématurée de `kadi.processing` n'a été faite.
 - [x] `tests/reference/` et ses oracles gelés sont intacts.
-- [x] Les matrices Python 3.12, 3.13 et 3.14 ainsi que les contrôles bloquants CI sont terminés avec succès (vérifié sur `1490cf0` : `1112 passed, 1 skipped, 4 deselected` sur les 3 matrices, couverture `86,98 %`, `Quality` et `Secrets Scan` réussis).
-- [ ] La revue du mainteneur est approuvée et le rapport de clôture est renseigné (revue incrémentale en attente sur la PR #343).
+- [x] Les matrices Python 3.12, 3.13 et 3.14 ainsi que les contrôles bloquants CI sont terminés avec succès (vérifié sur `1490cf0` et `31f67dc` : `1112 passed, 1 skipped, 4 deselected` sur les 3 matrices, couverture `86,98 %`, `Excel optional extra`, `Quality` et `Secrets Scan` réussis ; job réseau réel `continue-on-error: true` rapporté séparément avec `2 failed, 2 passed, 5 deselected` dus aux timeouts et `HTTP 403` externes CHIRPS).
+- [x] La revue du mainteneur est approuvée et le rapport de clôture est renseigné (PR #343 fusionnée dans `refactor/v2.0.0` au commit `3f9718c5963a15761b7ff6ecb46b41f3ac9eeb2b`).
 
 ## 14. Livrables attendus
 
@@ -686,15 +686,15 @@ Le statut final de T11 doit distinguer explicitement le retrait réussi de `kadi
 
 ---
 
-## 17. Fiche de clôture T11 (PR #343 prête pour fusion ; CI bloquante vérifiée sur `1490cf0`, 0 P1 restant)
+## 17. Fiche de clôture T11 (PR #343 fusionnée dans `refactor/v2.0.0` au commit `3f9718c`)
 
 | Élément | Résultat observé |
 |---|---|
 | SHA de départ `refactor/v2.0.0` | `ab6637fcb85f1ea5ea6650f09a4943df2505bde8` (`ab6637f`, PR #342) |
 | Branche T11 | `refactor/phase3-t11-legacy-retirement` |
-| Dernier SHA de code/tests vérifié en CI | `1490cf08` (`1490cf0`) ; historique CI précédent : `63d668a`, `0d8c7ef`, `d5fb2ef`, `604a77d`, `249b770`, `9b5f56b`, `0682745`, `d6ffce1`, `1724e7d`, `7e8c0a8`, `db36320` |
-| PR T11 | [#343](https://github.com/delsDin/kadipy/pull/343) (`refactor/phase3-t11-legacy-retirement` -> `refactor/v2.0.0`, ouverte et mergeable) |
-| Commit de fusion | En attente de fusion par le mainteneur (à renseigner après fusion dans `refactor/v2.0.0`) |
+| Dernier SHA de code/tests vérifié en CI | `1490cf08` (`1490cf0`, dernier SHA de la PR `31f67dc`) ; historique CI précédent : `63d668a`, `0d8c7ef`, `d5fb2ef`, `604a77d`, `249b770`, `9b5f56b`, `0682745`, `d6ffce1`, `1724e7d`, `7e8c0a8`, `db36320` |
+| PR T11 | [#343](https://github.com/delsDin/kadipy/pull/343) (`refactor/phase3-t11-legacy-retirement` -> `refactor/v2.0.0`, fusionnée le 2026-12-26) |
+| Commit de fusion | `3f9718c5963a15761b7ff6ecb46b41f3ac9eeb2b` (`3f9718c` sur `refactor/v2.0.0`) |
 | Inventaire et matrice ancien-vers-nouveau | Publiés dans `docs/audit/phase-3/t11-legacy-retirement-audit.md` et `docs/audit/phase-3/t11-api-migration-matrix.md` (comptages vérifiés par collecte `pytest tests/test_kidas/ --collect-only -q` sur `ab6637f` : 27 fichiers = 25 `test_*.py` + 2 supports, 151 tests exacts) |
 | Consommateurs Kidas migrés | `kadi/__init__.py` nettoyé (seul consommateur actif hors `kadi/kidas/`) ; zéro import dans `weather`, `market`, `_sources`, `_legacy`, `io`, `processing`, `scripts` |
 | Package `kadi.kidas` supprimé | Oui (14 fichiers supprimés, `find_spec("kadi.kidas") is None`, `ModuleNotFoundError`) |
@@ -704,14 +704,14 @@ Le statut final de T11 doit distinguer explicitement le retrait réussi de `kadi
 | Absence de pickle dans le code de production | Vérifiée par scanner AST + `git grep` sur `kadi/` (0 usage exécutable) |
 | Registre et détecteur CI | `kadi.kidas` retiré des modules actifs, bloc `retired_paths` ajouté dans `module-migration-registry.json` et `scripts/ci_detect_quality_scope.py`, 18/18 tests `test_ci_quality_scope.py` passés (signalement CodeQL résolu et obsolète) |
 | Mypy / Ruff / import-linter | `ruff check`, `ruff format --check`, `mypy`, `lint-imports` (5/5 contrats, 43 fichiers, 85 dépendances), `uv lock --check` (93 paquets) : 0 erreur |
-| Tests Python 3.12 / 3.13 / 3.14 (CI bloquante sur `1490cf0`) | Contrôles bloquants tous réussis : Python 3.12 (`1112 passed, 1 skipped, 4 deselected`), Python 3.13 (`1112 passed, 1 skipped, 4 deselected`) et Python 3.14 (`1112 passed, 1 skipped, 4 deselected`, échec GC de `db36320` sur `test_advisor_arbitrage_aliases.py` définitivement résolu) ; couverture globale `86,98 %` ; Secrets Scan (Gitleaks), Ruff ciblé, Mypy ciblé, Tests ciblés, Import Contracts et Quality Gate tous réussis |
-| Tests d'intégration | Hors ligne `tests/integrations/io_processing/` : `5 passed` (UC-1, UC-7, UC-10). Workflow d'intégration réseau réel (`continue-on-error: true`, non bloquant) : terminé sur `1490cf0` (confirmé par le mainteneur ; distinct des contrôles bloquants CI) |
+| Tests Python 3.12 / 3.13 / 3.14 (CI bloquante sur `1490cf0` et `31f67dc`) | Contrôles bloquants tous réussis : Python 3.12 (`1112 passed, 1 skipped, 4 deselected`), Python 3.13 (`1112 passed, 1 skipped, 4 deselected`) et Python 3.14 (`1112 passed, 1 skipped, 4 deselected`, échec GC de `db36320` sur `test_advisor_arbitrage_aliases.py` définitivement résolu) ; couverture globale `86,98 %` ; `Excel optional extra`, `Secrets Scan` (Gitleaks), `Detect quality scope`, `Ruff targeted`, `Mypy targeted`, `Tests targeted`, `Import Contracts` et `Quality Gate` tous réussis |
+| Tests d'intégration | Hors ligne `tests/integrations/io_processing/` : `5 passed` (UC-1, UC-7, UC-10). Job d'intégration réseau réel (`continue-on-error: true`, non bloquant) : conclusion GitHub `success`, mais résultat réel `pytest` dans les logs CI égal à `2 failed, 2 passed, 5 deselected` ; les 2 échecs portent sur `test_phenology_and_hydrology_integration` et `test_risk_indicators_integration` (expirations de délai et réponses `HTTP 403` externes CHIRPS, distincts des contrôles bloquants CI) |
 | Wheel / sdist | `uv build` : `kadipy-2.0.0.dev0-py3-none-any.whl` (50 entrées, 0 `kidas`) et `kadipy-2.0.0.dev0.tar.gz` (72 entrées, 0 `kadi/kidas`) ; installation isolée vérifiée (`ISOLATED_WHEEL_INSTALL_OK`) |
 | `kadi/_legacy` et `kadi.exceptions` | Préservés intacts en T11 (Options 3B et T11-G4) pour les domaines non migrés ; retrait coordonné planifié en Phases 4/5 |
 | `kadi/_sources` | Strictement préservé pour `kadi.weather` et `kadi.market` |
 | `G4` / `DE-3` et `QU-5` | Restent `open` (`kadi/processing` conservé à `in_progress`, `crops.py` absent) |
 | Références gelées | `tests/reference/` strictement intact (`git diff tests/reference/` vide) |
-| Réserves restantes | `kadi/_legacy`, `kadi.exceptions`, `WeatherSession`/`MarketSession` (Phases 4/5) ; `G4`/`DE-3` et `QU-5` ; sensibilité réseau externe des tests d'intégration réels `test_weather_integration.py` (job toléré `continue-on-error: true`) |
-| Approbation du mainteneur | Décisions T11 ratifiées le 2026-12-26 ; incrément `1490cf0` validé ; prêt pour approbation et fusion de la PR #343 |
+| Réserves restantes | `kadi/_legacy`, `kadi.exceptions`, `WeatherSession`/`MarketSession` (Phases 4/5) ; `G4`/`DE-3` et `QU-5` ; échecs externes CHIRPS (`HTTP 403` / timeouts) sur `test_phenology_and_hydrology_integration` et `test_risk_indicators_integration` dans le job réseau réel toléré (`continue-on-error: true`) |
+| Approbation du mainteneur | Décisions T11 ratifiées le 2026-12-26 ; PR #343 approuvée et fusionnée dans `refactor/v2.0.0` au commit `3f9718c5963a15761b7ff6ecb46b41f3ac9eeb2b` ; clôture documentaire T11 synchronisée |
 
-**T11 ne sera déclaré clôturé qu'après vérification des critères de la section 13, revue du diff de suppression, validation des contrôles bloquants CI et approbation du mainteneur.**
+**Clôture T11 enregistrée : PR #343 fusionnée dans `refactor/v2.0.0` (`3f9718c`), contrôles bloquants CI vérifiés et réserves hors périmètre conservées ouvertes.**
