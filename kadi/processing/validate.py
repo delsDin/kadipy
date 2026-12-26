@@ -62,6 +62,7 @@ _ACCURACY_CHECK_NAMES: frozenset[str] = frozenset({"ranges", "coordinates"})
 _NAN_AWARE_ARRAY_KINDS: frozenset[str] = frozenset({"i", "u", "f", "c", "M", "m"})
 _MISSING_BUCKET_TAG: tuple[str] = ("na",)
 _UNHASHABLE_BUCKET_TAG: tuple[str] = ("unhashable",)
+_MAX_BUCKET_DEPTH = 8
 
 
 @dataclass(frozen=True, slots=True)
@@ -602,14 +603,20 @@ def _rows_equal(row_a: tuple[object, ...], row_b: tuple[object, ...]) -> bool:
     )
 
 
-def _cell_bucket_key(value: object) -> object:
+def _cell_bucket_key(value: object, *, _depth: int = 0) -> object:
     """Return a sound hashable bucket key compatible with ``_values_equal``."""
     if _is_scalar_missing(value):
         return _MISSING_BUCKET_TAG
     if isinstance(value, (bool, np.bool_)):
         return ("bool", bool(value))
     if isinstance(value, np.ndarray):
-        return ("ndarray", value.shape)
+        if _depth >= _MAX_BUCKET_DEPTH:
+            return ("ndarray", value.shape)
+        return (
+            "ndarray",
+            value.shape,
+            tuple(_cell_bucket_key(item, _depth=_depth + 1) for item in value.flat),
+        )
     try:
         hash(value)
     except TypeError:

@@ -1050,3 +1050,36 @@ def test_numpy_arrays_with_nan_nat_and_bool_separation_in_reference_and_score() 
     assert qs.consistency == pytest.approx(3 / 5)
     assert qs.accuracy == 1.0
     assert qs.overall == pytest.approx(0.40 * 1.0 + 0.35 * (3 / 5) + 0.25 * 1.0)
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-DA-25")
+def test_score_content_bucketed_ndarray_deduplication_scales_and_preserves_soundness() -> (
+    None
+):
+    """Same-shape NumPy arrays hash by normalized content while keeping cross-dtype soundness."""
+    # Cross-dtype equal arrays (float64 NaN vs object pd.NA) and bool vs int separation
+    mixed_df = pd.DataFrame(
+        {
+            "vec": pd.Series(
+                [
+                    np.array([1.0, np.nan], dtype="float64"),
+                    np.array([1, pd.NA], dtype=object),
+                    np.array([True, False], dtype=bool),
+                    np.array([1, 0], dtype="int64"),
+                ],
+                dtype="object",
+            )
+        }
+    )
+    # Row 1 duplicates row 0; row 2 (bool) != row 3 (int) -> 1 duplicate out of 4 rows
+    qs_mixed = score(mixed_df)
+    assert qs_mixed.consistency == pytest.approx(3 / 4)
+
+    # Single-column DataFrame with 2,000 same-shape (2,) arrays and 1 exact duplicate
+    n_unique = 2000
+    vectors = [np.array([i, i + 1], dtype="int64") for i in range(n_unique)]
+    vectors.append(np.array([0, 1], dtype="int64"))
+    large_df = pd.DataFrame({"vec": pd.Series(vectors, dtype="object")})
+    qs_large = score(large_df)
+    assert qs_large.consistency == pytest.approx(n_unique / (n_unique + 1))
