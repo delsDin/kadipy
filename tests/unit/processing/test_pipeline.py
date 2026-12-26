@@ -1084,6 +1084,45 @@ def test_pipeline_categorical_dtype_categories_and_ordered_prevent_cache_collisi
     assert list(res_col_b.data.columns.categories) == ["price", "amount"]
     assert res_col_b.data.columns.ordered is False
 
+    # MultiIndex on the columns axis (with distinct level names or categorical level)
+    mi_cols_a = pd.MultiIndex.from_arrays(
+        [
+            pd.Categorical(["market"], categories=["market", "farm"], ordered=True),
+            ["price"],
+        ],
+        names=["group", "metric"],
+    )
+    mi_cols_b = pd.MultiIndex.from_arrays(
+        [
+            pd.Categorical(["market"], categories=["market", "export"], ordered=False),
+            ["price"],
+        ],
+        names=["group", "metric"],
+    )
+    mi_cols_c = pd.MultiIndex.from_arrays(
+        [
+            pd.Categorical(["market"], categories=["market", "farm"], ordered=True),
+            ["price"],
+        ],
+        names=["sector", "metric"],
+    )
+    res_mi_a = pipe.run(pd.DataFrame([[1.0]], columns=mi_cols_a), cache=cache)
+    res_mi_b = pipe.run(pd.DataFrame([[1.0]], columns=mi_cols_b), cache=cache)
+    res_mi_c = pipe.run(pd.DataFrame([[1.0]], columns=mi_cols_c), cache=cache)
+    assert res_mi_a.report.cache_hit is False
+    assert res_mi_b.report.cache_hit is False
+    assert res_mi_c.report.cache_hit is False
+    assert (
+        len(
+            {
+                res_mi_a.report.fingerprint,
+                res_mi_b.report.fingerprint,
+                res_mi_c.report.fingerprint,
+            }
+        )
+        == 3
+    )
+
 
 @pytest.mark.unit
 @pytest.mark.requirement("FR-DA-44")

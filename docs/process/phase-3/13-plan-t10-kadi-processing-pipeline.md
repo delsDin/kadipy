@@ -8,12 +8,12 @@
 | Branche de travail proposée | `feat/processing-pipeline` |
 | Phase | Phase 3 - I/O et préparation des données |
 | Lot | T10 - `kadi.processing.pipeline` |
-| Statut du document | PR #341 ouverte sur `feat/processing-pipeline` (revue incrémentale en cours, contrôles CI bloquants verts sur `190a0f6`) |
+| Statut du document | PR #341 prête pour fusion (avis technique favorable sur `730be917`, CI bloquante verte) |
 | Environnement de développement | `.kadi_venv` (Python 3.14.4 local ; Python 3.12, 3.13 et 3.14 en CI ; pandas 3.1.2 verrouillé) |
-| Référence de code | Base `refactor/v2.0.0` `f30bbcd` (PR #340 T9 fusionnée) ; PR #341 (dernier SHA vérifié en CI : `190a0f63cf4e7d92e4413900512fbdd48410b6e3`) |
+| Référence de code | Base `refactor/v2.0.0` `f30bbcd` (PR #340 T9 fusionnée) ; PR #341 (SHA de validation du code : `730be9178b4debff77baa16eb83e18d358f61ef8`) |
 | Références normatives principales | `processing-contracts.md` §1, §2 et §3.4 ; `EXIGENCE.md` §4.4 ; `USE-CASE.md` UC-7 ; ADR-0003, ADR-0004, ADR-0006 et ADR-0008 |
 
-> **Suivi d'exécution :** les décisions contractuelles `T10-C1` à `T10-C5` (Options 1A, 2A, 3A, 4A, 5A), le maintien transitoire des anciens fichiers `kadi/kidas/` (Option 6A) et la création de la branche `feat/processing-pipeline` depuis `f30bbcd` ont été ratifiés par le mainteneur le 2026-12-26. La PR #341 est ouverte ; sur `190a0f63cf4e7d92e4413900512fbdd48410b6e3`, tous les contrôles CI bloquants sont verts sur Python 3.12, 3.13, 3.14 et l'extra `.xls` (avec 3 échecs réseau non bloquants CHIRPS / Open-Meteo consignés en §16). Un dernier correctif ciblé complète l'encodage de l'axe `df.columns` et la détection camelCase des clés sensibles.
+> **Suivi d'exécution :** les décisions contractuelles `T10-C1` à `T10-C5` (Options 1A, 2A, 3A, 4A, 5A), le maintien transitoire des anciens fichiers `kadi/kidas/` (Option 6A) et la création de la branche `feat/processing-pipeline` depuis `f30bbcd` ont été ratifiés par le mainteneur le 2026-12-26. Sur le SHA de validation du code `730be9178b4debff77baa16eb83e18d358f61ef8`, tous les contrôles CI bloquants de la PR #341 sont verts sur Python 3.12, 3.13, 3.14 (`1142 passed, 1 skipped, 4 deselected`) et l'extra `.xls` (avec 3 timeouts réseau non bloquants CHIRPS / Open-Meteo consignés en §16), et la revue incrémentale a rendu un avis technique favorable. Un test unitaire complémentaire sur `MultiIndex` en axe de colonnes accompagne la mise à jour finale de ce document.
 
 ---
 
@@ -695,7 +695,7 @@ Les plans internes restent en français. Le code, les identifiants, les docstrin
 ### T10-7 - Validation qualité et revue
 
 - [x] Exécuter les tests unitaires, propriété, sécurité et UC-7.
-- [x] Exécuter les suites complètes sur Python 3.12, 3.13 et 3.14 (vérifié en CI GitHub sur `190a0f63`).
+- [x] Exécuter les suites complètes sur Python 3.12, 3.13 et 3.14 (vérifié en CI GitHub sur `730be917`).
 - [x] Exécuter `uv lock --check`.
 - [x] Exécuter `lint-imports` et vérifier les contrats de couches.
 - [x] Exécuter Ruff lint et format sur le périmètre T10.
@@ -703,7 +703,7 @@ Les plans internes restent en français. Le code, les identifiants, les docstrin
 - [x] Vérifier la couverture lignes et branches de `kadi.processing.pipeline` et les seuils du dépôt.
 - [x] Vérifier le scan secrets et le scan de sécurité statique.
 - [x] Vérifier les résultats réels des jobs CI, pas uniquement le statut agrégé d'un workflow contenant des jobs `continue-on-error`.
-- [ ] Faire une revue du diff complet avant fusion (revue incrémentale en cours sur la PR #341).
+- [x] Faire une revue du diff complet avant fusion (avis technique favorable sur `730be917` dans la PR #341).
 
 **Critère de sortie :** tous les contrôles bloquants réussissent ; aucune dette critique ou violation d'ADR n'est ouverte.
 
@@ -769,16 +769,17 @@ La livraison de T10 ne ferme pas automatiquement G4 / DE-3 ou QU-5. Le statut fi
 ### Relevé d'exécution et de revue PR #341 (2026-12-26)
 
 - **SHA de base T10 (`refactor/v2.0.0`) :** `f30bbcd` (fusion PR #340 T9).
-- **Branche de travail et PR :** `feat/processing-pipeline`, PR **#341** ouverte (non fusionnée, mergeable).
-- **Dernier SHA vérifié en CI GitHub :** `190a0f63cf4e7d92e4413900512fbdd48410b6e3` (commit initial `03ad9a7d` puis premier correctif de revue `190a0f63`).
+- **Branche de travail et PR :** `feat/processing-pipeline`, PR **#341** ouverte (mergeable, avis technique favorable).
+- **SHA de validation du code en CI GitHub :** `730be9178b4debff77baa16eb83e18d358f61ef8` (historique de la branche : `03ad9a7d` -> `190a0f63` -> `730be917`, suivi du complément de test `MultiIndex` en axe de colonnes et de la présente mise à jour documentaire).
 - **Décisions ratifiées par le mainteneur :** Option 1A (`StepReport.validation: ValidationReport | None = None`), Option 2A (`source_digest` obligatoire sur URL HTTPS mise en cache), Option 3A (`CacheStorePipelineAdapter` dans `kadi/cache.py` avec paire `data:<key>` / `meta:<key>` dans le même namespace, écriture atomique en une transaction SQLite), Option 4A (validation échouée gouvernée par `on_error`, `DataError` en mode `raise`), Option 5A (format versionné strict JSON sans repli `repr()`), Option 6A (retrait de `kadi/kidas/pipeline.py` et `kadi/kidas/cache.py` différé au lot dédié de décommissionnement de `kadi.kidas`).
-- **Résultats CI GitHub constatés sur `190a0f63cf4e7d92e4413900512fbdd48410b6e3` :**
+- **Résultats CI GitHub constatés sur `730be9178b4debff77baa16eb83e18d358f61ef8` :**
   - Contrôles bloquants : **Secrets Scan** (réussi), **Import contracts** (réussi), **Ruff ciblé** (réussi), **Mypy ciblé** (réussi), **Tests ciblés** (réussi), **Quality Gate** (réussi).
   - Matrice Python : Python 3.12 (`1142 passed, 1 skipped, 4 deselected`), Python 3.13 (`1142 passed, 1 skipped, 4 deselected`), Python 3.14 (`1142 passed, 1 skipped, 4 deselected`), extra Excel `.xls` (réussi).
-  - **Réserve réseau non bloquante (`continue-on-error: true`) :** le job d'intégration réelle `tests/integrations/ -m integration` a rapporté `3 failed, 1 passed, 3 deselected` (3 timeouts réseau sur les intégrations météo CHIRPS et Open-Meteo dans `tests/integrations/test_weather_integration.py`, non liés à T10). Les 3 tests hors ligne UC-7 de `tests/integrations/io_processing/` ont été exécutés par les jobs bloquants et désélectionnés par le job réseau.
-- **Correctifs de revue appliqués sur la PR #341 :**
+  - **Réserve réseau non bloquante (`continue-on-error: true`) :** le job d'intégration réelle `tests/integrations/ -m integration` a rapporté `3 failed, 1 passed, 3 deselected` (3 timeouts réseau sur les intégrations météo CHIRPS / Open-Meteo dans `tests/integrations/test_weather_integration.py`, non liés à T10). Les 3 tests hors ligne UC-7 de `tests/integrations/io_processing/` ont été exécutés par les jobs bloquants et désélectionnés par le job réseau.
+- **Correctifs de revue validés sur la PR #341 :**
   - Commit `190a0f63` : détection normalisée des clés sensibles récursivement sur mappings et séquences, exclusion des query strings des identifiants persistés, encodage `CategoricalDtype` pour les séries et l'index des lignes, suppression du fallback `repr()`, validation stricte des rapports reconstruits depuis le cache, écriture SQLite atomique dans `CacheStore._set_many()`.
-  - Ajustement incrémental final : encodage complet de l'axe des colonnes (`df.columns` via `_feed_index`, incluant `CategoricalIndex` et `MultiIndex`) dans `_digest_dataframe()`, et découpage camelCase / PascalCase dans `_is_sensitive_key()` (couvrant `subscriptionKey`, `privateKey`, `xFunctionsKey`, `AWSAccessKeyId`, `apiKey`, `accessToken`, `clientSecret`).
+  - Commit `730be917` : encodage complet de l'axe des colonnes (`df.columns` via `_feed_index`, incluant `CategoricalIndex` et `MultiIndex`) dans `_digest_dataframe()`, et découpage camelCase / PascalCase dans `_is_sensitive_key()` (couvrant `subscriptionKey`, `privateKey`, `xFunctionsKey`, `AWSAccessKeyId`, `apiKey`, `accessToken`, `clientSecret`).
+  - Complément final : ajout d'assertions dédiées sur `MultiIndex` en axe de colonnes dans `tests/unit/processing/test_pipeline.py` et mise à jour de ce relevé.
 - **Code legacy et `pickle` :** aucun `pickle` dans `kadi/processing/` ni `kadi/cache.py`. `kadi/kidas/cache.py` (lignes 15, 242, 270) reste l'unique résidu legacy contenant `pickle`, maintenu temporairement selon l'Option 6A jusqu'au retrait global de `kadi.kidas`.
 - **Portes ouvertes et statut module :** `G4` / `DE-3` et `QU-5` restent ouverts (`kadi/processing/crops.py` absent). `kadi.processing` demeure au statut `in_progress` dans `module-migration-registry.json`.
-- **Statut de clôture :** PR #341 ouverte ; revue incrémentale et décision de fusion à statuer après exécution CI du correctif final.
+- **Décision de clôture :** avis technique favorable ; PR #341 prête pour fusion dans `refactor/v2.0.0` par le mainteneur après passage vert de la CI sur le commit final.
