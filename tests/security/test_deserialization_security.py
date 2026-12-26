@@ -878,6 +878,18 @@ _FORBIDDEN_REFLECTIVE_BUILTINS: tuple[str, ...] = (
     "eval",
     "compile",
 )
+_FORBIDDEN_OPERATOR_CALLABLES: tuple[str, ...] = (
+    "attrgetter",
+    "methodcaller",
+)
+_ALLOWED_ROOT_INIT_DIRECT_IMPORTS: frozenset[str] = frozenset(
+    {"importlib", "logging", "warnings"}
+)
+_ALLOWED_ROOT_INIT_FROM_IMPORTS: dict[str, frozenset[str]] = {
+    "__future__": frozenset({"annotations"}),
+    "collections.abc": frozenset({"Mapping"}),
+    "types": frozenset({"MappingProxyType"}),
+}
 _DICT_MUTATOR_METHODS: frozenset[str] = frozenset(
     {"update", "setdefault", "pop", "popitem", "clear", "__setitem__", "__delitem__"}
 )
@@ -1309,10 +1321,13 @@ def _verify_lazy_exports_getattr_provenance(
     operator_mod_aliases: set[str] = {
         name for name, mods in bindings.module_aliases.items() if "operator" in mods
     }
-    attrgetter_aliases: set[str] = {
-        name
-        for name, syms in bindings.symbol_aliases.items()
-        if ("operator", "attrgetter") in syms
+    operator_fn_aliases: dict[str, set[str]] = {
+        op_fn: {
+            name
+            for name, syms in bindings.symbol_aliases.items()
+            if ("operator", op_fn) in syms
+        }
+        for op_fn in _FORBIDDEN_OPERATOR_CALLABLES
     }
     globals_fn_aliases: set[str] = {
         name
@@ -1362,8 +1377,8 @@ def _verify_lazy_exports_getattr_provenance(
                         )
             elif node.module == "operator":
                 for alias in node.names:
-                    if alias.name == "attrgetter":
-                        attrgetter_aliases.add(alias.asname or alias.name)
+                    if alias.name in operator_fn_aliases:
+                        operator_fn_aliases[alias.name].add(alias.asname or alias.name)
 
     ns_assigns: list[tuple[str, ast.expr]] = []
     for node in ast.walk(tree):
@@ -1403,14 +1418,15 @@ def _verify_lazy_exports_getattr_provenance(
                 ):
                     operator_mod_aliases.add(tname)
                     ns_changed = True
-                is_attrgetter_ref = (
-                    len(parts) == 2
-                    and parts[0] in operator_mod_aliases
-                    and parts[1] == "attrgetter"
-                ) or (len(parts) == 1 and parts[0] in attrgetter_aliases)
-                if is_attrgetter_ref and tname not in attrgetter_aliases:
-                    attrgetter_aliases.add(tname)
-                    ns_changed = True
+                for op_fn, op_alias_set in operator_fn_aliases.items():
+                    is_op_fn_ref = (
+                        len(parts) == 2
+                        and parts[0] in operator_mod_aliases
+                        and parts[1] == op_fn
+                    ) or (len(parts) == 1 and parts[0] in op_alias_set)
+                    if is_op_fn_ref and tname not in op_alias_set:
+                        op_alias_set.add(tname)
+                        ns_changed = True
                 is_globals_ref = (
                     parts == ("globals",)
                     or (
@@ -1494,30 +1510,17 @@ def _verify_lazy_exports_getattr_provenance(
                 raise AssertionError(
                     "Unverified dynamic getattr() introspection is forbidden"
                 )
-            if (
-                _is_call_to_builtin(
-                    node,
-                    "getattr",
-                    getattr_fn_aliases,
-                    builtins_mod_aliases,
-                )
-                and id(node) not in allowed_getattr_calls
-            ):
-                raise AssertionError(
-                    "Unverified dynamic getattr() introspection is forbidden"
-                )
             call_parts = _resolve_dotted_name(node.func)
-            if call_parts is not None and (
-                (len(call_parts) == 1 and call_parts[0] in attrgetter_aliases)
-                or (
-                    len(call_parts) == 2
-                    and call_parts[0] in operator_mod_aliases
-                    and call_parts[1] == "attrgetter"
-                )
-            ):
-                raise AssertionError(
-                    "Reflective operator.attrgetter() call is forbidden"
-                )
+            if call_parts is not None:
+                for op_fn, op_alias_set in operator_fn_aliases.items():
+                    if (len(call_parts) == 1 and call_parts[0] in op_alias_set) or (
+                        len(call_parts) == 2
+                        and call_parts[0] in operator_mod_aliases
+                        and call_parts[1] == op_fn
+                    ):
+                        raise AssertionError(
+                            f"Reflective operator.{op_fn}() call is forbidden"
+                        )
             func = _unwrap_named_expr(node.func)
             if isinstance(func, ast.Attribute) and func.attr in _DICT_MUTATOR_METHODS:
                 owner = _unwrap_named_expr(func.value)
@@ -1576,6 +1579,30 @@ def _verify_lazy_exports_getattr_provenance(
             if is_ns_owner and id(node) not in allowed_globals_cache_subscripts:
                 raise AssertionError(
                     "Reflective global namespace subscript mutation is forbidden"
+                )
+
+    # 9. Strict module-wide import allowlist for kadi/__init__.py: reject any
+    #    import outside the minimal vetted stdlib set so unenumerated reflective
+    #    or self-importing modules (operator, sys, kadi, inspect, ctypes, etc.)
+    #    cannot be introduced.
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                assert alias.name in _ALLOWED_ROOT_INIT_DIRECT_IMPORTS, (
+                    f"Unauthorized direct import in kadi/__init__.py: {alias.name!r}"
+                )
+        elif isinstance(node, ast.ImportFrom):
+            assert node.level == 0 and node.module is not None, (
+                "Relative imports are forbidden in kadi/__init__.py"
+            )
+            allowed_syms = _ALLOWED_ROOT_INIT_FROM_IMPORTS.get(node.module)
+            assert allowed_syms is not None, (
+                f"Unauthorized from-import module in kadi/__init__.py: {node.module!r}"
+            )
+            for alias in node.names:
+                assert alias.name in allowed_syms, (
+                    f"Unauthorized symbol import in kadi/__init__.py: "
+                    f"{node.module}.{alias.name}"
                 )
 
 
@@ -2177,6 +2204,58 @@ import importlib
 from types import MappingProxyType
 _LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
 module = importlib.import_module("sys").modules[__name__]
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "operator_methodcaller_module_alias_replaces_lazy_exports",
+            """
+import importlib
+import kadi
+import operator as op
+import os
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+setter = op.methodcaller(
+    os.getenv("KADI_METHOD"),
+    os.getenv("KADI_NAME"),
+    {},
+)
+setter(kadi)
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "from_operator_import_methodcaller_function_alias",
+            """
+import importlib
+from operator import methodcaller as mc
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def tamper(target, method_name, key, value):
+    return mc(method_name, key, value)(target)
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "unauthorized_stdlib_import_in_root_init",
+            """
+import importlib
+import inspect
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
 def __getattr__(name: str):
     if name in _LAZY_EXPORTS:
         module_path, attr_name = _LAZY_EXPORTS[name]
