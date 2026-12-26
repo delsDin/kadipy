@@ -180,7 +180,7 @@ def test_scenario_07_rename_and_deletion() -> None:
         "tests/security/io",
         "tests/unit/processing",
         "tests/security",
-        "tests/integrations/io_processing",
+        "tests/integration/io_processing",
         "tests/test_root_api.py",
         "tests/test_market",
     }
@@ -196,7 +196,7 @@ def test_scenario_07_rename_and_deletion() -> None:
     assert "tests/unit/io" in result.test_targets
     assert "tests/unit/processing" in result.test_targets
     assert "tests/security" in result.test_targets
-    assert "tests/integrations/io_processing" in result.test_targets
+    assert "tests/integration/io_processing" in result.test_targets
     assert "tests/test_root_api.py" in result.test_targets
     assert "tests/test_market" in result.test_targets
 
@@ -223,7 +223,7 @@ def test_retired_path_deletion_triggers_v2_replacement_checks() -> None:
     assert "tests/unit/io" in result.test_targets
     assert "tests/unit/processing" in result.test_targets
     assert "tests/security" in result.test_targets
-    assert "tests/integrations/io_processing" in result.test_targets
+    assert "tests/integration/io_processing" in result.test_targets
     assert "tests/test_root_api.py" in result.test_targets
 
 

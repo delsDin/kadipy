@@ -40,7 +40,7 @@
         "tests/unit/io",
         "tests/unit/processing",
         "tests/security",
-        "tests/integrations/io_processing",
+        "tests/integration/io_processing",
         "tests/test_root_api.py"
       ]
     }
@@ -275,7 +275,7 @@
         "tests/property/processing",
         "tests/security/processing",
         "tests/integration/processing",
-        "tests/integrations/io_processing"
+        "tests/integration/io_processing"
       ],
       "transversal": false,
       "shared": false,
