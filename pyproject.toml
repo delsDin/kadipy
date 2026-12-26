@@ -254,8 +254,6 @@ module = [
     "kadi._sources.*",
     "kadi._utils",
     "kadi._utils.*",
-    "kadi.kidas",
-    "kadi.kidas.*",
     "kadi.market",
     "kadi.market.*",
     "kadi.weather",
@@ -297,7 +295,6 @@ forbidden_modules = [
     "kadi.cache",
     "kadi.config",
     "kadi.exceptions",
-    "kadi.kidas",
     "kadi.market",
     "kadi.processing",
     "kadi.weather",
@@ -318,7 +315,6 @@ forbidden_modules = [
     "kadi.cache",
     "kadi.config",
     "kadi.exceptions",
-    "kadi.kidas",
     "kadi.market",
     "kadi.weather",
 ]
@@ -337,7 +333,6 @@ source_modules = [
 forbidden_modules = [
     "kadi._legacy",
     "kadi.io",
-    "kadi.kidas",
     "kadi.processing",
     "kadi.weather",
     "kadi.market",

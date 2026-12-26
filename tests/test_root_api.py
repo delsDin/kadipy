@@ -1,9 +1,9 @@
 """Tests for the top-level ``kadi`` package exports and final ``kadi.io`` v2 facade.
 
-Verifies that root non-I/O exports (Weather, Market, legacy KIDAS classes and
-their transitional deprecated aliases) remain intact during Phase 3 while
-``kadi.io`` and the root facade expose the complete v2.0.0 I/O surface
-delivered across lots T2 through T6 (``ADR-0002``, ``ADR-0004``, ``ADR-0007``).
+Verifies that ``kadi.io`` and the root facade expose the complete v2.0.0 I/O
+surface, that legacy KIDAS classes and aliases are completely removed per
+``ADR-0003`` and ``ADR-0004``, and that unmigrated Weather/Market facades and
+their Phase 4/5 transitional aliases remain intact.
 """
 
 from __future__ import annotations
@@ -55,14 +55,28 @@ class _RootApiClient:
 
 
 def test_root_exports_new_names() -> None:
-    """Verify non-I/O top-level exports remain available from ``kadi``."""
+    """Verify retained domain facades are exposed and removed KIDAS symbols are absent."""
     assert kadi.Weather is not None
     assert kadi.Market is not None
-    assert kadi.Cleaner is not None
-    assert kadi.Validator is not None
-    assert kadi.Normalizer is not None
-    assert kadi.Pipeline is not None
-    assert kadi.Cache is not None
+
+    for removed_kidas_symbol in (
+        "Cleaner",
+        "Validator",
+        "Normalizer",
+        "Pipeline",
+        "Cache",
+        "DataCleaner",
+        "DataValidator",
+        "DataNormalizer",
+        "DataPipeline",
+        "DataCache",
+        "load_clean",
+        "load_and_clean",
+    ):
+        assert removed_kidas_symbol not in kadi.__all__
+        assert not hasattr(kadi, removed_kidas_symbol)
+        with pytest.raises(AttributeError):
+            getattr(kadi, removed_kidas_symbol)
 
 
 def test_io_module_final_exports() -> None:
@@ -199,11 +213,8 @@ def test_removed_io_deprecated_aliases_raise_attribute_error() -> None:
 
 
 def test_deprecated_aliases_warning() -> None:
-    """Non-I/O transitional deprecated aliases still emit DeprecationWarning."""
+    """Phase 4/5 transitional Weather/Market aliases still emit DeprecationWarning."""
     deprecated_mapping = [
-        ("DataCleaner", kadi.Cleaner),
-        ("DataValidator", kadi.Validator),
-        ("DataNormalizer", kadi.Normalizer),
         ("WeatherSession", kadi.Weather),
         ("MarketSession", kadi.Market),
     ]
