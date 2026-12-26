@@ -184,7 +184,7 @@ def test_pipeline_rejects_non_https_embedded_creds_and_never_leaks_token(
         )
     assert exc_creds.value.argument == "source"
 
-    # Secret key variants in URL query string are rejected
+    # Secret key variants (snake_case, kebab-case, camelCase, PascalCase) in URL query are rejected
     for sensitive_param in (
         "token",
         "access_token",
@@ -195,6 +195,13 @@ def test_pipeline_rejects_non_https_embedded_creds_and_never_leaks_token(
         "sig",
         "aws_access_key_id",
         "credential",
+        "subscriptionKey",
+        "privateKey",
+        "xFunctionsKey",
+        "AWSAccessKeyId",
+        "apiKey",
+        "accessToken",
+        "clientSecret",
     ):
         with pytest.raises(ValidationError) as exc_q:
             pipe.run(
@@ -203,12 +210,16 @@ def test_pipeline_rejects_non_https_embedded_creds_and_never_leaks_token(
             )
         assert exc_q.value.argument == "source"
 
-    # Secret key variants in read_params (including nested inside lists/tuples) are rejected
+    # Secret key variants in read_params (including camelCase and nested lists/tuples) are rejected
     for bad_read_params in (
         {"params": {"api_key": secret_sentinel}},
         {"params": {"access_token": secret_sentinel}},
         {"params": {"client_secret": secret_sentinel}},
         {"params": {"x-api-key": secret_sentinel}},
+        {"params": {"subscriptionKey": secret_sentinel}},
+        {"params": {"privateKey": secret_sentinel}},
+        {"params": {"xFunctionsKey": secret_sentinel}},
+        {"params": {"AWSAccessKeyId": secret_sentinel}},
         {"params": {"nested": [{"refresh_token": secret_sentinel}]}},
         {"params": {"nested": ({"X-Amz-Signature": secret_sentinel},)}},
     ):

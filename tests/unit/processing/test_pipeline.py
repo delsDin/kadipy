@@ -1059,6 +1059,31 @@ def test_pipeline_categorical_dtype_categories_and_ordered_prevent_cache_collisi
     res_idx_b = pipe.run(df_idx_b)
     assert res_idx_a.report.fingerprint != res_idx_b.report.fingerprint
 
+    # CategoricalIndex on the columns axis must also not collide in cache
+    df_col_a = pd.DataFrame(
+        [[1]],
+        columns=pd.CategoricalIndex(
+            ["price"],
+            categories=["price", "cost"],
+            ordered=True,
+        ),
+    )
+    df_col_b = pd.DataFrame(
+        [[1]],
+        columns=pd.CategoricalIndex(
+            ["price"],
+            categories=["price", "amount"],
+            ordered=False,
+        ),
+    )
+    res_col_a = pipe.run(df_col_a, cache=cache)
+    res_col_b = pipe.run(df_col_b, cache=cache)
+    assert res_col_a.report.cache_hit is False
+    assert res_col_b.report.cache_hit is False
+    assert res_col_a.report.fingerprint != res_col_b.report.fingerprint
+    assert list(res_col_b.data.columns.categories) == ["price", "amount"]
+    assert res_col_b.data.columns.ordered is False
+
 
 @pytest.mark.unit
 @pytest.mark.requirement("FR-DA-44")

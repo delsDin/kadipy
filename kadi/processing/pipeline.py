@@ -91,6 +91,8 @@ _VALID_KINDS: frozenset[str] = frozenset({"clean", "validate", "normalize"})
 _VALID_ON_ERROR: frozenset[str] = frozenset({"raise", "continue"})
 _STEP_DICT_KEYS: frozenset[str] = frozenset({"kind", "operation", "params", "on_error"})
 _PIPELINE_DICT_KEYS: frozenset[str] = frozenset({"schema_version", "name", "steps"})
+_CAMEL_BOUNDARY_1_RE = re.compile(r"([A-Z]+)([A-Z][a-z])")
+_CAMEL_BOUNDARY_2_RE = re.compile(r"([a-z0-9])([A-Z])")
 _KEY_SPLIT_RE = re.compile(r"[^a-z0-9]+")
 _SENSITIVE_KEY_TOKENS: frozenset[str] = frozenset(
     {
@@ -131,6 +133,8 @@ _SENSITIVE_KEY_PREFIXES: frozenset[str] = frozenset(
         "auth",
         "subscription",
         "app",
+        "function",
+        "functions",
     }
 )
 _VALID_STEP_STATUSES: frozenset[str] = frozenset({"succeeded", "failed", "skipped"})
@@ -351,7 +355,11 @@ def _validate_non_empty_str(value: object, *, argument: str) -> str:
 
 def _is_sensitive_key(key: str) -> bool:
     """Return ``True`` if ``key`` looks like a credential, token, or signature name."""
-    lowered = key.lower()
+    camel_split = _CAMEL_BOUNDARY_2_RE.sub(
+        r"\1_\2",
+        _CAMEL_BOUNDARY_1_RE.sub(r"\1_\2", key),
+    )
+    lowered = camel_split.lower()
     if any(sub in lowered for sub in _SENSITIVE_KEY_SUBSTRINGS):
         return True
     tokens = tuple(tok for tok in _KEY_SPLIT_RE.split(lowered) if tok)
@@ -751,26 +759,32 @@ def _feed_dtype(hasher: hashlib._Hash, dtype: object) -> None:
     _update_length_prefixed(hasher, b"DTYPE", str(dtype).encode("utf-8"))
 
 
-def _digest_dataframe(df: pd.DataFrame) -> str:
-    """Compute a deterministic SHA-256 hex digest of a DataFrame's schema, index, and data."""
-    hasher = hashlib.sha256()
-    hasher.update(f"SHAPE:{len(df)}x{len(df.columns)};".encode("ascii"))
-    for idx in range(len(df.columns)):
-        _feed_scalar_value(hasher, df.columns[idx])
-        _feed_dtype(hasher, df.iloc[:, idx].dtype)
+def _feed_index(hasher: hashlib._Hash, prefix: bytes, index: pd.Index) -> None:
+    """Encode an Index or MultiIndex (type, full dtypes, names, and labels)."""
     _update_length_prefixed(
-        hasher, b"IDX_TYPE", type(df.index).__qualname__.encode("utf-8")
+        hasher, prefix + b"_TYPE", type(index).__qualname__.encode("utf-8")
     )
-    if isinstance(df.index, pd.MultiIndex):
-        hasher.update(f"IDX_LEVELS:{len(df.index.dtypes)}[".encode("ascii"))
-        for lvl_dtype in df.index.dtypes:
+    if isinstance(index, pd.MultiIndex):
+        hasher.update(prefix + f"_LEVELS:{len(index.dtypes)}[".encode("ascii"))
+        for lvl_dtype in index.dtypes:
             _feed_dtype(hasher, lvl_dtype)
         hasher.update(b"];")
     else:
-        _feed_dtype(hasher, df.index.dtype)
-    _feed_scalar_value(hasher, df.index.names)
-    for idx_val in df.index.tolist():
-        _feed_scalar_value(hasher, idx_val)
+        hasher.update(prefix + b"_DTYPE:")
+        _feed_dtype(hasher, index.dtype)
+    _feed_scalar_value(hasher, index.names)
+    for label in index.tolist():
+        _feed_scalar_value(hasher, label)
+
+
+def _digest_dataframe(df: pd.DataFrame) -> str:
+    """Compute a deterministic SHA-256 hex digest of a DataFrame's axes, schema, and data."""
+    hasher = hashlib.sha256()
+    hasher.update(f"SHAPE:{len(df)}x{len(df.columns)};".encode("ascii"))
+    _feed_index(hasher, b"COLS", df.columns)
+    for idx in range(len(df.columns)):
+        _feed_dtype(hasher, df.iloc[:, idx].dtype)
+    _feed_index(hasher, b"IDX", df.index)
     for col_idx in range(len(df.columns)):
         hasher.update(f"COL:{col_idx}[".encode("ascii"))
         for cell in df.iloc[:, col_idx].tolist():
