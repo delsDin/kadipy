@@ -1104,6 +1104,7 @@ def _verify_lazy_exports_getattr_provenance(
     guard_name_node: ast.Name | None = None
     subscript_name_node: ast.Name | None = None
     allowed_globals_cache_subscripts: set[int] = set()
+    allowed_globals_calls: set[int] = set()
     allowed_getattr_calls: set[int] = set()
     for stmt in getattr_fn.body:
         if not isinstance(stmt, ast.If):
@@ -1131,6 +1132,7 @@ def _verify_lazy_exports_getattr_provenance(
         module_var: str | None = None
         candidate_subscript: ast.Name | None = None
         branch_cache_subscripts: set[int] = set()
+        branch_globals_calls: set[int] = set()
         branch_getattr_calls: set[int] = set()
         for idx, sub_stmt in enumerate(stmt.body):
             if (
@@ -1169,11 +1171,15 @@ def _verify_lazy_exports_getattr_provenance(
                 isinstance(sub_stmt, ast.Assign)
                 and len(sub_stmt.targets) == 1
                 and isinstance(sub_stmt.targets[0], ast.Subscript)
-                and _is_call_to_builtin(sub_stmt.targets[0].value, "globals", set())
+                and isinstance(sub_stmt.targets[0].value, ast.Call)
+                and _resolve_dotted_name(sub_stmt.targets[0].value.func) == ("globals",)
+                and not sub_stmt.targets[0].value.args
+                and not sub_stmt.targets[0].value.keywords
                 and isinstance(sub_stmt.targets[0].slice, ast.Name)
                 and sub_stmt.targets[0].slice.id == param_name
             ):
                 branch_cache_subscripts.add(id(sub_stmt.targets[0]))
+                branch_globals_calls.add(id(sub_stmt.targets[0].value))
             if (
                 import_idx is not None
                 and idx > import_idx
@@ -1221,8 +1227,161 @@ def _verify_lazy_exports_getattr_provenance(
             guard_name_node = candidate_guard
             subscript_name_node = candidate_subscript
             allowed_globals_cache_subscripts = branch_cache_subscripts
+            allowed_globals_calls.update(branch_globals_calls)
             allowed_getattr_calls.update(branch_getattr_calls)
             break
+
+    # Allow ONLY the exact read-only ``globals()`` lookup inside the verified
+    # ``if <param_name> in _DEPRECATED:`` branch of ``__getattr__``:
+    # ``return globals()[new_name] if new_name in globals() else __getattr__(new_name)``.
+    for stmt in getattr_fn.body:
+        if not isinstance(stmt, ast.If):
+            continue
+        test = stmt.test
+        is_deprecated_guard = (
+            isinstance(test, ast.Compare)
+            and isinstance(test.left, ast.Name)
+            and test.left.id == param_name
+            and len(test.ops) == 1
+            and isinstance(test.ops[0], ast.In)
+            and len(test.comparators) == 1
+            and isinstance(test.comparators[0], ast.Name)
+            and test.comparators[0].id == "_DEPRECATED"
+        )
+        if not is_deprecated_guard:
+            continue
+        dep_var: str | None = None
+        dep_bind_idx: int | None = None
+        for idx, sub_stmt in enumerate(stmt.body):
+            if (
+                isinstance(sub_stmt, ast.Assign)
+                and len(sub_stmt.targets) == 1
+                and isinstance(sub_stmt.targets[0], ast.Name)
+                and isinstance(sub_stmt.value, ast.Subscript)
+                and isinstance(sub_stmt.value.value, ast.Name)
+                and sub_stmt.value.value.id == "_DEPRECATED"
+                and isinstance(sub_stmt.value.slice, ast.Name)
+                and sub_stmt.value.slice.id == param_name
+            ):
+                dep_var = sub_stmt.targets[0].id
+                dep_bind_idx = idx
+            elif (
+                dep_var is not None
+                and dep_bind_idx is not None
+                and idx > dep_bind_idx
+                and isinstance(sub_stmt, ast.Return)
+                and isinstance(sub_stmt.value, ast.IfExp)
+            ):
+                dep_stores = [
+                    n
+                    for n in ast.walk(getattr_fn)
+                    if isinstance(n, ast.Name)
+                    and n.id == dep_var
+                    and isinstance(n.ctx, ast.Store)
+                ]
+                if len(dep_stores) != 1:
+                    continue
+                if_exp = sub_stmt.value
+                cmp_test = if_exp.test
+                has_valid_test = (
+                    isinstance(cmp_test, ast.Compare)
+                    and isinstance(cmp_test.left, ast.Name)
+                    and cmp_test.left.id == dep_var
+                    and len(cmp_test.ops) == 1
+                    and isinstance(cmp_test.ops[0], ast.In)
+                    and len(cmp_test.comparators) == 1
+                    and isinstance(cmp_test.comparators[0], ast.Call)
+                    and _resolve_dotted_name(cmp_test.comparators[0].func)
+                    == ("globals",)
+                    and not cmp_test.comparators[0].args
+                    and not cmp_test.comparators[0].keywords
+                )
+                has_valid_body = (
+                    isinstance(if_exp.body, ast.Subscript)
+                    and isinstance(if_exp.body.ctx, ast.Load)
+                    and isinstance(if_exp.body.value, ast.Call)
+                    and _resolve_dotted_name(if_exp.body.value.func) == ("globals",)
+                    and not if_exp.body.value.args
+                    and not if_exp.body.value.keywords
+                    and isinstance(if_exp.body.slice, ast.Name)
+                    and if_exp.body.slice.id == dep_var
+                )
+                has_valid_orelse = (
+                    isinstance(if_exp.orelse, ast.Call)
+                    and _resolve_dotted_name(if_exp.orelse.func) == ("__getattr__",)
+                    and len(if_exp.orelse.args) == 1
+                    and not if_exp.orelse.keywords
+                    and isinstance(if_exp.orelse.args[0], ast.Name)
+                    and if_exp.orelse.args[0].id == dep_var
+                )
+                if has_valid_test and has_valid_body and has_valid_orelse:
+                    assert isinstance(cmp_test, ast.Compare)
+                    assert isinstance(if_exp.body, ast.Subscript)
+                    allowed_globals_calls.add(id(cmp_test.comparators[0]))
+                    allowed_globals_calls.add(id(if_exp.body.value))
+
+    # Allow ONLY the exact read-only ``set(globals())`` expression inside a
+    # unique, undecorated top-level ``def __dir__()`` returning
+    # ``sorted(set(globals()) | set(__all__))``.
+    all_dir_defs = [
+        n
+        for n in ast.walk(tree)
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and n.name == "__dir__"
+    ]
+    if (
+        len(all_dir_defs) == 1
+        and isinstance(all_dir_defs[0], ast.FunctionDef)
+        and all_dir_defs[0] in tree.body
+        and all_dir_defs[0].decorator_list == []
+        and not all_dir_defs[0].args.args
+        and not all_dir_defs[0].args.posonlyargs
+        and not all_dir_defs[0].args.kwonlyargs
+        and all_dir_defs[0].args.vararg is None
+        and all_dir_defs[0].args.kwarg is None
+    ):
+        dir_fn = all_dir_defs[0]
+        dir_stmts = [
+            s
+            for s in dir_fn.body
+            if not (
+                isinstance(s, ast.Expr)
+                and isinstance(s.value, ast.Constant)
+                and isinstance(s.value.value, str)
+            )
+        ]
+        if (
+            len(dir_stmts) == 1
+            and isinstance(dir_stmts[0], ast.Return)
+            and isinstance(dir_stmts[0].value, ast.Call)
+            and _resolve_dotted_name(dir_stmts[0].value.func) == ("sorted",)
+            and len(dir_stmts[0].value.args) == 1
+            and not dir_stmts[0].value.keywords
+            and isinstance(dir_stmts[0].value.args[0], ast.BinOp)
+            and isinstance(dir_stmts[0].value.args[0].op, ast.BitOr)
+        ):
+            bitor = dir_stmts[0].value.args[0]
+            lhs_ok = (
+                isinstance(bitor.left, ast.Call)
+                and _resolve_dotted_name(bitor.left.func) == ("set",)
+                and len(bitor.left.args) == 1
+                and not bitor.left.keywords
+                and isinstance(bitor.left.args[0], ast.Call)
+                and _resolve_dotted_name(bitor.left.args[0].func) == ("globals",)
+                and not bitor.left.args[0].args
+                and not bitor.left.args[0].keywords
+            )
+            rhs_ok = (
+                isinstance(bitor.right, ast.Call)
+                and _resolve_dotted_name(bitor.right.func) == ("set",)
+                and len(bitor.right.args) == 1
+                and not bitor.right.keywords
+                and isinstance(bitor.right.args[0], ast.Name)
+                and bitor.right.args[0].id == "__all__"
+            )
+            if lhs_ok and rhs_ok:
+                assert isinstance(bitor.left, ast.Call)
+                allowed_globals_calls.add(id(bitor.left.args[0]))
 
     # Allow ONLY the exact AST node ``getattr(logging, <level>.upper(), None)``
     # inside a unique, undecorated top-level ``set_verbosity(level)`` when
@@ -1427,6 +1586,8 @@ def _verify_lazy_exports_getattr_provenance(
             ns_assigns.extend(_extract_assignment_pairs(node.target, node.value))
         elif isinstance(node, ast.NamedExpr):
             ns_assigns.append((node.target.id, node.value))
+        elif isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name):
+            ns_assigns.append((node.target.id, node.value))
 
     ns_changed = True
     while ns_changed:
@@ -1537,6 +1698,48 @@ def _verify_lazy_exports_getattr_provenance(
             raise AssertionError(
                 f"Direct reference to reflective global '{node.id}' is forbidden"
             )
+        if isinstance(node, ast.AugAssign):
+            if (
+                isinstance(node.target, ast.Name)
+                and node.target.id in namespace_dict_aliases
+            ):
+                raise AssertionError(
+                    "Reflective namespace mutation via augmented assignment on "
+                    f"'{node.target.id}' is forbidden"
+                )
+            if isinstance(node.target, ast.Subscript):
+                owner = _unwrap_named_expr(node.target.value)
+                is_ns_owner = _is_call_to_builtin(
+                    owner,
+                    "globals",
+                    globals_fn_aliases,
+                    builtins_mod_aliases,
+                ) or (
+                    isinstance(owner, ast.Name) and owner.id in namespace_dict_aliases
+                )
+                if is_ns_owner:
+                    raise AssertionError(
+                        "Reflective global namespace subscript augmented assignment is forbidden"
+                    )
+        if isinstance(node, ast.Return) and node.value is not None:
+            for sub in ast.walk(node.value):
+                if isinstance(sub, ast.Name) and sub.id in namespace_dict_aliases:
+                    raise AssertionError(
+                        f"Returning global namespace alias '{sub.id}' is forbidden"
+                    )
+                if (
+                    isinstance(sub, ast.Call)
+                    and _is_call_to_builtin(
+                        sub,
+                        "globals",
+                        globals_fn_aliases,
+                        builtins_mod_aliases,
+                    )
+                    and id(sub) not in allowed_globals_calls
+                ):
+                    raise AssertionError(
+                        "Returning mutable global namespace dictionary is forbidden"
+                    )
         if isinstance(node, ast.Call):
             for fn_name, alias_set in reflective_fn_aliases.items():
                 if _is_call_to_builtin(
@@ -1546,6 +1749,18 @@ def _verify_lazy_exports_getattr_provenance(
                     builtins_mod_aliases,
                 ):
                     raise AssertionError(f"Reflective {fn_name}() call is forbidden")
+            if (
+                _is_call_to_builtin(
+                    node,
+                    "globals",
+                    globals_fn_aliases,
+                    builtins_mod_aliases,
+                )
+                and id(node) not in allowed_globals_calls
+            ):
+                raise AssertionError(
+                    "Unverified globals() namespace access is forbidden"
+                )
             if (
                 _is_call_to_builtin(
                     node,
@@ -1755,12 +1970,11 @@ def _verify_lazy_exports_getattr_provenance(
             node is lazy_proxy_call_node
             or node is import_call
             or id(node) in allowed_getattr_calls
+            or id(node) in allowed_globals_calls
             or id(node) in allowed_sv_method_calls
         ):
             continue
         call_parts = _resolve_dotted_name(node.func)
-        if call_parts == ("globals",) and not node.args and not node.keywords:
-            continue
         if call_parts in _ALLOWED_ROOT_INIT_CALLS:
             continue
         raise AssertionError(
@@ -1835,6 +2049,67 @@ def __getattr__(name: str):
     _verify_lazy_exports_getattr_provenance(
         valid_source,
         filename="virtual/valid_init.py",
+    )
+
+
+@pytest.mark.security
+def test_lazy_exports_provenance_proof_accepts_legitimate_root_init_patterns() -> None:
+    """Legitimate globals() cache/deprecated/__dir__ uses and local AugAssign pass."""
+    full_valid_source = '''"""Synthetic root init matching kadi/__init__.py security invariants."""
+
+from __future__ import annotations
+
+import importlib
+import logging
+import warnings
+from collections.abc import Mapping
+from types import MappingProxyType
+
+__version__ = "2.0.0.dev0"
+
+_LAZY_EXPORTS: Mapping[str, tuple[str, str]] = MappingProxyType(
+    {
+        "read_csv": ("kadi.io", "read_csv"),
+    }
+)
+
+__all__ = ["__version__", "set_verbosity", "read_csv"]
+
+_DEPRECATED: dict[str, str] = {"OldName": "read_csv"}
+
+
+def set_verbosity(level: str = "WARNING") -> None:
+    """Legitimate verbosity helper with an ordinary local augmented assignment."""
+    numeric_level = getattr(logging, level.upper(), None)
+    if not isinstance(numeric_level, int):
+        raise ValueError("Invalid log level")
+    checked = 0
+    checked += 1
+    logger = logging.getLogger("kadi")
+    logger.setLevel(numeric_level)
+    logger.info("level=%s checks=%d", level.upper(), checked)
+
+
+def __getattr__(name: str) -> object:
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        value: object = getattr(module, attr_name)
+        globals()[name] = value
+        return value
+    if name in _DEPRECATED:
+        new_name = _DEPRECATED[name]
+        warnings.warn("deprecated", category=DeprecationWarning, stacklevel=2)
+        return globals()[new_name] if new_name in globals() else __getattr__(new_name)
+    raise AttributeError(name)
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__))
+'''
+    _verify_lazy_exports_getattr_provenance(
+        full_valid_source,
+        filename="virtual/full_valid_init.py",
     )
 
 
@@ -2516,6 +2791,157 @@ from types import MappingProxyType
 _LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
 def __getattr__(name: str):
     _ = ().__class__.__base__.__subclasses__()
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "dir_returns_globals_directly",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+def __dir__():
+    return globals()
+""",
+        ),
+        (
+            "dir_returns_globals_alias",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+def __dir__():
+    ns = globals()
+    return ns
+""",
+        ),
+        (
+            "set_verbosity_captures_globals_in_variable",
+            """
+import importlib
+import logging
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def set_verbosity(level: str = "WARNING") -> None:
+    ns = globals()
+    _ = ns
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "globals_alias_mutated_with_augassign_ior",
+            """
+import importlib
+import logging
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def set_verbosity(level: str = "WARNING") -> None:
+    namespace = globals()
+    namespace |= {level: {}}
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "indirect_globals_alias_mutated_with_augassign_ior",
+            """
+import importlib
+import logging
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def set_verbosity(level: str = "WARNING") -> None:
+    ns1 = globals()
+    ns2 = ns1
+    ns2 |= {level: {}}
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "globals_alias_mutated_with_dynamic_key",
+            """
+import importlib
+import logging
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def set_verbosity(level: str = "WARNING") -> None:
+    ns = globals()
+    ns[level] = {}
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "globals_alias_mutated_with_update",
+            """
+import importlib
+import logging
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def set_verbosity(level: str = "WARNING") -> None:
+    ns = globals()
+    ns.update({level: {}})
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "globals_alias_replaces_lazy_exports",
+            """
+import importlib
+import logging
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def set_verbosity(level: str = "WARNING") -> None:
+    ns = globals()
+    ns["_LAZY_EXPORTS"] = {}
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "walrus_globals_alias_mutated_with_augassign_ior",
+            """
+import importlib
+import logging
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def set_verbosity(level: str = "WARNING") -> None:
+    if (ns := globals()):
+        ns |= {level: {}}
+def __getattr__(name: str):
     if name in _LAZY_EXPORTS:
         module_path, attr_name = _LAZY_EXPORTS[name]
         module = importlib.import_module(module_path)
