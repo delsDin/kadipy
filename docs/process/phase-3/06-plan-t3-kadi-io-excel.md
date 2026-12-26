@@ -831,7 +831,7 @@ T4 peut commencer lorsque :
 
 T3 ne doit pas modifier le contrat JSON ni anticiper l’implémentation de T4. La clôture de T3 ne signifie pas que l’ensemble de `kadi.io` est complet ou `quality_validated` : JSON, NetCDF et API restent à livrer.
 
-## 16. Fiche de clôture T3 — à compléter après exécution
+## 16. Fiche de clôture T3 (fusionné dans `refactor/v2.0.0`, PR #333)
 
 **Statut :** Fusionné dans `refactor/v2.0.0` (PR #333, commit `a30d76140af02a1706fa4d762197ae502727ab26`) ; tous les contrôles bloquants CI (Python 3.12, 3.13, 3.14, qualité, secrets, CodeQL et job dédié `tests-xls`) sont passés sur le commit `643b594` de la PR #333.
 

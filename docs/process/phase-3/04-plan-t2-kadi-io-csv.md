@@ -864,7 +864,7 @@ T3 peut commencer lorsque :
 
 T3 ne doit pas redéfinir les décisions CSV déjà acceptées simplement parce qu’un autre moteur de lecture a des paramètres différents.
 
-## 16. Fiche de clôture T2 — à compléter après exécution
+## 16. Fiche de clôture T2 (fusionné dans `refactor/v2.0.0`, PR #331)
 
 **Statut actuel :** Fusionné dans `refactor/v2.0.0` (PR #331, commit `863a9a3b57b2beaa5fd88058b97e689f49e54541`). CI principale verte sur `9b2667a` : `Secrets Scan`, `Quality`, `Tests` Python 3.12/3.13/3.14 avec 761 passed / 4 deselected et couverture globale 79,52 % (réserves CI non bloquantes : 2/4 tests d'intégration réseau en timeout 60 s déjà présents sur le commit de base `34017a0`, et échec d'envoi Codecov faute de token).
 

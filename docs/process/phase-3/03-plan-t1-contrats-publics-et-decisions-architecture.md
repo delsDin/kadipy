@@ -737,7 +737,7 @@ Le passage est évalué par lot, et non comme un verrou unique pour toute la Pha
 
 Un lot indépendant peut commencer si ses contrats sont approuvés, même si une autre porte reste ouverte. Toute dépendance commune non résolue doit être déclarée bloquante pour le lot concerné.
 
-## 14. Fiche de clôture T1 — à compléter après exécution
+## 14. Fiche de clôture T1 (fusionné dans `refactor/v2.0.0`, PR #330)
 
 **Statut actuel :** Fusionné dans `refactor/v2.0.0` (PR #330, commit `34017a0bcb744d383931cf13c67dda8f18019cb2` ; clarification Excel PR #332, commit `313d99280651b2a990eae3250ff8db1738be989d`).
 

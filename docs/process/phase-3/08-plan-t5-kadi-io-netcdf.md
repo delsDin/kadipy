@@ -811,7 +811,7 @@ T5 ne peut être déclaré terminé que si toutes les conditions suivantes sont 
 | Alias de coordonnées ratifiés | Ratifié : `lat`/`latitude`, `lon`/`longitude`, `time` (insensibles à la casse ; `x`/`y` projetés non inférés) |
 | Politique multi-variables ratifiée | Ratifié : `variable=None` conserve toutes les variables de données ; 0 variable -> `DataError` |
 
-## 16. Fiche de clôture T5 — à compléter après exécution
+## 16. Fiche de clôture T5 (fusionné dans `refactor/v2.0.0`, PR #335)
 
 | Élément | Résultat réel |
 |---|---|

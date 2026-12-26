@@ -9,7 +9,7 @@
 | Lot | T7 — `kadi.processing.clean` |
 | Statut du document | Fusionné dans `refactor/v2.0.0` (PR #338, commit `983974d`) |
 | Référence de travail examinée | Tête de la PR #336 : `ea1af123bb242d9b2fe8046ad52721ce924d1082` |
-| Référence T6 | PR #336, `feat/io-api` → `refactor/v2.0.0` ; état consulté : ouverte, non fusionnée |
+| Référence T6 | PR #336, `feat/io-api` -> `refactor/v2.0.0` ; fusionnée au commit `44e9fb3a4a0f9d2e913e45e62886aa820e23b043` (correctif PR #337 `ce5ae50`) |
 | Environnement de développement | `.kadi_venv` |
 | Plan parent | `docs/process/phase-3/01-plan-implementation-io-processing.md` |
 | Contrat public | `docs/specifications/contracts/processing-contracts.md` §3.1 |
@@ -743,7 +743,7 @@ T7 seul ne valide pas UC-1 de bout en bout, UC-7, UC-10, la couverture globale d
 
 ---
 
-## 16. Fiche de clôture T7 (résultats locaux vérifiés ; CI à compléter après push)
+## 16. Fiche de clôture T7 (fusionné dans `refactor/v2.0.0`, PR #338)
 
 **Statut :** Fusionné dans `refactor/v2.0.0` (PR #338, commit `983974d88dea7ea0bfe08f8fe8f67ea099de941a`).
 

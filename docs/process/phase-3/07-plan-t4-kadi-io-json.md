@@ -673,7 +673,7 @@ Le lot suivant du plan parent est **T5 — `kadi.io.netcdf`**. Il ne commence qu
 - `kadi.io` reste `in_progress` tant que les lots T5/T6 ne sont pas achevés ;
 - les contrats transverses et les tests des modules déjà livrés doivent continuer à passer.
 
-## 16. Fiche de clôture T4 — à compléter après exécution
+## 16. Fiche de clôture T4 (fusionné dans `refactor/v2.0.0`, PR #334)
 
 **Statut :** Fusionné dans `refactor/v2.0.0` (PR #334, commit `6722af2474510e21900d06baf9319b366f68060c`).
 

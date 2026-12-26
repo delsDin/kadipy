@@ -532,7 +532,7 @@ Les décisions G1 à G5 peuvent être préparées dans T1, mais T0 ne les tranch
 | G1 à G5 | Tous documentés avec lots bloqués et décisions attendues en T1 (section 9.1) |
 | D6 / D7 | Restent `open` (gates Phases 4 et 5, hors périmètre Phase 3) ; `DE-1`, `DE-3`, `QU-5` signalés |
 | Registre de migration | Option A approuvée par le mainteneur : `module-migration-registry.json` conservé intact en T0 pour ne pas casser `quality-gate` ni `test_ci_quality_scope.py` ; `module-migration-status.md` mis à jour |
-| PR d’audit | Branche `docs/phase3-t0-audit` -> `refactor/v2.0.0` (à ouvrir après validation du commit) |
+| PR d'audit | PR #329 (`docs/phase3-t0-audit` -> `refactor/v2.0.0`, fusionnée au commit `40e18f57cf497bd3fcd33437b1754a9a493451c6`) |
 | Réserves restantes | `rg` absent (substitué par `git grep`/AST) ; 4 tests `integration` réseau réel exclus par défaut en local et exécutés en CI ; décisions G1 à G5 à trancher en T1 |
 | Approbation | Approuvé et fusionné dans `refactor/v2.0.0` (PR #329, commit `40e18f57cf497bd3fcd33437b1754a9a493451c6`) |
 
