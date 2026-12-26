@@ -857,6 +857,17 @@ _PROTECTED_NAMESPACE_NAMES: frozenset[str] = frozenset(
         "__globals__",
         "__builtins__",
         "__subclasses__",
+        "__loader__",
+        "__spec__",
+        "__import__",
+    }
+)
+_FORBIDDEN_GLOBAL_NAMES: frozenset[str] = frozenset(
+    {
+        "__builtins__",
+        "__loader__",
+        "__spec__",
+        "__import__",
     }
 )
 _FORBIDDEN_NAMESPACE_ATTRS: frozenset[str] = frozenset(
@@ -868,9 +879,14 @@ _FORBIDDEN_NAMESPACE_ATTRS: frozenset[str] = frozenset(
         "__globals__",
         "__builtins__",
         "__subclasses__",
+        "__class__",
+        "__base__",
+        "__bases__",
+        "__mro__",
     }
 )
 _FORBIDDEN_REFLECTIVE_BUILTINS: tuple[str, ...] = (
+    "locals",
     "vars",
     "setattr",
     "delattr",
@@ -890,6 +906,24 @@ _ALLOWED_ROOT_INIT_FROM_IMPORTS: dict[str, frozenset[str]] = {
     "collections.abc": frozenset({"Mapping"}),
     "types": frozenset({"MappingProxyType"}),
 }
+_ALLOWED_ROOT_INIT_TOP_VARS: frozenset[str] = frozenset(
+    {"__version__", "_LAZY_EXPORTS", "__all__", "_DEPRECATED"}
+)
+_ALLOWED_ROOT_INIT_TOP_FUNCS: frozenset[str] = frozenset(
+    {"set_verbosity", "__getattr__", "__dir__"}
+)
+_ALLOWED_ROOT_INIT_CALLS: frozenset[tuple[str, ...]] = frozenset(
+    {
+        ("isinstance",),
+        ("ValueError",),
+        ("AttributeError",),
+        ("sorted",),
+        ("set",),
+        ("__getattr__",),
+        ("logging", "getLogger"),
+        ("warnings", "warn"),
+    }
+)
 _DICT_MUTATOR_METHODS: frozenset[str] = frozenset(
     {"update", "setdefault", "pop", "popitem", "clear", "__setitem__", "__delitem__"}
 )
@@ -937,7 +971,7 @@ def _verify_lazy_exports_getattr_provenance(
                     types_aliases.add(alias.asname or "types")
 
     # 2. Locate single module-level _LAZY_EXPORTS wrapped in MappingProxyType({...}).
-    lazy_exports_defs: list[tuple[ast.Name, ast.Dict]] = []
+    lazy_exports_defs: list[tuple[ast.Name, ast.Call, ast.Dict]] = []
     for node in tree.body:
         target_name_node: ast.Name | None = None
         rhs_expr: ast.expr | None = None
@@ -980,10 +1014,10 @@ def _verify_lazy_exports_getattr_provenance(
             and not rhs_expr.keywords
             and isinstance(rhs_expr.args[0], ast.Dict)
         ), "MappingProxyType(...) must wrap a static dict literal"
-        lazy_exports_defs.append((target_name_node, rhs_expr.args[0]))
+        lazy_exports_defs.append((target_name_node, rhs_expr, rhs_expr.args[0]))
 
     assert len(lazy_exports_defs) == 1, "Expected exactly one _LAZY_EXPORTS definition"
-    def_name_node, lazy_exports_dict = lazy_exports_defs[0]
+    def_name_node, lazy_proxy_call_node, lazy_exports_dict = lazy_exports_defs[0]
     assert isinstance(def_name_node.ctx, ast.Store)
     assert len(lazy_exports_dict.values) > 0
     for key_node, val in zip(
@@ -1224,6 +1258,8 @@ def _verify_lazy_exports_getattr_provenance(
         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
         and n.name == "set_verbosity"
     ]
+    sv_verified_fn: ast.FunctionDef | None = None
+    sv_level_param: str | None = None
     if (
         logging_imported_top_level
         and not logging_rebound
@@ -1236,6 +1272,8 @@ def _verify_lazy_exports_getattr_provenance(
         sv_fn = all_set_verbosity_defs[0]
         level_param = sv_fn.args.args[0].arg
         if level_param != "logging":
+            sv_verified_fn = sv_fn
+            sv_level_param = level_param
             sv_exact_getattrs = [
                 sub_node
                 for sub_node in ast.walk(sv_fn)
@@ -1480,6 +1518,12 @@ def _verify_lazy_exports_getattr_provenance(
                 )
                 or _is_call_to_builtin(
                     unwrapped,
+                    "locals",
+                    reflective_fn_aliases["locals"],
+                    builtins_mod_aliases,
+                )
+                or _is_call_to_builtin(
+                    unwrapped,
                     "vars",
                     reflective_fn_aliases["vars"],
                     builtins_mod_aliases,
@@ -1489,6 +1533,10 @@ def _verify_lazy_exports_getattr_provenance(
                 ns_changed = True
 
     for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node.id in _FORBIDDEN_GLOBAL_NAMES:
+            raise AssertionError(
+                f"Direct reference to reflective global '{node.id}' is forbidden"
+            )
         if isinstance(node, ast.Call):
             for fn_name, alias_set in reflective_fn_aliases.items():
                 if _is_call_to_builtin(
@@ -1604,6 +1652,120 @@ def _verify_lazy_exports_getattr_provenance(
                     f"Unauthorized symbol import in kadi/__init__.py: "
                     f"{node.module}.{alias.name}"
                 )
+
+    # 10. Closed-world structural allowlist on kadi/__init__.py:
+    #     - top-level statements may only be docstring, vetted imports, static
+    #       declarative metadata assignments, and the 3 vetted public functions;
+    #     - every call in the module must belong to the explicit vetted call set.
+    allowed_sv_method_calls: set[int] = set()
+    if sv_verified_fn is not None and sv_level_param is not None:
+        logger_vars: set[str] = set()
+        for sub_stmt in ast.walk(sv_verified_fn):
+            if (
+                isinstance(sub_stmt, ast.Assign)
+                and len(sub_stmt.targets) == 1
+                and isinstance(sub_stmt.targets[0], ast.Name)
+                and isinstance(sub_stmt.value, ast.Call)
+                and _resolve_dotted_name(sub_stmt.value.func)
+                == ("logging", "getLogger")
+            ):
+                logger_vars.add(sub_stmt.targets[0].id)
+        for logger_var in list(logger_vars):
+            stores = [
+                n
+                for n in ast.walk(sv_verified_fn)
+                if isinstance(n, ast.Name)
+                and n.id == logger_var
+                and isinstance(n.ctx, ast.Store)
+            ]
+            if len(stores) != 1:
+                logger_vars.discard(logger_var)
+        for sub_node in ast.walk(sv_verified_fn):
+            if not isinstance(sub_node, ast.Call):
+                continue
+            parts = _resolve_dotted_name(sub_node.func)
+            if parts == (sv_level_param, "upper") and (
+                not sub_node.args and not sub_node.keywords
+            ):
+                allowed_sv_method_calls.add(id(sub_node))
+            elif (
+                parts is not None
+                and len(parts) == 2
+                and parts[0] in logger_vars
+                and parts[1] in {"setLevel", "info"}
+            ):
+                allowed_sv_method_calls.add(id(sub_node))
+
+    for idx, stmt in enumerate(tree.body):
+        if (
+            idx == 0
+            and isinstance(stmt, ast.Expr)
+            and isinstance(stmt.value, ast.Constant)
+            and isinstance(stmt.value.value, str)
+        ):
+            continue
+        if isinstance(stmt, (ast.Import, ast.ImportFrom)):
+            continue
+        if isinstance(stmt, ast.FunctionDef):
+            assert stmt.name in _ALLOWED_ROOT_INIT_TOP_FUNCS, (
+                f"Unauthorized top-level function in kadi/__init__.py: {stmt.name!r}"
+            )
+            assert stmt.decorator_list == [], (
+                f"Decorators are forbidden on kadi/__init__.py::{stmt.name}"
+            )
+            continue
+        if isinstance(stmt, (ast.Assign, ast.AnnAssign)):
+            if isinstance(stmt, ast.Assign):
+                assert len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name)
+                var_name = stmt.targets[0].id
+                rhs = stmt.value
+            else:
+                assert isinstance(stmt.target, ast.Name) and stmt.value is not None
+                var_name = stmt.target.id
+                rhs = stmt.value
+            assert var_name in _ALLOWED_ROOT_INIT_TOP_VARS, (
+                f"Unauthorized top-level variable in kadi/__init__.py: {var_name!r}"
+            )
+            if var_name == "__version__":
+                assert isinstance(rhs, ast.Constant) and isinstance(rhs.value, str)
+            elif var_name == "_LAZY_EXPORTS":
+                assert rhs is lazy_proxy_call_node
+            elif var_name == "__all__":
+                assert isinstance(rhs, (ast.List, ast.Tuple)) and all(
+                    isinstance(elt, ast.Constant) and isinstance(elt.value, str)
+                    for elt in rhs.elts
+                )
+            elif var_name == "_DEPRECATED":
+                assert isinstance(rhs, ast.Dict) and all(
+                    isinstance(k, ast.Constant)
+                    and isinstance(k.value, str)
+                    and isinstance(v, ast.Constant)
+                    and isinstance(v.value, str)
+                    for k, v in zip(rhs.keys, rhs.values, strict=True)
+                )
+            continue
+        raise AssertionError(
+            f"Unauthorized top-level statement in kadi/__init__.py: {type(stmt).__name__}"
+        )
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        if (
+            node is lazy_proxy_call_node
+            or node is import_call
+            or id(node) in allowed_getattr_calls
+            or id(node) in allowed_sv_method_calls
+        ):
+            continue
+        call_parts = _resolve_dotted_name(node.func)
+        if call_parts == ("globals",) and not node.args and not node.keywords:
+            continue
+        if call_parts in _ALLOWED_ROOT_INIT_CALLS:
+            continue
+        raise AssertionError(
+            f"Unverified call in kadi/__init__.py is forbidden: {ast.unparse(node)}"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -2257,6 +2419,103 @@ import inspect
 from types import MappingProxyType
 _LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
 def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "locals_subscript_mutation",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+locals()[input()] = {}
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "locals_update_mutation",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+locals().update({"x": 1})
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "locals_alias_subscript_mutation",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+get_locals = locals
+ns = get_locals()
+ns["x"] = {}
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "dunder_builtins_subscript_indirect_import_chain",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+builtins_dict = __builtins__
+importer = builtins_dict["__import__"]
+operator_module = importer("operator")
+sys_module = importer("sys")
+os_module = importer("os")
+target = sys_module.modules[__name__]
+setter = operator_module.methodcaller(
+    os_module.getenv("KADI_METHOD"),
+    os_module.getenv("KADI_NAME"),
+    {},
+)
+setter(target)
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "dunder_loader_global_reference",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+loader = __loader__
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "sandbox_escape_dunder_class_chain",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def __getattr__(name: str):
+    _ = ().__class__.__base__.__subclasses__()
     if name in _LAZY_EXPORTS:
         module_path, attr_name = _LAZY_EXPORTS[name]
         module = importlib.import_module(module_path)
