@@ -846,7 +846,19 @@ def scan_directory_for_unsafe_deserialization(
     return all_violations
 
 
-_PROTECTED_NAMESPACE_NAMES: frozenset[str] = frozenset({"_LAZY_EXPORTS", "__getattr__"})
+_PROTECTED_NAMESPACE_NAMES: frozenset[str] = frozenset(
+    {"_LAZY_EXPORTS", "__getattr__", "__setattr__", "__delattr__", "__dict__"}
+)
+_FORBIDDEN_NAMESPACE_ATTRS: frozenset[str] = frozenset(
+    {"__dict__", "__setattr__", "__delattr__"}
+)
+_FORBIDDEN_REFLECTIVE_BUILTINS: tuple[str, ...] = (
+    "vars",
+    "setattr",
+    "delattr",
+    "exec",
+    "eval",
+)
 _DICT_MUTATOR_METHODS: frozenset[str] = frozenset(
     {"update", "setdefault", "pop", "popitem", "clear", "__setitem__", "__delitem__"}
 )
@@ -1120,10 +1132,11 @@ def _verify_lazy_exports_getattr_provenance(
                     f"{sorted(resolved & _PROTECTED_NAMESPACE_NAMES)}"
                 )
 
-    # 8. Reject reflective namespace mutations (vars(), setattr(), __dict__,
-    #    globals().update(), imported or assigned aliases of builtins/globals/
-    #    vars/setattr, or any globals()[...] write other than the verified cache
-    #    write inside ``if name in _LAZY_EXPORTS:``).
+    # 8. Reject reflective namespace mutations (vars(), setattr(), delattr(),
+    #    exec(), eval(), __dict__, __setattr__, __delattr__, globals().update(),
+    #    imported or assigned aliases of builtins/globals/reflective builtins,
+    #    or any globals()[...] write other than the verified cache write inside
+    #    ``if name in _LAZY_EXPORTS:``).
     builtins_mod_aliases: set[str] = {"builtins"} | {
         name for name, mods in bindings.module_aliases.items() if "builtins" in mods
     }
@@ -1132,15 +1145,13 @@ def _verify_lazy_exports_getattr_provenance(
         for name, syms in bindings.symbol_aliases.items()
         if ("builtins", "globals") in syms
     }
-    vars_fn_aliases: set[str] = {
-        name
-        for name, syms in bindings.symbol_aliases.items()
-        if ("builtins", "vars") in syms
-    }
-    setattr_fn_aliases: set[str] = {
-        name
-        for name, syms in bindings.symbol_aliases.items()
-        if ("builtins", "setattr") in syms
+    reflective_fn_aliases: dict[str, set[str]] = {
+        fn_name: {
+            name
+            for name, syms in bindings.symbol_aliases.items()
+            if ("builtins", fn_name) in syms
+        }
+        for fn_name in _FORBIDDEN_REFLECTIVE_BUILTINS
     }
     namespace_dict_aliases: set[str] = set()
 
@@ -1154,10 +1165,8 @@ def _verify_lazy_exports_getattr_provenance(
                 bound = alias.asname or alias.name
                 if alias.name == "globals":
                     globals_fn_aliases.add(bound)
-                elif alias.name == "vars":
-                    vars_fn_aliases.add(bound)
-                elif alias.name == "setattr":
-                    setattr_fn_aliases.add(bound)
+                elif alias.name in reflective_fn_aliases:
+                    reflective_fn_aliases[alias.name].add(bound)
 
     ns_assigns: list[tuple[str, ast.expr]] = []
     for node in ast.walk(tree):
@@ -1195,30 +1204,19 @@ def _verify_lazy_exports_getattr_provenance(
                 if is_globals_ref and tname not in globals_fn_aliases:
                     globals_fn_aliases.add(tname)
                     ns_changed = True
-                is_vars_ref = (
-                    parts == ("vars",)
-                    or (
-                        len(parts) == 2
-                        and parts[0] in builtins_mod_aliases
-                        and parts[1] == "vars"
+                for fn_name, alias_set in reflective_fn_aliases.items():
+                    is_fn_ref = (
+                        parts == (fn_name,)
+                        or (
+                            len(parts) == 2
+                            and parts[0] in builtins_mod_aliases
+                            and parts[1] == fn_name
+                        )
+                        or (len(parts) == 1 and parts[0] in alias_set)
                     )
-                    or (len(parts) == 1 and parts[0] in vars_fn_aliases)
-                )
-                if is_vars_ref and tname not in vars_fn_aliases:
-                    vars_fn_aliases.add(tname)
-                    ns_changed = True
-                is_setattr_ref = (
-                    parts == ("setattr",)
-                    or (
-                        len(parts) == 2
-                        and parts[0] in builtins_mod_aliases
-                        and parts[1] == "setattr"
-                    )
-                    or (len(parts) == 1 and parts[0] in setattr_fn_aliases)
-                )
-                if is_setattr_ref and tname not in setattr_fn_aliases:
-                    setattr_fn_aliases.add(tname)
-                    ns_changed = True
+                    if is_fn_ref and tname not in alias_set:
+                        alias_set.add(tname)
+                        ns_changed = True
                 if (
                     len(parts) == 1
                     and parts[0] in namespace_dict_aliases
@@ -1236,7 +1234,7 @@ def _verify_lazy_exports_getattr_provenance(
                 or _is_call_to_builtin(
                     unwrapped,
                     "vars",
-                    vars_fn_aliases,
+                    reflective_fn_aliases["vars"],
                     builtins_mod_aliases,
                 )
             ) and tname not in namespace_dict_aliases:
@@ -1245,20 +1243,14 @@ def _verify_lazy_exports_getattr_provenance(
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
-            if _is_call_to_builtin(
-                node,
-                "vars",
-                vars_fn_aliases,
-                builtins_mod_aliases,
-            ):
-                raise AssertionError("Reflective vars() call is forbidden")
-            if _is_call_to_builtin(
-                node,
-                "setattr",
-                setattr_fn_aliases,
-                builtins_mod_aliases,
-            ):
-                raise AssertionError("Reflective setattr() call is forbidden")
+            for fn_name, alias_set in reflective_fn_aliases.items():
+                if _is_call_to_builtin(
+                    node,
+                    fn_name,
+                    alias_set,
+                    builtins_mod_aliases,
+                ):
+                    raise AssertionError(f"Reflective {fn_name}() call is forbidden")
             func = _unwrap_named_expr(node.func)
             if isinstance(func, ast.Attribute) and func.attr in _DICT_MUTATOR_METHODS:
                 owner = _unwrap_named_expr(func.value)
@@ -1274,8 +1266,12 @@ def _verify_lazy_exports_getattr_provenance(
                     raise AssertionError(
                         f"Reflective namespace mutation via .{func.attr}() is forbidden"
                     )
-        elif isinstance(node, ast.Attribute) and node.attr == "__dict__":
-            raise AssertionError("Direct __dict__ namespace access is forbidden")
+        elif (
+            isinstance(node, ast.Attribute) and node.attr in _FORBIDDEN_NAMESPACE_ATTRS
+        ):
+            raise AssertionError(
+                f"Reflective namespace attribute access '.{node.attr}' is forbidden"
+            )
         elif isinstance(node, ast.Subscript) and isinstance(
             node.ctx, (ast.Store, ast.Del)
         ):
@@ -1655,6 +1651,76 @@ import sys
 from types import MappingProxyType
 _LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
 set_attr(sys.modules[__name__], "x", 1)
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "module_dunder_setattr_mutation",
+            """
+import importlib
+import os
+import sys
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+module = sys.modules[__name__]
+key = os.getenv("KADI_KEY")
+module.__setattr__(key, {"rogue": ("pickle", "loads")})
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "module_type_dunder_setattr_mutation",
+            """
+import importlib
+import os
+import sys
+from types import MappingProxyType, ModuleType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+key = os.getenv("KADI_KEY")
+ModuleType.__setattr__(sys.modules[__name__], key, {"rogue": ("pickle", "loads")})
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "module_dunder_delattr_mutation",
+            """
+import importlib
+import os
+import sys
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+module = sys.modules[__name__]
+key = os.getenv("KADI_KEY")
+module.__delattr__(key)
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+""",
+        ),
+        (
+            "builtin_delattr_mutation",
+            """
+import importlib
+import os
+import sys
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+key = os.getenv("KADI_KEY")
+delattr(sys.modules[__name__], key)
 def __getattr__(name: str):
     if name in _LAZY_EXPORTS:
         module_path, attr_name = _LAZY_EXPORTS[name]
