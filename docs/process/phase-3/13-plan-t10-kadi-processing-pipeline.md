@@ -8,9 +8,9 @@
 | Branche de travail proposée | `feat/processing-pipeline` |
 | Phase | Phase 3 - I/O et préparation des données |
 | Lot | T10 - `kadi.processing.pipeline` |
-| Statut du document | PR #341 prête pour fusion (avis technique favorable sur `730be917`, CI bloquante verte) |
+| Statut du document | Fusionné dans `refactor/v2.0.0` (PR #341, commit `d2e3005`) |
 | Environnement de développement | `.kadi_venv` (Python 3.14.4 local ; Python 3.12, 3.13 et 3.14 en CI ; pandas 3.1.2 verrouillé) |
-| Référence de code | Base `refactor/v2.0.0` `f30bbcd` (PR #340 T9 fusionnée) ; PR #341 (SHA de validation du code : `730be9178b4debff77baa16eb83e18d358f61ef8`) |
+| Référence de code | Base `refactor/v2.0.0` `f30bbcd` (PR #340 T9 fusionnée) ; PR #341 fusionnée au commit `d2e30059ff875edda1b36db21f24045fee39b281` (SHA de validation du code : `730be9178b4debff77baa16eb83e18d358f61ef8`) |
 | Références normatives principales | `processing-contracts.md` §1, §2 et §3.4 ; `EXIGENCE.md` §4.4 ; `USE-CASE.md` UC-7 ; ADR-0003, ADR-0004, ADR-0006 et ADR-0008 |
 
 > **Suivi d'exécution :** les décisions contractuelles `T10-C1` à `T10-C5` (Options 1A, 2A, 3A, 4A, 5A), le maintien transitoire des anciens fichiers `kadi/kidas/` (Option 6A) et la création de la branche `feat/processing-pipeline` depuis `f30bbcd` ont été ratifiés par le mainteneur le 2026-12-26. Sur le SHA de validation du code `730be9178b4debff77baa16eb83e18d358f61ef8`, tous les contrôles CI bloquants de la PR #341 sont verts sur Python 3.12, 3.13, 3.14 (`1142 passed, 1 skipped, 4 deselected`) et l'extra `.xls` (avec 3 timeouts réseau non bloquants CHIRPS / Open-Meteo consignés en §16), et la revue incrémentale a rendu un avis technique favorable. Un test unitaire complémentaire sur `MultiIndex` en axe de colonnes accompagne la mise à jour finale de ce document.
@@ -769,7 +769,7 @@ La livraison de T10 ne ferme pas automatiquement G4 / DE-3 ou QU-5. Le statut fi
 ### Relevé d'exécution et de revue PR #341 (2026-12-26)
 
 - **SHA de base T10 (`refactor/v2.0.0`) :** `f30bbcd` (fusion PR #340 T9).
-- **Branche de travail et PR :** `feat/processing-pipeline`, PR **#341** ouverte (mergeable, avis technique favorable).
+- **Branche de travail et PR :** `feat/processing-pipeline`, PR **#341** fusionnée dans `refactor/v2.0.0` (commit `d2e30059ff875edda1b36db21f24045fee39b281`).
 - **SHA de validation du code en CI GitHub :** `730be9178b4debff77baa16eb83e18d358f61ef8` (historique de la branche : `03ad9a7d` -> `190a0f63` -> `730be917`, suivi du complément de test `MultiIndex` en axe de colonnes et de la présente mise à jour documentaire).
 - **Décisions ratifiées par le mainteneur :** Option 1A (`StepReport.validation: ValidationReport | None = None`), Option 2A (`source_digest` obligatoire sur URL HTTPS mise en cache), Option 3A (`CacheStorePipelineAdapter` dans `kadi/cache.py` avec paire `data:<key>` / `meta:<key>` dans le même namespace, écriture atomique en une transaction SQLite), Option 4A (validation échouée gouvernée par `on_error`, `DataError` en mode `raise`), Option 5A (format versionné strict JSON sans repli `repr()`), Option 6A (retrait de `kadi/kidas/pipeline.py` et `kadi/kidas/cache.py` différé au lot dédié de décommissionnement de `kadi.kidas`).
 - **Résultats CI GitHub constatés sur `730be9178b4debff77baa16eb83e18d358f61ef8` :**
@@ -782,4 +782,4 @@ La livraison de T10 ne ferme pas automatiquement G4 / DE-3 ou QU-5. Le statut fi
   - Complément final : ajout d'assertions dédiées sur `MultiIndex` en axe de colonnes dans `tests/unit/processing/test_pipeline.py` et mise à jour de ce relevé.
 - **Code legacy et `pickle` :** aucun `pickle` dans `kadi/processing/` ni `kadi/cache.py`. `kadi/kidas/cache.py` (lignes 15, 242, 270) reste l'unique résidu legacy contenant `pickle`, maintenu temporairement selon l'Option 6A jusqu'au retrait global de `kadi.kidas`.
 - **Portes ouvertes et statut module :** `G4` / `DE-3` et `QU-5` restent ouverts (`kadi/processing/crops.py` absent). `kadi.processing` demeure au statut `in_progress` dans `module-migration-registry.json`.
-- **Décision de clôture :** avis technique favorable ; PR #341 prête pour fusion dans `refactor/v2.0.0` par le mainteneur après passage vert de la CI sur le commit final.
+- **Décision de clôture :** Fusionné dans `refactor/v2.0.0` (PR #341, commit `d2e30059ff875edda1b36db21f24045fee39b281`). `kadi.processing` demeure au statut `in_progress` tant que `G4`/`DE-3` et la clôture transversale Phase 3 restent ouverts.

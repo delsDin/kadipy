@@ -8,7 +8,7 @@
 | Branche de travail proposée | `feat/io-api` |
 | Phase | 3 — `kadi.io` et `kadi.processing` |
 | Tâche | T6 — `kadi.io.api` et façade générique de `kadi.io` |
-| Statut du document | Clôturé localement et CI verte (16/16 check runs sur `48cf48e`, PR #336 prête pour fusion) |
+| Statut du document | Fusionné dans `refactor/v2.0.0` (PR #336, commit `44e9fb3` ; 16/16 check runs sur `48cf48e` ; correctif PR #337 `ce5ae50`) |
 | Baseline de préparation | `061cfc34d9d4b07c8ba39bd1a96d30351f505f70` — commit de fusion de la PR #335 dans `refactor/v2.0.0`, le 24 décembre 2026 |
 | Environnement de référence | `.kadi_venv` |
 | Plan parent | `docs/process/phase-3/01-plan-implementation-io-processing.md` |
@@ -773,7 +773,7 @@ T6 ne peut être déclaré terminé que si toutes les conditions suivantes sont 
 |---|---|
 | SHA de base T6 | `061cfc34d9d4b07c8ba39bd1a96d30351f505f70` (`refactor/v2.0.0`) |
 | Branche et SHA de code vérifié | `feat/io-api` : `34acc87` (implémentation initiale) -> `18f451c` (3 correctifs de revue) -> `48cf48e` (retrait `UnicodeEncodeError` redondant), suivi du présent commit de synchronisation documentaire |
-| PR T6 | PR #336 (`https://github.com/delsDin/kadipy/pull/336`, `feat/io-api` -> `refactor/v2.0.0`) |
+| PR T6 | PR #336 (`https://github.com/delsDin/kadipy/pull/336`, `feat/io-api` -> `refactor/v2.0.0`, fusionnée au commit `44e9fb3a4a0f9d2e913e45e62886aa820e23b043`) |
 | Clarifications de `io-contracts.md` | Ratifiées et inscrites dans §§3.5 et 3.6 (incluant la validation explicite de `client` fourni dans `ping` quel que soit le type de source) |
 | ADR-0007 | Synchronisé avec `_JsonValue` sur `HttpRequester.post` (statut `Accepted` et Option A conservés) |
 | `read_api` / `write_api` | Livrés dans `kadi/io/api.py` (`__all__` strict à 4 symboles, import interne limité à `kadi.errors` et `kadi.io.json`, normalisation `Content-Type` sur JSON invalide y compris `HttpResponse.json()`, garde `urlsplit` `ValueError -> ValidationError`) |

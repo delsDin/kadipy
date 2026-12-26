@@ -7,7 +7,7 @@
 | Branche cible | `refactor/v2.0.0` |
 | Phase | 3 — `kadi.io` et `kadi.processing` |
 | Tâche | T1 — Contrats publics et décisions d’architecture |
-| Statut | Contrats T1 rédigés sur `docs/phase3-t1-contracts`, en attente de revue PR |
+| Statut | Fusionné dans `refactor/v2.0.0` (PR #330, commit `34017a0` ; clarification Excel PR #332, commit `313d992`) |
 | Environnement de référence | `.kadi_venv` |
 | Plan parent | `01-plan-implementation-io-processing.md` |
 | Tâche précédente | `02-plan-t0-audit-initial-et-caracterisation.md` |
@@ -739,7 +739,7 @@ Un lot indépendant peut commencer si ses contrats sont approuvés, même si une
 
 ## 14. Fiche de clôture T1 — à compléter après exécution
 
-**Statut actuel :** Contrats, ADR et matrice de traçabilité T1 rédigés sur la branche `docs/phase3-t1-contracts`, prêts pour revue et fusion de PR vers `refactor/v2.0.0`.
+**Statut actuel :** Fusionné dans `refactor/v2.0.0` (PR #330, commit `34017a0bcb744d383931cf13c67dda8f18019cb2` ; clarification Excel PR #332, commit `313d99280651b2a990eae3250ff8db1738be989d`).
 
 | Élément | Résultat / preuve |
 |---|---|
@@ -768,6 +768,6 @@ Un lot indépendant peut commencer si ses contrats sont approuvés, même si une
 | Lots autorisés à démarrer | `T2`, `T3`, `T4`, `T5`, `T6`, `T7`, `T8`, `T9` (partie générique : `snake_case_columns`, `convert_units`, `convert_currency`, `add_geometry`, `to_crop_code`/`to_market` avec table injectée), `T10` (après fusion de la PR T1) |
 | Lots bloqués et motifs | Partie « tables natives cultures et marchés » de `T9` (`kadi/processing/crops.py`), bloquée sur `G4` / `DE-3` faute de source primaire et licence validées |
 | Réserves / responsables / échéances | `G4` / `DE-3` (mainteneur + agronome, avant intégration des tables natives en T9) ; `DE-1` (mainteneur + agronome, paramétrée en T8, avant Phase 4) ; `D6` (avant Phase 4) ; `D7` (avant Phase 5) ; alignement `tests/integrations/` dans `scripts/ci_detect_quality_scope.py` (en T10) |
-| Approbation du mainteneur | Décisions G1-G5 approuvées le 2026-12-20 ; validation finale de la PR T1 en attente de revue |
+| Approbation du mainteneur | Décisions G1-G5 approuvées le 2026-12-20 ; PR #330 (`34017a0`) et PR #332 (`313d992`) fusionnées dans `refactor/v2.0.0` |
 
 **T1 ne sera déclarée terminée qu’après revue et acceptation des contrats et décisions applicables.** Un point explicitement bloquant peut rester ouvert uniquement si les lots qui en dépendent sont identifiés et ne démarrent pas prématurément.
