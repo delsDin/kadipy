@@ -1083,3 +1083,26 @@ def test_score_content_bucketed_ndarray_deduplication_scales_and_preserves_sound
     large_df = pd.DataFrame({"vec": pd.Series(vectors, dtype="object")})
     qs_large = score(large_df)
     assert qs_large.consistency == pytest.approx(n_unique / (n_unique + 1))
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-DA-24")
+@pytest.mark.requirement("FR-DA-25")
+def test_complex_nan_arrays_share_bucket_and_match_in_score_and_reference() -> None:
+    """Complex arrays containing NaN hash and compare consistently with np.array_equal."""
+    arr_a = np.array([complex(float("nan"), 1.0)], dtype="complex128")
+    arr_b = np.array([complex(float("nan"), 2.0)], dtype="complex128")
+    arr_c = np.array([1.0 + 2.0j], dtype="complex128")
+    arr_obj = np.array([complex(1.0, float("nan"))], dtype=object)
+
+    df = pd.DataFrame({"vec": pd.Series([arr_a, arr_b, arr_c], dtype="object")})
+    # arr_b duplicates arr_a under np.array_equal(..., equal_nan=True) -> 1 duplicate out of 3
+    qs = score(df)
+    assert qs.consistency == pytest.approx(2 / 3)
+
+    res = check_reference(
+        pd.DataFrame({"vec": pd.Series([arr_a, arr_obj, arr_c], dtype="object")}),
+        column="vec",
+        allowed_values=[arr_b],
+    )
+    assert res.failing_rows == (2,)

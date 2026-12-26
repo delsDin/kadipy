@@ -198,6 +198,8 @@ def _is_scalar_missing(value: object) -> bool:
         return True
     if isinstance(value, (float, np.floating)):
         return math.isnan(float(value))
+    if isinstance(value, (complex, np.complexfloating)):
+        return math.isnan(value.real) or math.isnan(value.imag)
     if isinstance(value, (np.datetime64, np.timedelta64)):
         return bool(pd.isna(value))
     return False
@@ -517,7 +519,7 @@ def _arrays_equal(
         and right.dtype.kind in _NAN_AWARE_ARRAY_KINDS
     )
     try:
-        return bool(np.array_equal(left, right, equal_nan=use_equal_nan))
+        return np.array_equal(left, right, equal_nan=use_equal_nan)
     except (TypeError, ValueError):
         return False
 
@@ -539,7 +541,7 @@ def _values_equal(left: object, right: object) -> bool:
     except (TypeError, ValueError):
         return False
     if isinstance(result, (bool, np.bool_)):
-        return bool(result)
+        return result
     return False
 
 
