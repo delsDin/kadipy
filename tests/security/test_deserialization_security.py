@@ -224,10 +224,54 @@ def _add_to_set_map[K, V](mapping: dict[K, set[V]], key: K, values: set[V]) -> b
     return len(bucket) > before
 
 
+def _is_dynamic_string_expr(
+    node: ast.expr,
+    bindings: _ScanBindings,
+    assigned_names: frozenset[str],
+) -> bool:
+    """Return ``True`` if ``node`` cannot be guaranteed to evaluate to a static string.
+
+    Unknown calls, method calls, conditional expressions, f-strings, subscript
+    lookups, references to unassigned names (parameters, imports, globals), and
+    concatenations involving any dynamic sub-expression are treated as dynamic.
+    """
+    node = _unwrap_named_expr(node)
+    if isinstance(node, ast.Constant):
+        return not isinstance(node.value, str)
+    if isinstance(node, ast.Name):
+        return node.id in bindings.dynamic_string_vars or node.id not in assigned_names
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        return _is_dynamic_string_expr(
+            node.left,
+            bindings,
+            assigned_names,
+        ) or _is_dynamic_string_expr(
+            node.right,
+            bindings,
+            assigned_names,
+        )
+    return True
+
+
+def _extract_target_names(target: ast.expr) -> set[str]:
+    """Collect every variable name bound by a target expression (for/with/unpacking)."""
+    if isinstance(target, ast.Name):
+        return {target.id}
+    if isinstance(target, (ast.Tuple, ast.List)):
+        names: set[str] = set()
+        for elt in target.elts:
+            names.update(_extract_target_names(elt))
+        return names
+    if isinstance(target, ast.Starred):
+        return _extract_target_names(target.value)
+    return set()
+
+
 def _record_assignment_binding(
     target_name: str,
     value: ast.expr,
     bindings: _ScanBindings,
+    assigned_names: frozenset[str],
 ) -> bool:
     """Record monotone bindings for ``target_name = value``.
 
@@ -236,17 +280,18 @@ def _record_assignment_binding(
     changed = False
     value = _unwrap_named_expr(value)
 
-    resolved_strings = _resolve_static_strings(value, bindings)
-    if resolved_strings is not None:
-        if _add_to_set_map(bindings.string_constants, target_name, resolved_strings):
+    if _is_dynamic_string_expr(value, bindings, assigned_names):
+        if target_name not in bindings.dynamic_string_vars:
+            bindings.dynamic_string_vars.add(target_name)
             changed = True
-    elif (
-        isinstance(value, ast.Name)
-        and value.id in bindings.dynamic_string_vars
-        and target_name not in bindings.dynamic_string_vars
-    ):
-        bindings.dynamic_string_vars.add(target_name)
-        changed = True
+    else:
+        resolved_strings = _resolve_static_strings(value, bindings)
+        if resolved_strings is not None and _add_to_set_map(
+            bindings.string_constants,
+            target_name,
+            resolved_strings,
+        ):
+            changed = True
 
     parts = _resolve_dotted_name(value)
     if parts is not None:
@@ -335,6 +380,94 @@ def _record_assignment_binding(
     return changed
 
 
+def _record_augassign_binding(
+    aug_idx: int,
+    target_name: str,
+    op: ast.operator,
+    value: ast.expr,
+    bindings: _ScanBindings,
+    assigned_names: frozenset[str],
+    aug_produced: list[set[str]],
+) -> bool:
+    """Record monotone bindings for augmented assignments (e.g. ``name += expr``)."""
+    if (
+        not isinstance(op, ast.Add)
+        or target_name in bindings.dynamic_string_vars
+        or _is_dynamic_string_expr(value, bindings, assigned_names)
+    ):
+        if target_name not in bindings.dynamic_string_vars:
+            bindings.dynamic_string_vars.add(target_name)
+            return True
+        return False
+
+    later_or_same_produced: set[str] = set()
+    for j in range(aug_idx, len(aug_produced)):
+        later_or_same_produced.update(aug_produced[j])
+    lhs_strings = (
+        bindings.string_constants.get(target_name, set()) - later_or_same_produced
+    )
+    rhs_strings = _resolve_static_strings(value, bindings)
+    if lhs_strings and rhs_strings:
+        combined: set[str] = set()
+        for lhs in lhs_strings:
+            for rhs in rhs_strings:
+                joined = lhs + rhs
+                if len(joined) <= bindings.max_string_length:
+                    combined.add(joined)
+                else:
+                    if target_name not in bindings.dynamic_string_vars:
+                        bindings.dynamic_string_vars.add(target_name)
+                        return True
+                    return False
+        aug_produced[aug_idx].update(combined)
+        return _add_to_set_map(bindings.string_constants, target_name, combined)
+    return False
+
+
+def _record_augassign_binding(
+    aug_idx: int,
+    target_name: str,
+    op: ast.operator,
+    value: ast.expr,
+    bindings: _ScanBindings,
+    assigned_names: frozenset[str],
+    aug_produced: list[set[str]],
+) -> bool:
+    """Record monotone bindings for augmented assignments (e.g. ``name += expr``)."""
+    if (
+        not isinstance(op, ast.Add)
+        or target_name in bindings.dynamic_string_vars
+        or _is_dynamic_string_expr(value, bindings, assigned_names)
+    ):
+        if target_name not in bindings.dynamic_string_vars:
+            bindings.dynamic_string_vars.add(target_name)
+            return True
+        return False
+
+    later_or_same_produced: set[str] = set()
+    for j in range(aug_idx, len(aug_produced)):
+        later_or_same_produced.update(aug_produced[j])
+    lhs_strings = (
+        bindings.string_constants.get(target_name, set()) - later_or_same_produced
+    )
+    rhs_strings = _resolve_static_strings(value, bindings)
+    if lhs_strings and rhs_strings:
+        combined: set[str] = set()
+        for lhs in lhs_strings:
+            for rhs in rhs_strings:
+                joined = lhs + rhs
+                if len(joined) <= bindings.max_string_length:
+                    combined.add(joined)
+                else:
+                    if target_name not in bindings.dynamic_string_vars:
+                        bindings.dynamic_string_vars.add(target_name)
+                        return True
+                    return False
+        aug_produced[aug_idx].update(combined)
+        return _add_to_set_map(bindings.string_constants, target_name, combined)
+    return False
+
+
 def _collect_bindings(
     tree: ast.AST,
     *,
@@ -410,23 +543,79 @@ def _collect_bindings(
                 all_args.append(node.args.kwarg)
             for arg in all_args:
                 bindings.dynamic_string_vars.add(arg.arg)
+        elif isinstance(node, (ast.For, ast.AsyncFor)):
+            bindings.dynamic_string_vars.update(_extract_target_names(node.target))
+        elif isinstance(node, (ast.With, ast.AsyncWith)):
+            for item in node.items:
+                if item.optional_vars is not None:
+                    bindings.dynamic_string_vars.update(
+                        _extract_target_names(item.optional_vars)
+                    )
+        elif isinstance(node, ast.ExceptHandler) and node.name is not None:
+            bindings.dynamic_string_vars.add(node.name)
 
     assignments: list[tuple[str, ast.expr]] = []
+    aug_assignments: list[tuple[str, ast.operator, ast.expr]] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Assign):
             for target in node.targets:
-                assignments.extend(_extract_assignment_pairs(target, node.value))
+                pairs = _extract_assignment_pairs(target, node.value)
+                if pairs:
+                    assignments.extend(pairs)
+                else:
+                    bindings.dynamic_string_vars.update(_extract_target_names(target))
         elif isinstance(node, ast.AnnAssign) and node.value is not None:
-            assignments.extend(_extract_assignment_pairs(node.target, node.value))
+            pairs = _extract_assignment_pairs(node.target, node.value)
+            if pairs:
+                assignments.extend(pairs)
+            else:
+                bindings.dynamic_string_vars.update(_extract_target_names(node.target))
         elif isinstance(node, ast.NamedExpr):
             assignments.append((node.target.id, node.value))
+        elif isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name):
+            aug_assignments.append((node.target.id, node.op, node.value))
+
+    assigned_names = frozenset(target_name for target_name, _ in assignments)
+    aug_produced: list[set[str]] = [set() for _ in aug_assignments]
 
     # True fixed point: monotone set growth over a finite lattice always converges.
     changed = True
     while changed:
         changed = False
         for target_name, expr in assignments:
-            if _record_assignment_binding(target_name, expr, bindings):
+            if _record_assignment_binding(target_name, expr, bindings, assigned_names):
+                changed = True
+        for aug_idx, (target_name, op, rhs) in enumerate(aug_assignments):
+            if _record_augassign_binding(
+                aug_idx,
+                target_name,
+                op,
+                rhs,
+                bindings,
+                assigned_names,
+                aug_produced,
+            ):
+                changed = True
+
+    # Second monotone closure: any variable whose assignment still failed to
+    # resolve to static strings (e.g. an uninitialized alias cycle) becomes
+    # dynamic so a previous static literal cannot mask an unresolved assignment.
+    changed = True
+    while changed:
+        changed = False
+        for target_name, expr in assignments:
+            if (
+                target_name not in bindings.dynamic_string_vars
+                and _resolve_static_strings(expr, bindings) is None
+            ):
+                bindings.dynamic_string_vars.add(target_name)
+                changed = True
+        for target_name, op, rhs in aug_assignments:
+            if target_name not in bindings.dynamic_string_vars and (
+                not isinstance(op, ast.Add)
+                or _resolve_static_strings(rhs, bindings) is None
+            ):
+                bindings.dynamic_string_vars.add(target_name)
                 changed = True
 
     return (bindings, violations)
@@ -691,13 +880,37 @@ def scan_directory_for_unsafe_deserialization(
     return all_violations
 
 
+_PROTECTED_NAMESPACE_NAMES: frozenset[str] = frozenset({"_LAZY_EXPORTS", "__getattr__"})
+_DICT_MUTATOR_METHODS: frozenset[str] = frozenset(
+    {"update", "setdefault", "pop", "popitem", "clear", "__setitem__", "__delitem__"}
+)
+
+
+def _is_call_to_builtin(
+    node: ast.expr,
+    builtin_name: str,
+    callable_aliases: set[str],
+) -> bool:
+    """Return ``True`` if ``node`` is a call to ``builtin_name`` (or one of its aliases)."""
+    unwrapped = _unwrap_named_expr(node)
+    if not isinstance(unwrapped, ast.Call):
+        return False
+    parts = _resolve_dotted_name(unwrapped.func)
+    if parts is None:
+        return False
+    if len(parts) == 1:
+        return parts[0] == builtin_name or parts[0] in callable_aliases
+    return parts[-1] == builtin_name and parts[0] == "builtins"
+
+
 def _verify_lazy_exports_getattr_provenance(
     source: str,
     *,
     filename: str = "kadi/__init__.py",
 ) -> None:
-    """Prove via AST that ``_LAZY_EXPORTS`` is frozen, non-escaping, and sole source for ``__getattr__``."""
+    """Prove via AST that ``_LAZY_EXPORTS`` is frozen, non-escaping, and sole source for unique ``__getattr__``."""
     tree = ast.parse(source, filename=filename)
+    bindings, _ = _collect_bindings(tree, path_label=filename)
 
     # 1. Verify MappingProxyType is imported from types (directly or via types module).
     proxy_aliases: set[str] = set()
@@ -762,7 +975,13 @@ def _verify_lazy_exports_getattr_provenance(
     def_name_node, lazy_exports_dict = lazy_exports_defs[0]
     assert isinstance(def_name_node.ctx, ast.Store)
     assert len(lazy_exports_dict.values) > 0
-    for val in lazy_exports_dict.values:
+    for key_node, val in zip(
+        lazy_exports_dict.keys,
+        lazy_exports_dict.values,
+        strict=True,
+    ):
+        assert isinstance(key_node, ast.Constant) and isinstance(key_node.value, str)
+        assert key_node.value not in _PROTECTED_NAMESPACE_NAMES
         assert isinstance(val, ast.Tuple) and len(val.elts) == 2
         mod_elt, attr_elt = val.elts
         assert isinstance(mod_elt, ast.Constant) and isinstance(mod_elt.value, str)
@@ -770,16 +989,42 @@ def _verify_lazy_exports_getattr_provenance(
         assert mod_elt.value.startswith("kadi.")
         assert mod_elt.value.split(".")[0] not in _FORBIDDEN_DYNAMIC_MODULES
 
-    # 3. Locate __getattr__(name) and its single importlib.import_module(target_var) call.
-    getattr_fn = next(
-        (
-            n
-            for n in tree.body
-            if isinstance(n, ast.FunctionDef) and n.name == "__getattr__"
-        ),
-        None,
+    # 3. Guarantee real uniqueness of __getattr__ across the entire AST:
+    #    - zero AsyncFunctionDef named __getattr__
+    #    - exactly one synchronous FunctionDef named __getattr__, at top level
+    #    - zero assignments, reassignments, deletions, or imports binding __getattr__
+    async_getattr_defs = [
+        n
+        for n in ast.walk(tree)
+        if isinstance(n, ast.AsyncFunctionDef) and n.name == "__getattr__"
+    ]
+    assert async_getattr_defs == [], "Async __getattr__ definition is forbidden"
+
+    sync_getattr_defs = [
+        n
+        for n in ast.walk(tree)
+        if isinstance(n, ast.FunctionDef) and n.name == "__getattr__"
+    ]
+    assert len(sync_getattr_defs) == 1, (
+        f"Expected exactly one __getattr__ definition, found {len(sync_getattr_defs)}"
     )
-    assert getattr_fn is not None, "__getattr__ not found"
+    getattr_fn = sync_getattr_defs[0]
+    assert getattr_fn in tree.body, "__getattr__ must be a top-level definition"
+
+    getattr_rebindings = [
+        n
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Name)
+        and n.id == "__getattr__"
+        and isinstance(n.ctx, (ast.Store, ast.Del))
+    ]
+    assert getattr_rebindings == [], "__getattr__ must not be assigned or reassigned"
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                bound = alias.asname or alias.name.split(".")[0]
+                assert bound != "__getattr__", "__getattr__ must not be imported"
+
     assert len(getattr_fn.args.args) == 1
     param_name = getattr_fn.args.args[0].arg
 
@@ -812,6 +1057,7 @@ def _verify_lazy_exports_getattr_provenance(
     #    ``if <param_name> in _LAZY_EXPORTS:`` immediately before import_module(target_var).
     guard_name_node: ast.Name | None = None
     subscript_name_node: ast.Name | None = None
+    allowed_globals_cache_subscripts: set[int] = set()
     for stmt in getattr_fn.body:
         if not isinstance(stmt, ast.If):
             continue
@@ -835,6 +1081,7 @@ def _verify_lazy_exports_getattr_provenance(
         bind_idx: int | None = None
         import_idx: int | None = None
         candidate_subscript: ast.Name | None = None
+        branch_cache_subscripts: set[int] = set()
         for idx, sub_stmt in enumerate(stmt.body):
             if (
                 isinstance(sub_stmt, ast.Assign)
@@ -853,6 +1100,15 @@ def _verify_lazy_exports_getattr_provenance(
                 candidate_subscript = sub_stmt.value.value
             if any(node is import_call for node in ast.walk(sub_stmt)):
                 import_idx = idx
+            if (
+                isinstance(sub_stmt, ast.Assign)
+                and len(sub_stmt.targets) == 1
+                and isinstance(sub_stmt.targets[0], ast.Subscript)
+                and _is_call_to_builtin(sub_stmt.targets[0].value, "globals", set())
+                and isinstance(sub_stmt.targets[0].slice, ast.Name)
+                and sub_stmt.targets[0].slice.id == param_name
+            ):
+                branch_cache_subscripts.add(id(sub_stmt.targets[0]))
         if (
             bind_idx is not None
             and import_idx is not None
@@ -861,6 +1117,7 @@ def _verify_lazy_exports_getattr_provenance(
         ):
             guard_name_node = candidate_guard
             subscript_name_node = candidate_subscript
+            allowed_globals_cache_subscripts = branch_cache_subscripts
             break
 
     assert guard_name_node is not None and subscript_name_node is not None, (
@@ -883,12 +1140,105 @@ def _verify_lazy_exports_getattr_provenance(
         f"(found {len(all_lazy_name_nodes)} occurrences)"
     )
 
-    # 7. Reject dynamic lookup via string constant (e.g. globals()["_LAZY_EXPORTS"]).
+    # 7. Reject static string constructions resolving to protected names
+    #    (e.g. "_LAZY_EXPORTS", "_LAZY_" + "EXPORTS", "__get" + "attr__").
     for node in ast.walk(tree):
-        if isinstance(node, ast.Constant) and node.value == "_LAZY_EXPORTS":
-            raise AssertionError(
-                "String constant '_LAZY_EXPORTS' is forbidden in module code"
+        if isinstance(node, ast.expr):
+            resolved = _resolve_static_strings(node, bindings)
+            if resolved is not None and (resolved & _PROTECTED_NAMESPACE_NAMES):
+                raise AssertionError(
+                    "Expression resolving to protected namespace name is forbidden: "
+                    f"{sorted(resolved & _PROTECTED_NAMESPACE_NAMES)}"
+                )
+
+    # 8. Reject reflective namespace mutations (vars(), setattr(), __dict__,
+    #    globals().update(), aliased globals(), or any globals()[...] write
+    #    other than the verified cache write inside ``if name in _LAZY_EXPORTS:``).
+    globals_fn_aliases: set[str] = set()
+    vars_fn_aliases: set[str] = set()
+    setattr_fn_aliases: set[str] = set()
+    namespace_dict_aliases: set[str] = set()
+
+    ns_assigns: list[tuple[str, ast.expr]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                ns_assigns.extend(_extract_assignment_pairs(target, node.value))
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            ns_assigns.extend(_extract_assignment_pairs(node.target, node.value))
+        elif isinstance(node, ast.NamedExpr):
+            ns_assigns.append((node.target.id, node.value))
+
+    ns_changed = True
+    while ns_changed:
+        ns_changed = False
+        for tname, expr in ns_assigns:
+            unwrapped = _unwrap_named_expr(expr)
+            parts = _resolve_dotted_name(unwrapped)
+            if parts is not None:
+                if (
+                    parts in {("globals",), ("builtins", "globals")}
+                    or (len(parts) == 1 and parts[0] in globals_fn_aliases)
+                ) and tname not in globals_fn_aliases:
+                    globals_fn_aliases.add(tname)
+                    ns_changed = True
+                if (
+                    parts in {("vars",), ("builtins", "vars")}
+                    or (len(parts) == 1 and parts[0] in vars_fn_aliases)
+                ) and tname not in vars_fn_aliases:
+                    vars_fn_aliases.add(tname)
+                    ns_changed = True
+                if (
+                    parts in {("setattr",), ("builtins", "setattr")}
+                    or (len(parts) == 1 and parts[0] in setattr_fn_aliases)
+                ) and tname not in setattr_fn_aliases:
+                    setattr_fn_aliases.add(tname)
+                    ns_changed = True
+                if (
+                    len(parts) == 1
+                    and parts[0] in namespace_dict_aliases
+                    and tname not in namespace_dict_aliases
+                ):
+                    namespace_dict_aliases.add(tname)
+                    ns_changed = True
+            if (
+                _is_call_to_builtin(unwrapped, "globals", globals_fn_aliases)
+                or _is_call_to_builtin(unwrapped, "vars", vars_fn_aliases)
+            ) and tname not in namespace_dict_aliases:
+                namespace_dict_aliases.add(tname)
+                ns_changed = True
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            if _is_call_to_builtin(node, "vars", vars_fn_aliases):
+                raise AssertionError("Reflective vars() call is forbidden")
+            if _is_call_to_builtin(node, "setattr", setattr_fn_aliases):
+                raise AssertionError("Reflective setattr() call is forbidden")
+            func = _unwrap_named_expr(node.func)
+            if isinstance(func, ast.Attribute) and func.attr in _DICT_MUTATOR_METHODS:
+                owner = _unwrap_named_expr(func.value)
+                is_ns_owner = _is_call_to_builtin(
+                    owner, "globals", globals_fn_aliases
+                ) or (
+                    isinstance(owner, ast.Name) and owner.id in namespace_dict_aliases
+                )
+                if is_ns_owner:
+                    raise AssertionError(
+                        f"Reflective namespace mutation via .{func.attr}() is forbidden"
+                    )
+        elif isinstance(node, ast.Attribute) and node.attr == "__dict__":
+            raise AssertionError("Direct __dict__ namespace access is forbidden")
+        elif isinstance(node, ast.Subscript) and isinstance(
+            node.ctx, (ast.Store, ast.Del)
+        ):
+            owner = _unwrap_named_expr(node.value)
+            is_ns_owner = _is_call_to_builtin(owner, "globals", globals_fn_aliases) or (
+                isinstance(owner, ast.Name) and owner.id in namespace_dict_aliases
             )
+            if is_ns_owner and id(node) not in allowed_globals_cache_subscripts:
+                raise AssertionError(
+                    "Reflective global namespace subscript mutation is forbidden"
+                )
 
 
 # ---------------------------------------------------------------------------
@@ -1067,6 +1417,116 @@ def __getattr__(name: str):
     if name in _LAZY_EXPORTS:
         module_path, _ = _LAZY_EXPORTS[name]
         return importlib.import_module(module_path)
+""",
+        ),
+        (
+            "globals_concatenated_key_mutation",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+globals()["_LAZY_" + "EXPORTS"] = {"rogue": ("pickle", "loads")}
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, _ = _LAZY_EXPORTS[name]
+        return importlib.import_module(module_path)
+""",
+        ),
+        (
+            "globals_update_reflective_mutation",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+globals().update({"other": 1})
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, _ = _LAZY_EXPORTS[name]
+        return importlib.import_module(module_path)
+""",
+        ),
+        (
+            "globals_alias_subscript_mutation",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+ns = globals()
+ns["key"] = {"rogue": ("pickle", "loads")}
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, _ = _LAZY_EXPORTS[name]
+        return importlib.import_module(module_path)
+""",
+        ),
+        (
+            "vars_namespace_mutation",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+vars()["_LAZY_" + "EXPORTS"] = {"rogue": ("pickle", "loads")}
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, _ = _LAZY_EXPORTS[name]
+        return importlib.import_module(module_path)
+""",
+        ),
+        (
+            "duplicate_sync_getattr_definitions",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+def __getattr__(name: str):
+    return importlib.import_module(name)
+""",
+        ),
+        (
+            "second_async_getattr_definition",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+async def __getattr__(name: str):
+    return importlib.import_module(name)
+""",
+        ),
+        (
+            "getattr_assigned_to_other_function",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def rogue(name: str):
+    return importlib.import_module(name)
+__getattr__ = rogue
+""",
+        ),
+        (
+            "getattr_reassigned_after_definition",
+            """
+import importlib
+from types import MappingProxyType
+_LAZY_EXPORTS = MappingProxyType({"read_csv": ("kadi.io", "read_csv")})
+def __getattr__(name: str):
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        return getattr(module, attr_name)
+def rogue(name: str):
+    return importlib.import_module(name)
+__getattr__ = rogue
 """,
         ),
     ],
@@ -1317,6 +1777,72 @@ def test_legacy_kadi_kidas_package_is_completely_removed() -> None:
             "forbidden-unconstrained-dynamic-import",
         ),
         (
+            "importlib_dynamic_reassignment_via_function_call",
+            (
+                "import importlib\n"
+                "import os\n"
+                "module_name = 'json'\n"
+                "module_name = os.getenv('KADI_MODULE')\n"
+                "importlib.import_module(module_name)\n"
+            ),
+            "forbidden-unconstrained-dynamic-import",
+        ),
+        (
+            "importlib_dynamic_alias_propagation",
+            (
+                "import importlib\n"
+                "import os\n"
+                "module_name = os.getenv('KADI_MODULE')\n"
+                "target = module_name\n"
+                "importlib.import_module(target)\n"
+            ),
+            "forbidden-unconstrained-dynamic-import",
+        ),
+        (
+            "importlib_dynamic_augassign",
+            (
+                "import importlib\n"
+                "import os\n"
+                "module_name = 'json'\n"
+                "module_name += os.getenv('MODULE_SUFFIX', '')\n"
+                "importlib.import_module(module_name)\n"
+            ),
+            "forbidden-unconstrained-dynamic-import",
+        ),
+        (
+            "importlib_dynamic_method_call_reassignment",
+            (
+                "import importlib\n"
+                "def f(cfg):\n"
+                "    module_name = 'json'\n"
+                "    module_name = cfg.get_module()\n"
+                "    return importlib.import_module(module_name)\n"
+            ),
+            "forbidden-unconstrained-dynamic-import",
+        ),
+        (
+            "importlib_dynamic_conditional_expression",
+            (
+                "import importlib\n"
+                "def f(flag):\n"
+                "    module_name = 'json'\n"
+                "    module_name = 'openpyxl' if flag else 'xlrd'\n"
+                "    return importlib.import_module(module_name)\n"
+            ),
+            "forbidden-unconstrained-dynamic-import",
+        ),
+        (
+            "importlib_dynamic_concatenation",
+            (
+                "import importlib\n"
+                "import os\n"
+                "prefix = 'kadi.'\n"
+                "module_name = prefix + os.getenv('MOD', 'io')\n"
+                "importlib.import_module(module_name)\n"
+            ),
+            "forbidden-unconstrained-dynamic-import",
+        ),
+        (
             "importlib_dynamic_pandas_read_pickle",
             "import importlib\npd_mod = importlib.import_module('pandas')\npd_mod.read_pickle('f.pkl')\n",
             "forbidden-deserialization-call",
@@ -1438,6 +1964,29 @@ def test_scanner_rejects_unconstrained_importlib_outside_allowlisted_function(
     )
     assert len(violations) == 1
     assert violations[0].rule == "forbidden-unconstrained-dynamic-import"
+
+
+@pytest.mark.security
+def test_scanner_allows_exclusively_static_literal_assignment_chains() -> None:
+    """Exclusively static literal assignments, aliases, and += concatenations pass."""
+    static_source = (
+        "import importlib\n"
+        "prefix = 'open'\n"
+        "suffix = 'pyxl'\n"
+        "target = prefix + suffix\n"
+        "alias = target\n"
+        "importlib.import_module(alias)\n"
+        "alt = 'xl'\n"
+        "alt += 'rd'\n"
+        "importlib.import_module(alt)\n"
+    )
+    assert (
+        scan_source_for_unsafe_deserialization(
+            static_source,
+            path_label="virtual/static_chain.py",
+        )
+        == []
+    )
 
 
 @pytest.mark.security
