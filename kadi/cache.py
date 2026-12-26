@@ -29,6 +29,7 @@ __all__ = [
     "CachePayload",
     "CacheStats",
     "CacheStore",
+    "CacheStorePipelineAdapter",
     "JsonScalar",
     "JsonValue",
     "PayloadKind",
@@ -433,7 +434,7 @@ class CacheStore:
                     "DELETE FROM kadi_cache_entries WHERE namespace = ?",
                     (clean_ns,),
                 )
-                return int(cur.rowcount)
+                return cur.rowcount
         except sqlite3.Error as exc:
             raise SourceUnavailableError(
                 f"Failed to invalidate namespace in cache database '{self._db_path}'.",
@@ -453,7 +454,7 @@ class CacheStore:
                     """,
                     (now_iso,),
                 )
-                return int(cur.rowcount)
+                return cur.rowcount
         except sqlite3.Error as exc:
             raise SourceUnavailableError(
                 f"Failed to purge expired entries from '{self._db_path}'.",
@@ -503,3 +504,236 @@ class CacheStore:
     def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
         """Exit context manager and close the SQLite connection."""
         self.close()
+
+
+_PIPELINE_DATA_PREFIX = "data:"
+_PIPELINE_META_PREFIX = "meta:"
+
+
+def _validate_json_metadata(value: object, *, argument: str) -> dict[str, JsonValue]:
+    """Validate that ``value`` is a strict JSON-serializable string-keyed dict."""
+    if not isinstance(value, dict):
+        raise ValidationError("must be a dictionary", argument=argument)
+    normalized = _validate_json_node(value, argument=argument)
+    if not isinstance(normalized, dict):  # pragma: no cover - guarded above
+        raise ValidationError("must be a dictionary", argument=argument)
+    return normalized
+
+
+def _validate_json_node(value: object, *, argument: str) -> JsonValue:
+    """Recursively validate a strict RFC 8259 JSON node without NaN/Infinity."""
+    if value is None or isinstance(value, (bool, str, int)):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValidationError(
+                "metadata must not contain non-finite floats",
+                argument=argument,
+            )
+        return value
+    if isinstance(value, list):
+        return [_validate_json_node(item, argument=argument) for item in value]
+    if isinstance(value, dict):
+        result: dict[str, JsonValue] = {}
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise ValidationError(
+                    "metadata dictionary keys must be strings",
+                    argument=argument,
+                )
+            result[key] = _validate_json_node(item, argument=argument)
+        return result
+    raise ValidationError(
+        f"metadata contains unsupported type '{type(value).__name__}'",
+        argument=argument,
+    )
+
+
+class CacheStorePipelineAdapter:
+    """Structural adapter exposing ``CacheStore`` to ``kadi.processing.Pipeline`` (ADR-0008).
+
+    Stores each cached pipeline result as a coherent pair of entries
+    (``data:<key>`` for the DataFrame and ``meta:<key>`` for its JSON metadata)
+    inside the same SQLite ``CacheStore`` and namespace, with zero ``pickle``
+    usage and without importing ``kadi.processing``.
+
+    Args:
+        store: Underlying :class:`CacheStore` instance.
+
+    Raises:
+        ValidationError: If ``store`` is not a :class:`CacheStore`.
+
+    Example:
+        >>> import tempfile
+        >>> from datetime import UTC, datetime
+        >>> from pathlib import Path
+        >>> import pandas as pd
+        >>> with tempfile.TemporaryDirectory() as tmp:
+        ...     with CacheStore(Path(tmp) / "cache.db") as store:
+        ...         adapter = CacheStorePipelineAdapter(store)
+        ...         adapter.set_dataframe(
+        ...             "processing.pipeline",
+        ...             "k1",
+        ...             pd.DataFrame({"a": [1, 2]}),
+        ...             {"input_rows": 2},
+        ...             schema_version="2.0.0",
+        ...             source="sample.csv",
+        ...             simulated=False,
+        ...             fetched_at_utc=datetime(2026, 6, 1, tzinfo=UTC),
+        ...             ttl_s=60.0,
+        ...         )
+        ...         hit = adapter.get_dataframe(
+        ...             "processing.pipeline",
+        ...             "k1",
+        ...             expected_schema_version="2.0.0",
+        ...         )
+        ...         hit is not None and hit[1]["input_rows"] == 2
+        True
+    """
+
+    def __init__(self, store: CacheStore) -> None:
+        """Bind the adapter to an existing :class:`CacheStore` instance."""
+        if not isinstance(store, CacheStore):
+            raise ValidationError(
+                "store must be a CacheStore instance",
+                argument="store",
+            )
+        self._store = store
+
+    @property
+    def store(self) -> CacheStore:
+        """Return the underlying :class:`CacheStore` instance."""
+        return self._store
+
+    def get_dataframe(
+        self,
+        namespace: str,
+        key: str,
+        *,
+        expected_schema_version: str,
+    ) -> tuple[pd.DataFrame, dict[str, object]] | None:
+        """Retrieve a cached ``(DataFrame, metadata)`` pair or return ``None``.
+
+        A hit is returned only when both the DataFrame and metadata entries
+        exist, match ``expected_schema_version``, and have valid runtime types.
+        Any orphaned or mismatched entry is purged cleanly.
+        """
+        clean_ns = _validate_non_empty(namespace, argument="namespace")
+        clean_key = _validate_non_empty(key, argument="key")
+        clean_schema = _validate_non_empty(
+            expected_schema_version,
+            argument="expected_schema_version",
+        )
+        data_key = f"{_PIPELINE_DATA_PREFIX}{clean_key}"
+        meta_key = f"{_PIPELINE_META_PREFIX}{clean_key}"
+
+        data_entry = self._store.get(
+            clean_ns,
+            data_key,
+            expected_schema_version=clean_schema,
+        )
+        meta_entry = self._store.get(
+            clean_ns,
+            meta_key,
+            expected_schema_version=clean_schema,
+        )
+
+        if data_entry is None or meta_entry is None:
+            self._cleanup_pair(clean_ns, data_key, meta_key, data_entry, meta_entry)
+            return None
+
+        if not isinstance(data_entry.payload, pd.DataFrame) or not isinstance(
+            meta_entry.payload, dict
+        ):
+            logger.warning(
+                "Invalid pipeline cache pair (%s/%s) removed.",
+                clean_ns,
+                clean_key,
+            )
+            self._store.delete(clean_ns, data_key)
+            self._store.delete(clean_ns, meta_key)
+            return None
+
+        return (
+            data_entry.payload,
+            cast(dict[str, object], dict(meta_entry.payload)),
+        )
+
+    def set_dataframe(
+        self,
+        namespace: str,
+        key: str,
+        df: pd.DataFrame,
+        metadata: dict[str, object],
+        *,
+        schema_version: str,
+        source: str,
+        simulated: bool,
+        fetched_at_utc: datetime,
+        ttl_s: float | None,
+    ) -> None:
+        """Store a ``(DataFrame, metadata)`` pair in the underlying ``CacheStore``."""
+        clean_ns = _validate_non_empty(namespace, argument="namespace")
+        clean_key = _validate_non_empty(key, argument="key")
+        clean_schema = _validate_non_empty(schema_version, argument="schema_version")
+        clean_source = _validate_non_empty(source, argument="source")
+        if not isinstance(df, pd.DataFrame):
+            raise ValidationError("df must be a pandas.DataFrame", argument="df")
+        if not isinstance(simulated, bool):
+            raise ValidationError("simulated must be a boolean", argument="simulated")
+        if not isinstance(fetched_at_utc, datetime):
+            raise ValidationError(
+                "fetched_at_utc must be a datetime instance",
+                argument="fetched_at_utc",
+            )
+        clean_meta = _validate_json_metadata(metadata, argument="metadata")
+        provenance = ProvenanceEntry(
+            source=clean_source,
+            simulated=simulated,
+            fetched_at_utc=fetched_at_utc,
+        )
+
+        data_key = f"{_PIPELINE_DATA_PREFIX}{clean_key}"
+        meta_key = f"{_PIPELINE_META_PREFIX}{clean_key}"
+
+        self._store.set(
+            clean_ns,
+            meta_key,
+            clean_meta,
+            schema_version=clean_schema,
+            provenance=provenance,
+            ttl_s=ttl_s,
+        )
+        try:
+            self._store.set(
+                clean_ns,
+                data_key,
+                df,
+                schema_version=clean_schema,
+                provenance=provenance,
+                ttl_s=ttl_s,
+            )
+        except Exception:
+            try:
+                self._store.delete(clean_ns, meta_key)
+            except Exception:
+                logger.warning(
+                    "Failed to roll back companion metadata entry (%s/%s).",
+                    clean_ns,
+                    meta_key,
+                )
+            raise
+
+    def _cleanup_pair(
+        self,
+        namespace: str,
+        data_key: str,
+        meta_key: str,
+        data_entry: CacheEntry | None,
+        meta_entry: CacheEntry | None,
+    ) -> None:
+        """Delete whichever half of an incomplete cache pair still exists."""
+        if data_entry is not None:
+            self._store.delete(namespace, data_key)
+        if meta_entry is not None:
+            self._store.delete(namespace, meta_key)
