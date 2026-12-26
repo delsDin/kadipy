@@ -49,7 +49,7 @@ Notes:
 
 ### 2.4 Missing Value Semantics
 
-- KadiPy treats Python `None`, `float("nan")`, `np.nan`, `pd.NA`, and `pd.NaT` as missing values (`pd.isna(v)` is `True`).
+- KadiPy treats Python `None`, `float("nan")`, `np.nan`, `pd.NA`, `pd.NaT` (including `np.datetime64("NaT")` and `np.timedelta64("NaT")`), and complex scalars with a `NaN` real or imaginary component as missing values (`pd.isna(v)` is `True`).
 - Empty strings `""` and whitespace-only strings `"   "` are NOT implicitly converted to missing values by readers or validators unless explicitly cleaned; `check_schema` treats `""` as `"str"`, and `check_reference` treats `""` as a non-null value.
 - Sentinel values such as `-999`, `"N/A"`, or `"unknown"` are NEVER treated as missing silently.
 - **`drop_outliers` (`FR-DA-07`):** missing values MUST NEVER be classified as outliers and MUST always stay in `OutlierResult.cleaned`.
