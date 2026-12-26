@@ -35,6 +35,13 @@ _FORBIDDEN_ATTR_CALLS: dict[str, frozenset[str]] = {
     "pandas": frozenset({"read_pickle"}),
 }
 _FORBIDDEN_METHOD_NAMES: frozenset[str] = frozenset({"read_pickle", "to_pickle"})
+_ALLOWED_DYNAMIC_IMPORT_CALLSITES: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("kadi/__init__.py", "__getattr__"),
+        ("kadi/io/netcdf.py", "_import_optional_module"),
+    }
+)
+_ALLOWED_NETCDF_OPTIONAL_MODULES: frozenset[str] = frozenset({"xarray", "netCDF4"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,7 +96,18 @@ def _resolve_static_string(
 
 
 def _has_unsafe_allow_pickle(call: ast.Call) -> bool:
-    """Return ``True`` if ``numpy.load`` uses non-False ``allow_pickle`` or ``**kwargs``."""
+    """Return ``True`` if ``numpy.load`` allows pickle via positional/keyword args or unpacking."""
+    for arg in call.args[:3]:
+        if isinstance(arg, ast.Starred):
+            return True
+    if len(call.args) >= 3:
+        pos_allow_pickle = call.args[2]
+        is_explicit_false = (
+            isinstance(pos_allow_pickle, ast.Constant)
+            and pos_allow_pickle.value is False
+        )
+        if not is_explicit_false:
+            return True
     for kw in call.keywords:
         if kw.arg is None:
             return True
@@ -136,11 +154,43 @@ def _extract_dynamic_import_target(
 ) -> str | None:
     """Extract statically resolvable target module name from a dynamic import call."""
     if call.args:
+        if isinstance(call.args[0], ast.Starred):
+            return None
         return _resolve_static_string(call.args[0], bindings.string_constants)
     for kw in call.keywords:
+        if kw.arg is None:
+            return None
         if kw.arg == "name":
             return _resolve_static_string(kw.value, bindings.string_constants)
     return None
+
+
+def _record_assignment_binding(
+    target_name: str,
+    value: ast.expr,
+    bindings: _ScanBindings,
+) -> None:
+    """Track simple constant strings, dynamic-import callables, and module aliases."""
+    val_str = _resolve_static_string(value, bindings.string_constants)
+    if val_str is not None:
+        bindings.string_constants[target_name] = val_str
+        return
+    parts = _resolve_dotted_name(value)
+    if parts is not None:
+        if _is_builtin_dunder_import(parts, bindings):
+            bindings.symbol_aliases[target_name] = ("builtins", "__import__")
+        elif _is_importlib_import_module(parts, bindings):
+            bindings.symbol_aliases[target_name] = ("importlib", "import_module")
+        return
+    if isinstance(value, ast.Call):
+        call_parts = _resolve_dotted_name(value.func)
+        if call_parts is not None and (
+            _is_builtin_dunder_import(call_parts, bindings)
+            or _is_importlib_import_module(call_parts, bindings)
+        ):
+            mod_target = _extract_dynamic_import_target(value, bindings)
+            if mod_target is not None and not mod_target.startswith("."):
+                bindings.module_aliases[target_name] = mod_target.split(".")[0]
 
 
 def _collect_bindings(
@@ -205,30 +255,59 @@ def _collect_bindings(
     for node in ast.walk(tree):
         if isinstance(node, ast.Assign) and len(node.targets) == 1:
             target = node.targets[0]
-            if not isinstance(target, ast.Name):
-                continue
-            val_str = _resolve_static_string(node.value, bindings.string_constants)
-            if val_str is not None:
-                bindings.string_constants[target.id] = val_str
-                continue
-            parts = _resolve_dotted_name(node.value)
-            if parts is not None:
-                if _is_builtin_dunder_import(parts, bindings):
-                    bindings.symbol_aliases[target.id] = ("builtins", "__import__")
-                elif _is_importlib_import_module(parts, bindings):
-                    bindings.symbol_aliases[target.id] = ("importlib", "import_module")
-                continue
-            if isinstance(node.value, ast.Call):
-                call_parts = _resolve_dotted_name(node.value.func)
-                if call_parts is not None and (
-                    _is_builtin_dunder_import(call_parts, bindings)
-                    or _is_importlib_import_module(call_parts, bindings)
-                ):
-                    mod_target = _extract_dynamic_import_target(node.value, bindings)
-                    if mod_target is not None:
-                        bindings.module_aliases[target.id] = mod_target.split(".")[0]
+            if isinstance(target, ast.Name):
+                _record_assignment_binding(target.id, node.value, bindings)
+        elif (
+            isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.value is not None
+        ):
+            _record_assignment_binding(node.target.id, node.value, bindings)
 
     return (bindings, violations)
+
+
+def _check_resolved_module_attr_call(
+    node: ast.Call,
+    *,
+    resolved_mod: str,
+    attr: str,
+    display_symbol: str,
+    path_label: str,
+) -> list[DeserializationViolation]:
+    """Check an attribute call once its target module root and attribute name are known."""
+    found: list[DeserializationViolation] = []
+    if (
+        resolved_mod in _FORBIDDEN_ATTR_CALLS
+        and attr in _FORBIDDEN_ATTR_CALLS[resolved_mod]
+    ):
+        found.append(
+            DeserializationViolation(
+                path=path_label,
+                lineno=node.lineno,
+                symbol=display_symbol,
+                rule="forbidden-deserialization-call",
+            )
+        )
+    elif resolved_mod == "numpy" and attr == "load" and _has_unsafe_allow_pickle(node):
+        found.append(
+            DeserializationViolation(
+                path=path_label,
+                lineno=node.lineno,
+                symbol=f"{display_symbol}(allow_pickle=...)",
+                rule="forbidden-numpy-allow-pickle",
+            )
+        )
+    elif attr in _FORBIDDEN_METHOD_NAMES:
+        found.append(
+            DeserializationViolation(
+                path=path_label,
+                lineno=node.lineno,
+                symbol=display_symbol,
+                rule="forbidden-pandas-pickle-method",
+            )
+        )
+    return found
 
 
 def _check_call_node(
@@ -236,11 +315,41 @@ def _check_call_node(
     *,
     path_label: str,
     bindings: _ScanBindings,
+    enclosing_function: str | None = None,
 ) -> list[DeserializationViolation]:
     """Inspect one ``ast.Call`` node for forbidden deserialization or dynamic imports."""
     found: list[DeserializationViolation] = []
     parts = _resolve_dotted_name(node.func)
     if parts is None:
+        if isinstance(node.func, ast.Attribute):
+            attr = node.func.attr
+            if isinstance(node.func.value, ast.Call):
+                inner_parts = _resolve_dotted_name(node.func.value.func)
+                if inner_parts is not None and (
+                    _is_builtin_dunder_import(inner_parts, bindings)
+                    or _is_importlib_import_module(inner_parts, bindings)
+                ):
+                    mod_target = _extract_dynamic_import_target(
+                        node.func.value,
+                        bindings,
+                    )
+                    if mod_target is not None and not mod_target.startswith("."):
+                        return _check_resolved_module_attr_call(
+                            node,
+                            resolved_mod=mod_target.split(".")[0],
+                            attr=attr,
+                            display_symbol=f"{mod_target}.{attr}",
+                            path_label=path_label,
+                        )
+            if attr in _FORBIDDEN_METHOD_NAMES:
+                found.append(
+                    DeserializationViolation(
+                        path=path_label,
+                        lineno=node.lineno,
+                        symbol=f"<expr>.{attr}",
+                        rule="forbidden-pandas-pickle-method",
+                    )
+                )
         return found
 
     if _is_builtin_dunder_import(parts, bindings):
@@ -257,7 +366,7 @@ def _check_call_node(
 
     if _is_importlib_import_module(parts, bindings):
         target_mod = _extract_dynamic_import_target(node, bindings)
-        if target_mod is not None:
+        if target_mod is not None and not target_mod.startswith("."):
             root = target_mod.split(".")[0]
             if root in _FORBIDDEN_DYNAMIC_MODULES:
                 found.append(
@@ -268,6 +377,21 @@ def _check_call_node(
                         rule="forbidden-dynamic-import",
                     )
                 )
+            return found
+
+        is_allowed_site = (
+            enclosing_function is not None
+            and (path_label, enclosing_function) in _ALLOWED_DYNAMIC_IMPORT_CALLSITES
+        )
+        if not is_allowed_site:
+            found.append(
+                DeserializationViolation(
+                    path=path_label,
+                    lineno=node.lineno,
+                    symbol=f"{'.'.join(parts)}({target_mod or '<dynamic>'!r})",
+                    rule="forbidden-unconstrained-dynamic-import",
+                )
+            )
         return found
 
     if len(parts) == 1:
@@ -304,37 +428,45 @@ def _check_call_node(
 
     head, attr = parts[0], parts[-1]
     resolved_mod = bindings.module_aliases.get(head, head)
-    if (
-        resolved_mod in _FORBIDDEN_ATTR_CALLS
-        and attr in _FORBIDDEN_ATTR_CALLS[resolved_mod]
-    ):
-        found.append(
-            DeserializationViolation(
-                path=path_label,
-                lineno=node.lineno,
-                symbol=".".join(parts),
-                rule="forbidden-deserialization-call",
+    return _check_resolved_module_attr_call(
+        node,
+        resolved_mod=resolved_mod,
+        attr=attr,
+        display_symbol=".".join(parts),
+        path_label=path_label,
+    )
+
+
+class _CallScanner(ast.NodeVisitor):
+    """AST visitor tracking enclosing function scope for call inspection."""
+
+    def __init__(self, *, path_label: str, bindings: _ScanBindings) -> None:
+        self._path_label = path_label
+        self._bindings = bindings
+        self._func_stack: list[str] = []
+        self.violations: list[DeserializationViolation] = []
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        self._func_stack.append(node.name)
+        self.generic_visit(node)
+        self._func_stack.pop()
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        self._func_stack.append(node.name)
+        self.generic_visit(node)
+        self._func_stack.pop()
+
+    def visit_Call(self, node: ast.Call) -> None:
+        enclosing = ".".join(self._func_stack) if self._func_stack else None
+        self.violations.extend(
+            _check_call_node(
+                node,
+                path_label=self._path_label,
+                bindings=self._bindings,
+                enclosing_function=enclosing,
             )
         )
-    elif resolved_mod == "numpy" and attr == "load" and _has_unsafe_allow_pickle(node):
-        found.append(
-            DeserializationViolation(
-                path=path_label,
-                lineno=node.lineno,
-                symbol=f"{'.'.join(parts)}(allow_pickle=...)",
-                rule="forbidden-numpy-allow-pickle",
-            )
-        )
-    elif attr in _FORBIDDEN_METHOD_NAMES:
-        found.append(
-            DeserializationViolation(
-                path=path_label,
-                lineno=node.lineno,
-                symbol=".".join(parts),
-                rule="forbidden-pandas-pickle-method",
-            )
-        )
-    return found
+        self.generic_visit(node)
 
 
 def scan_source_for_unsafe_deserialization(
@@ -348,15 +480,9 @@ def scan_source_for_unsafe_deserialization(
         tree,
         path_label=path_label,
     )
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call):
-            violations.extend(
-                _check_call_node(
-                    node,
-                    path_label=path_label,
-                    bindings=bindings,
-                )
-            )
+    scanner = _CallScanner(path_label=path_label, bindings=bindings)
+    scanner.visit(tree)
+    violations.extend(scanner.violations)
     return violations
 
 
@@ -367,9 +493,9 @@ def scan_directory_for_unsafe_deserialization(
     all_violations: list[DeserializationViolation] = []
     for py_file in sorted(root.rglob("*.py")):
         rel = (
-            str(py_file.relative_to(root.parent))
+            py_file.relative_to(root.parent).as_posix()
             if root.parent in py_file.parents
-            else str(py_file)
+            else py_file.as_posix()
         )
         all_violations.extend(
             scan_source_for_unsafe_deserialization(
@@ -395,6 +521,129 @@ def test_all_production_kadi_files_contain_zero_unsafe_deserialization() -> None
     assert violations == [], "Unsafe deserialization detected:\n" + "\n".join(
         v.format_message() for v in violations
     )
+
+
+@pytest.mark.security
+@pytest.mark.requirement("CC-05")
+def test_allowed_dynamic_import_callsites_have_strictly_static_safe_targets() -> None:
+    """Every allowlisted dynamic import site is proven via AST to load only static safe modules."""
+    for rel_path, _ in _ALLOWED_DYNAMIC_IMPORT_CALLSITES:
+        assert (_REPO_ROOT / rel_path).is_file(), (
+            f"Missing allowlisted file: {rel_path}"
+        )
+
+    # 1. Verify kadi/__init__.py::_LAZY_EXPORTS maps strictly to static kadi.* strings
+    init_path = _KADI_ROOT / "__init__.py"
+    init_tree = ast.parse(
+        init_path.read_text(encoding="utf-8"), filename=str(init_path)
+    )
+    lazy_exports_node: ast.Dict | None = None
+    for node in init_tree.body:
+        if (
+            isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id == "_LAZY_EXPORTS"
+            and isinstance(node.value, ast.Dict)
+        ):
+            lazy_exports_node = node.value
+            break
+        if (
+            isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+            and node.targets[0].id == "_LAZY_EXPORTS"
+            and isinstance(node.value, ast.Dict)
+        ):
+            lazy_exports_node = node.value
+            break
+    assert lazy_exports_node is not None
+    assert len(lazy_exports_node.values) > 0
+    for val in lazy_exports_node.values:
+        assert isinstance(val, ast.Tuple) and len(val.elts) == 2
+        mod_elt, attr_elt = val.elts
+        assert isinstance(mod_elt, ast.Constant) and isinstance(mod_elt.value, str)
+        assert isinstance(attr_elt, ast.Constant) and isinstance(attr_elt.value, str)
+        assert mod_elt.value.startswith("kadi.")
+        assert mod_elt.value.split(".")[0] not in _FORBIDDEN_DYNAMIC_MODULES
+
+    # Verify __getattr__ contains a single importlib.import_module(module_path) call
+    # sourced from _LAZY_EXPORTS[...]
+    getattr_fn = next(
+        (
+            n
+            for n in init_tree.body
+            if isinstance(n, ast.FunctionDef) and n.name == "__getattr__"
+        ),
+        None,
+    )
+    assert getattr_fn is not None
+    getattr_import_calls = [
+        n
+        for n in ast.walk(getattr_fn)
+        if isinstance(n, ast.Call)
+        and _resolve_dotted_name(n.func) == ("importlib", "import_module")
+    ]
+    assert len(getattr_import_calls) == 1
+    assert len(getattr_import_calls[0].args) == 1
+    assert isinstance(getattr_import_calls[0].args[0], ast.Name)
+    assert getattr_import_calls[0].args[0].id == "module_path"
+
+    # 2. Verify kadi/io/netcdf.py::_import_optional_module is called solely with static
+    #    literals in {"xarray", "netCDF4"} and never imported/called from other files.
+    netcdf_path = _KADI_ROOT / "io" / "netcdf.py"
+    netcdf_tree = ast.parse(
+        netcdf_path.read_text(encoding="utf-8"),
+        filename=str(netcdf_path),
+    )
+    opt_fn = next(
+        (
+            n
+            for n in netcdf_tree.body
+            if isinstance(n, ast.FunctionDef) and n.name == "_import_optional_module"
+        ),
+        None,
+    )
+    assert opt_fn is not None
+    opt_import_calls = [
+        n
+        for n in ast.walk(opt_fn)
+        if isinstance(n, ast.Call)
+        and _resolve_dotted_name(n.func) == ("importlib", "import_module")
+    ]
+    assert len(opt_import_calls) == 1
+    assert len(opt_import_calls[0].args) == 1
+    assert isinstance(opt_import_calls[0].args[0], ast.Name)
+    assert opt_import_calls[0].args[0].id == "module_name"
+    optional_calls: list[str] = []
+    for node in ast.walk(netcdf_tree):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "_import_optional_module"
+        ):
+            assert len(node.args) == 1 and not node.keywords
+            arg = node.args[0]
+            assert isinstance(arg, ast.Constant) and isinstance(arg.value, str)
+            assert arg.value in _ALLOWED_NETCDF_OPTIONAL_MODULES
+            optional_calls.append(arg.value)
+    assert set(optional_calls) == _ALLOWED_NETCDF_OPTIONAL_MODULES
+
+    for py_file in sorted(_KADI_ROOT.rglob("*.py")):
+        if py_file == netcdf_path:
+            continue
+        other_tree = ast.parse(
+            py_file.read_text(encoding="utf-8"),
+            filename=str(py_file),
+        )
+        for node in ast.walk(other_tree):
+            if isinstance(node, ast.ImportFrom):
+                assert all(
+                    alias.name != "_import_optional_module" for alias in node.names
+                ), f"{py_file} must not import _import_optional_module"
+            elif isinstance(node, ast.Name):
+                assert node.id != "_import_optional_module", (
+                    f"{py_file} must not reference _import_optional_module"
+                )
 
 
 @pytest.mark.security
@@ -487,6 +736,36 @@ def test_legacy_kadi_kidas_package_is_completely_removed() -> None:
             "forbidden-numpy-allow-pickle",
         ),
         (
+            "numpy_allow_pickle_positional_true",
+            "import numpy as np\ndef f(p):\n    return np.load(p, None, True)\n",
+            "forbidden-numpy-allow-pickle",
+        ),
+        (
+            "numpy_allow_pickle_positional_variable",
+            "import numpy as np\ndef f(p, flag):\n    return np.load(p, None, flag)\n",
+            "forbidden-numpy-allow-pickle",
+        ),
+        (
+            "numpy_allow_pickle_positional_starargs",
+            "import numpy as np\ndef f(args):\n    return np.load(*args)\n",
+            "forbidden-numpy-allow-pickle",
+        ),
+        (
+            "numpy_allow_pickle_positional_partial_starargs",
+            "import numpy as np\ndef f(p, rest):\n    return np.load(p, *rest)\n",
+            "forbidden-numpy-allow-pickle",
+        ),
+        (
+            "numpy_dynamic_alias_positional_true",
+            "import importlib\nnp_mod = importlib.import_module('numpy')\nnp_mod.load('a.npy', None, True)\n",
+            "forbidden-numpy-allow-pickle",
+        ),
+        (
+            "numpy_chained_dynamic_import_allow_pickle_true",
+            "import importlib\nimportlib.import_module('numpy').load('a.npy', allow_pickle=True)\n",
+            "forbidden-numpy-allow-pickle",
+        ),
+        (
             "dunder_import_pickle",
             "def decode(blob):\n    loader = __import__('pickle')\n    return loader.loads(blob)\n",
             "forbidden-builtin-dynamic-import",
@@ -507,9 +786,39 @@ def test_legacy_kadi_kidas_package_is_completely_removed() -> None:
             "forbidden-dynamic-import",
         ),
         (
+            "importlib_import_module_unknown_variable",
+            "import importlib\ndef decode(blob, module_name):\n    loader = importlib.import_module(module_name)\n    return loader.loads(blob)\n",
+            "forbidden-unconstrained-dynamic-import",
+        ),
+        (
+            "importlib_import_module_aliased_dynamic_call",
+            "from importlib import import_module as im\ndef f(get_name):\n    return im(get_name())\n",
+            "forbidden-unconstrained-dynamic-import",
+        ),
+        (
+            "importlib_import_module_starargs",
+            "import importlib\ndef f(args):\n    return importlib.import_module(*args)\n",
+            "forbidden-unconstrained-dynamic-import",
+        ),
+        (
+            "importlib_import_module_relative_target",
+            "import importlib\ndef f(pkg):\n    return importlib.import_module('.pickle', package=pkg)\n",
+            "forbidden-unconstrained-dynamic-import",
+        ),
+        (
             "importlib_dynamic_pandas_read_pickle",
             "import importlib\npd_mod = importlib.import_module('pandas')\npd_mod.read_pickle('f.pkl')\n",
             "forbidden-deserialization-call",
+        ),
+        (
+            "importlib_chained_pandas_read_pickle",
+            "import importlib\nimportlib.import_module('pandas').read_pickle('f.pkl')\n",
+            "forbidden-deserialization-call",
+        ),
+        (
+            "chained_expression_to_pickle",
+            "def f(get_df):\n    get_df().to_pickle('f.pkl')\n",
+            "forbidden-pandas-pickle-method",
         ),
     ],
 )
@@ -551,6 +860,22 @@ def test_scanner_recursively_scans_nested_subpackages(tmp_path: Path) -> None:
 
 
 @pytest.mark.security
+def test_scanner_rejects_unconstrained_importlib_outside_allowlisted_function() -> None:
+    """Allowlist is scoped to exact (file, function), not the whole file."""
+    source = (
+        "import importlib\n"
+        "def rogue_loader(module_name: str):\n"
+        "    return importlib.import_module(module_name)\n"
+    )
+    violations = scan_source_for_unsafe_deserialization(
+        source,
+        path_label="kadi/io/netcdf.py",
+    )
+    assert len(violations) == 1
+    assert violations[0].rule == "forbidden-unconstrained-dynamic-import"
+
+
+@pytest.mark.security
 def test_scanner_allows_docstrings_comments_json_arrow_safe_numpy_and_safe_importlib() -> (
     None
 ):
@@ -567,10 +892,11 @@ def load_safe(path: str) -> object:
     # Never use pickle.loads or pandas.read_pickle here.
     _ = importlib.import_module("openpyxl")
     data = json.loads('{"pickle": "comment_only"}')
-    arr = np.load(path, allow_pickle=False)
+    arr_kw = np.load(path, allow_pickle=False)
+    arr_pos = np.load(path, None, False)
     df = pd.DataFrame({"a": [1, 2]})
     _ = df.to_json(orient="table")
-    return (data, arr)
+    return (data, arr_kw, arr_pos)
 '''
     violations = scan_source_for_unsafe_deserialization(
         safe_source,
