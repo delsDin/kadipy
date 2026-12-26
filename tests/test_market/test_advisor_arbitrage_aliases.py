@@ -13,10 +13,18 @@ def test_alias_arbitrage_utilisent_les_marches(mocker):
     lookup = mocker.patch.object(advisor, "_get_price", return_value=(200, False, 0.8))
     with pytest.warns(DeprecationWarning) as caught:
         advisor.arbitrage("maize", origine="Kandi", destination="Malanville")
-    assert len(caught) == 2
-    assert "m_from" in str(caught[0].message)
-    assert "to" in str(caught[1].message)
-    assert lookup.call_args_list == [call("maize", "Kandi"), call("maize", "Malanville")]
+    deprecations = [
+        warning
+        for warning in caught
+        if issubclass(warning.category, DeprecationWarning)
+    ]
+    assert len(deprecations) == 2
+    assert "m_from" in str(deprecations[0].message)
+    assert "to" in str(deprecations[1].message)
+    assert lookup.call_args_list == [
+        call("maize", "Kandi"),
+        call("maize", "Malanville"),
+    ]
 
 
 def test_arbitrage_rejette_argument_inconnu():
