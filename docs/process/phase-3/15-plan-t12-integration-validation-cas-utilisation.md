@@ -12,10 +12,10 @@
 | SHA de départ fonctionnel (fusion T11, PR #343) | `3f9718c5963a15761b7ff6ecb46b41f3ac9eeb2b` (`3f9718c`) |
 | SHA de branchement (après clôture doc T11, PR #344) | `1ce1e95` |
 | Environnement | `.kadi_venv`, uv, Python 3.12 / 3.13 / 3.14 (local : Python 3.14.4) |
-| Statut du plan | Validation locale terminée - PR en préparation (CI distante et approbation mainteneur en attente) |
+| Statut du plan | PR #345 ouverte (`9613edc` : CI bloquante verte ; job réseau réel et approbation mainteneur en attente) |
 | Références normatives | `EXIGENCE.md`, `USE-CASE.md`, `DEMARCHE-REFACTORISATION.md`, `io-contracts.md`, `processing-contracts.md`, `dataframe-contracts.md`, ADR-0002, ADR-0003, ADR-0004, ADR-0008, CC-05, CC-07, CC-15 |
 
-> **Suivi d'exécution :** T11 (PR #343) a été fusionné dans `refactor/v2.0.0` au SHA `3f9718c5963a15761b7ff6ecb46b41f3ac9eeb2b`, suivi de sa clôture documentaire (PR #344, `1ce1e95`). La branche `test/phase3-t12-use-case-validation` conserve `3f9718c` comme SHA de référence fonctionnel de T12. Les décisions T12 ratifiées sont appliquées : consolidation de `io_processing/` sous `tests/integration/io_processing/` et création du dossier dédié `tests/integration/io_processing/v2/` (15 nouveaux tests UC-1/UC-7/UC-10, incluant le test en lecture seule sur l'oracle gelé UC-1), job CI bloquant `offline-integration` dans `.github/workflows/tests.yml` (Option 3A), rapport dédié `docs/audit/phase-3/t12-use-case-validation-report.md` et mise à jour stricte de `docs/audit/specifications/traceability-matrix.csv` (Option 4A). Les contrôles locaux sont tous verts ; la clôture formelle de T12 reste subordonnée à la CI de la PR et à l'approbation du mainteneur.
+> **Suivi d'exécution :** T11 (PR #343) a été fusionné dans `refactor/v2.0.0` au SHA `3f9718c5963a15761b7ff6ecb46b41f3ac9eeb2b`, suivi de sa clôture documentaire (PR #344, `1ce1e95`). La branche `test/phase3-t12-use-case-validation` conserve `3f9718c` comme SHA de référence fonctionnel de T12. La PR #345 a été ouverte et tous les contrôles CI bloquants sont verts sur `9613edc` : job bloquant `offline-integration` (`24 passed, 1 warning in 4.67s`), matrices Python 3.12 / 3.13 / 3.14 (`1127 passed, 1 skipped, 4 deselected`), `Excel optional extra`, `Quality` (7/7 jobs) et `Secrets Scan` (`Gitleaks`). Le présent commit synchronise les chemins consolidés `tests/integration/io_processing/`, les résultats CI distants sur `9613edc` et la traçabilité `FR-X-06` ; la clôture formelle de T12 reste subordonnée à la consignation du résultat final du job réseau réel (non bloquant) et à l'approbation du mainteneur.
 
 ## 1. Objectif
 
@@ -45,10 +45,10 @@ Avant le premier changement, relever le SHA exact de `refactor/v2.0.0`, vérifie
 
 L'état consulté de la PR #343 contient déjà les suites suivantes :
 
-| Fichier existant | Couverture constatée | Travail restant pour T12 |
+| Fichier existant (état d'entrée PR #343, déplacé en T12 sous `tests/integration/io_processing/`) | Couverture constatée | Travail réalisé en T12 |
 |---|---|---|
-| `tests/integrations/io_processing/test_uc1_uc10_e2e.py` | UC-1 : ingestion CSV, nettoyage, normalisation de colonnes, conversions d'unités et de devise, association de cultures/marchés via des mappings injectés, export et relecture. UC-10 : écriture/lecture JSON, `ping`, `info`, validation de schéma, plages, coordonnées, unicité, références et score qualité. | Étendre UC-1 pour exécuter explicitement `processing.validate`, vérifier la clé métier et ses résultats, couvrir au moins un chemin Excel et les alternatives pertinentes. Renforcer UC-10 avec les scénarios d'échec et les résultats de qualité vérifiables. |
-| `tests/integrations/io_processing/test_uc7_pipeline_cache.py` | UC-7 : exécution froide, cache hit sans nouvelle lecture, invalidation après changement du contenu, TTL, non-collision entre feuilles Excel, récupération après corruption du cache et comportement `on_error="continue"`. | Ajouter le round-trip de configuration `Pipeline.to_dict()` / `Pipeline.from_dict()`, puis comparer les résultats avant/après reconstruction. Vérifier explicitement que la configuration et les rapports ne contiennent aucun secret. |
+| `tests/integration/io_processing/test_uc1_uc10_e2e.py` (anciennement `tests/integrations/io_processing/`) | UC-1 : ingestion CSV, nettoyage, normalisation de colonnes, conversions d'unités et de devise, association de cultures/marchés via des mappings injectés, export et relecture. UC-10 : écriture/lecture JSON, `ping`, `info`, validation de schéma, plages, coordonnées, unicité, références et score qualité. | Complété par `tests/integration/io_processing/v2/test_uc1_price_survey.py` (validation + clé métier, Excel multi-feuilles A1/A2, validation négative A3, erreurs `UC-E1-a..e`, oracle gelé) et `v2/test_uc10_file_quality.py` (streaming CSV, `A1`, `UC-E10-a..b`, DataFrame vide, passage `Pipeline`). |
+| `tests/integration/io_processing/test_uc7_pipeline_cache.py` (anciennement `tests/integrations/io_processing/`) | UC-7 : exécution froide, cache hit sans nouvelle lecture, invalidation après changement du contenu, TTL, non-collision entre feuilles Excel, récupération après corruption du cache et comportement `on_error="continue"`. | Complété par `tests/integration/io_processing/v2/test_uc7_pipeline_cache.py` (round-trip `to_dict()` / `from_dict()`, schéma strict, HTTPS simulé via réel `HttpClient`, non-fuite de secrets `CC-15`, `UC-E7-a..d`). |
 
 Ces tests constituent une base. T12 doit les enrichir et éviter les doublons de scénarios déjà probants. Les noms et chemins doivent être revalidés sur la tête réelle de la branche de travail avant modification.
 
@@ -163,7 +163,7 @@ Un écart entre le comportement observé et un contrat approuvé doit être enre
 - Unité inconnue : `ValidationError` listant les unités acceptées.
 - Culture non mappée : aucune conversion silencieuse ; comportement explicite du contrat `to_crop_code`.
 
-**Fichier de test cible :** compléter `tests/integrations/io_processing/test_uc1_uc10_e2e.py` ou extraire UC-1 dans `test_uc1_price_survey.py` si la séparation améliore la lisibilité. Ne pas déplacer les tests sans nécessité.
+**Fichier de test livré :** `tests/integration/io_processing/v2/test_uc1_price_survey.py` (en complément de `tests/integration/io_processing/test_uc1_uc10_e2e.py` et `tests/integration/processing/test_normalize_uc1.py`).
 
 ### T12-3 - UC-7 : pipeline reproductible et cache
 
@@ -194,7 +194,7 @@ Un écart entre le comportement observé et un contrat approuvé doit être enre
 - Vérifier que le pipeline ne dépend ni de `pickle`, ni d'un deuxième stockage SQLite.
 - Vérifier que les timestamps/horloges utilisés par le cache sont contrôlés par fixtures, pas par des attentes réelles.
 
-**Fichier de test cible :** compléter `tests/integrations/io_processing/test_uc7_pipeline_cache.py`.
+**Fichier de test livré :** `tests/integration/io_processing/v2/test_uc7_pipeline_cache.py` (en complément de `tests/integration/io_processing/test_uc7_pipeline_cache.py`).
 
 ### T12-4 - UC-10 : inspection et qualité d'une source
 
@@ -221,7 +221,7 @@ Un écart entre le comportement observé et un contrat approuvé doit être enre
 - Fichier non tabulaire ou racine JSON invalide : comportement contractuel explicite.
 - DataFrame vide : vérifier le comportement défini pour le rapport et `quality_score` ; ne pas exiger un score artificiel.
 
-**Fichier de test cible :** compléter la partie UC-10 de `tests/integrations/io_processing/test_uc1_uc10_e2e.py` ou isoler UC-10 dans `test_uc10_file_quality.py` si cela clarifie la traçabilité.
+**Fichier de test livré :** `tests/integration/io_processing/v2/test_uc10_file_quality.py` (en complément de `tests/integration/io_processing/test_uc1_uc10_e2e.py` et `tests/integration/processing/test_validate_uc10.py`).
 
 ### T12-5 - Oracles, matrice exigences-tests et documentation
 
@@ -265,14 +265,24 @@ Règles de traçabilité :
 
 ## 8. Organisation des tests et fixtures
 
-Organisation cible à adapter aux fichiers existants, sans réorganisation cosmétique :
+Organisation effective retenue pour T12 (tous les tests hors ligne consolidés sous `tests/integration/`, `tests/integrations/` restant réservé au job réseau réel `test_weather_integration.py`) :
 
 ```text
 tests/
+├── integration/
+│   ├── io_processing/
+│   │   ├── test_uc1_uc10_e2e.py
+│   │   ├── test_uc7_pipeline_cache.py
+│   │   └── v2/
+│   │       ├── __init__.py
+│   │       ├── test_uc1_price_survey.py
+│   │       ├── test_uc7_pipeline_cache.py
+│   │       └── test_uc10_file_quality.py
+│   └── processing/
+│       ├── test_normalize_uc1.py
+│       └── test_validate_uc10.py
 ├── integrations/
-│   └── io_processing/
-│       ├── test_uc1_uc10_e2e.py
-│       └── test_uc7_pipeline_cache.py
+│   └── test_weather_integration.py  # réseau réel uniquement (job toléré)
 ├── reference/
 │   └── ...  # données/oracles gelés : lecture seule
 ├── unit/
@@ -322,9 +332,11 @@ uv lock --check
 uv sync --locked --group dev --extra geospatial
 
 uv run --locked python -m pytest \
-  tests/integrations/io_processing/test_uc1_uc10_e2e.py \
-  tests/integrations/io_processing/test_uc7_pipeline_cache.py \
-  -q
+  tests/integration/io_processing/ \
+  tests/integration/processing/ \
+  -v --tb=short \
+  -o "addopts=-ra --strict-markers" \
+  -m "not network"
 ```
 
 ### Tests unitaires et de propriétés
@@ -338,8 +350,8 @@ uv run --locked python -m pytest tests/security -q
 ### Contrôles statiques et contrats
 
 ```bash
-uv run --locked ruff check kadi/io kadi/processing tests/
-uv run --locked ruff format --check kadi/io kadi/processing tests/
+uv run --locked ruff check kadi/io kadi/processing tests/integration/io_processing tests/integration/processing tests/unit/io tests/unit/processing tests/property/io tests/property/processing tests/security
+uv run --locked ruff format --check kadi/io kadi/processing tests/integration/io_processing tests/integration/processing tests/unit/io tests/unit/processing tests/property/io tests/property/processing tests/security
 uv run --locked mypy kadi/io kadi/processing
 uv run --locked lint-imports
 ```
@@ -349,8 +361,8 @@ uv run --locked lint-imports
 ```bash
 uv run --locked python -m pytest \
   tests/unit/io tests/unit/processing \
-  tests/integrations/io_processing \
-  --cov=kadi.io --cov=kadi.processing --cov-branch \
+  tests/integration/io_processing tests/integration/processing \
+  --cov=kadi --cov-branch \
   --cov-report=term-missing --cov-report=xml
 ```
 
@@ -360,10 +372,15 @@ uv run --locked python -m pytest \
 # Suite standard, conformément à la sélection pytest du projet
 uv run --locked python -m pytest tests/ -q
 
-# Job hors ligne à exécuter explicitement dans la CI bloquante T12
-uv run --locked python -m pytest tests/integrations/io_processing/ -q
+# Job hors ligne bloquant exécuté dans .github/workflows/tests.yml (offline-integration)
+uv run --locked python -m pytest \
+  tests/integration/io_processing/ \
+  tests/integration/processing/ \
+  -v --tb=short \
+  -o "addopts=-ra --strict-markers" \
+  -m "not network"
 
-# Les tests réseau réels restent dans le job dédié existant ;
+# Les tests réseau réels restent dans le job dédié existant (tests/integrations/) ;
 # leur conclusion et leurs échecs individuels doivent être rapportés séparément.
 ```
 
@@ -401,12 +418,12 @@ Les commandes finales doivent être alignées sur les workflows et marqueurs ré
 - [x] Les sorties comparables ont été rapprochées des oracles (`price_survey_dirty.csv` vs `price_survey_invariants_oracle.json`) ; chaque écart documenté (`ADR-0004`, `keep_default_na=False`, `consistency` v2).
 - [x] Les fichiers et oracles gelés `tests/reference/` sont strictement inchangés (`git diff tests/reference/` vide + vérification SHA-256).
 - [x] Les portes G4 / DE-3, QU-5 et D6 conservent leur statut réel ; aucune validation fictive des référentiels différés n'est annoncée.
-- [x] Le job CI bloquant `offline-integration` est configuré dans `.github/workflows/tests.yml` sans `continue-on-error` et sans masquage `not integration` (exécution CI distante sur la PR en attente).
-- [ ] Les tests réseau réels sont rapportés séparément sur le SHA de la PR T12, avec les échecs pytest individuels visibles même si le job est toléré (en attente CI PR).
-- [x] Ruff, formatage, Mypy strict, Import Contracts, doctests, tests ciblés et suite standard passent localement (`1127 passed, 1 skipped, 4 deselected`).
-- [ ] Les matrices Python 3.12, 3.13 et 3.14 passent en CI ; Gitleaks et le job bloquant `offline-integration` sont verts sur la PR (en attente CI PR).
+- [x] Le job CI bloquant `offline-integration` est configuré dans `.github/workflows/tests.yml` sans `continue-on-error` et vérifié en CI sur `9613edc` (`24 passed, 1 warning in 4.67s`).
+- [ ] Les tests réseau réels sont rapportés séparément sur le SHA de la PR T12, avec les échecs pytest individuels visibles même si le job est toléré (job en cours lors de la revue sur `9613edc`).
+- [x] Ruff, formatage, Mypy strict, Import Contracts, doctests, tests ciblés et suite standard passent localement et en CI sur `9613edc` (`Quality` 7/7, `1127 passed, 1 skipped, 4 deselected`).
+- [x] Les matrices Python 3.12, 3.13 et 3.14 passent en CI sur `9613edc` ; `Excel optional extra`, `Gitleaks` et le job bloquant `offline-integration` sont verts.
 - [x] Les seuils de couverture du plan directeur sont atteints sans exclusion artificielle (`kadi.io` 90 %, `kadi.processing` 96 %, global 87 %).
-- [ ] La revue du mainteneur approuve les changements et le rapport de clôture T12 est finalisé avec les résultats CI (en attente).
+- [ ] La revue du mainteneur approuve les changements et le rapport de clôture T12 est finalisé après résultat du job réseau réel et fusion (en attente).
 
 ## 13. Réserves et décisions à ne pas masquer
 
@@ -420,34 +437,34 @@ Les commandes finales doivent être alignées sur les workflows et marqueurs ré
 | Écart aux oracles v1.2.2 | Analyser et faire approuver ; ne pas modifier les oracles gelés à la volée. |
 | Compatibilité v1.x | Aucun shim ni migration automatique de cache ne doit être ajouté. |
 
-## 14. Rapport de clôture T12 - état local avant CI PR et approbation mainteneur
+## 14. Rapport de clôture T12 - état vérifié sur PR #345 (`9613edc`)
 
-**Statut :** Validation locale terminée ; exécution CI sur PR T12 et approbation mainteneur en attente.
+**Statut :** CI bloquante verte sur `9613edc` (0 P1) ; résultat final du job réseau réel et approbation mainteneur en attente avant fusion.
 
 | Élément | Résultat / preuve |
 |---|---|
 | SHA de départ fonctionnel (fusion T11, PR #343) | `3f9718c5963a15761b7ff6ecb46b41f3ac9eeb2b` (`3f9718c`) ; branche créée depuis `1ce1e95` (clôture doc T11, PR #344) |
-| Branche et PR T12 | `test/phase3-t12-use-case-validation` (PR à ouvrir après validation locale) |
-| Tests existants inventoriés | 4 fichiers, 9 tests existants + 15 nouveaux tests dans `tests/integration/io_processing/v2/` = **24 tests hors ligne** (`24 passed`) |
-| UC-1 - scénario principal | Validé localement (`test_uc1_price_survey.py` : CSV auto-détecté, `clean`, `normalize`, `validate` clé composite, `write` idempotent, non-mutation) |
-| UC-1 - alternatives et erreurs | Validé localement (Excel multi-feuilles A1/A2 avec en-tête et cellules fusionnées, validation négative A3, `UC-E1-a` à `UC-E1-e`) |
-| UC-7 - round-trip `to_dict/from_dict` | Validé localement (`test_uc7_pipeline_cache.py` : schéma `"2.0.0"`, égalité structurelle, exécution équivalente et rejet clés/versions invalides) |
-| UC-7 - cache miss / hit / invalidation | Validé localement (`CacheStorePipelineAdapter` : miss froid, hit chaud sans relecture, invalidation SHA-256, expiration TTL déterministe, isolation feuilles Excel) |
-| UC-7 - secrets et erreurs de cache | Validé localement (HTTPS simulé via réel `HttpClient`, `CC-08`/`CC-09`/`CC-10`/`CC-15`, zéro fuite dans config/report/fingerprint/logs/SQLite, `UC-E7-a..d`, récupération blob corrompu sans `pickle`) |
-| UC-10 - `info` / `ping` / `score` / `validate` | Validé localement (`test_uc10_file_quality.py` : preuve streaming CSV sans `pandas.read_csv`, `ping`, score 40/35/25 CSV/JSON, coordonnées inversées A2, doublons, `A1` court-circuit, `UC-E10-a..b`, contrat DataFrame vide `DataError`/`quality_score=None`, passage `Pipeline`) |
+| Branche et PR T12 | `test/phase3-t12-use-case-validation`, [PR #345](https://github.com/delsDin/kadipy/pull/345) (SHA de code/CI vérifié : `9613edc`, mergeable) |
+| Tests existants inventoriés | 4 fichiers (consolidés sous `tests/integration/`), 9 tests existants + 15 nouveaux tests dans `tests/integration/io_processing/v2/` = **24 tests hors ligne** (`24 passed` en local et en CI) |
+| UC-1 - scénario principal | Validé en CI (`test_uc1_price_survey.py` : CSV auto-détecté, `clean`, `normalize`, `validate` clé composite, `write` idempotent, non-mutation) |
+| UC-1 - alternatives et erreurs | Validé en CI (Excel multi-feuilles A1/A2 avec en-tête et cellules fusionnées, validation négative A3, `UC-E1-a` à `UC-E1-e`) |
+| UC-7 - round-trip `to_dict/from_dict` | Validé en CI (`test_uc7_pipeline_cache.py` : schéma `"2.0.0"`, égalité structurelle, exécution équivalente et rejet clés/versions invalides) |
+| UC-7 - cache miss / hit / invalidation | Validé en CI (`CacheStorePipelineAdapter` : miss froid, hit chaud sans relecture, invalidation SHA-256, expiration TTL déterministe, isolation feuilles Excel) |
+| UC-7 - secrets et erreurs de cache | Validé en CI (HTTPS simulé via réel `HttpClient`, `CC-08`/`CC-09`/`CC-10`/`CC-15`, zéro fuite dans config/report/fingerprint/logs/SQLite, `UC-E7-a..d`, récupération blob corrompu sans `pickle`) |
+| UC-10 - `info` / `ping` / `score` / `validate` | Validé en CI (`test_uc10_file_quality.py` : preuve streaming CSV sans `pandas.read_csv`, `ping`, score 40/35/25 CSV/JSON, coordonnées inversées A2, doublons, `A1` court-circuit, `UC-E10-a..b`, contrat DataFrame vide `DataError`/`quality_score=None`, passage `Pipeline`) |
 | Comparaison aux oracles et écarts | 8/8 invariants exacts sur `price_survey_dirty.csv` vs `price_survey_invariants_oracle.json` (`12435` brutes, `5` doublons, `368` outliers IQR, `12062` nettoyées, `0` null `c_maize`, `4` doublons clé) ; 3 écarts contractuels v1.2.2 documentés (`docs/audit/phase-3/t12-use-case-validation-report.md`, T12-7) ; `tests/reference/` intact |
-| Matrice exigences / tests | `docs/audit/phase-3/t12-use-case-validation-report.md` (T12-5) + `docs/audit/specifications/traceability-matrix.csv` (65 lignes Phase 3/socle en `testé localement (CI T12 en attente)`, `FR-X-06` en `partiel`, zéro modification sur `clarification_required`, `G4`/`DE-3`, `QU-5`, `D6`, Phases 4/5) |
+| Matrice exigences / tests | `docs/audit/phase-3/t12-use-case-validation-report.md` (T12-5) + `docs/audit/specifications/traceability-matrix.csv` (65 lignes Phase 3/socle passées à `vérifié (CI PR #345, 9613edc)`, `FR-X-06` clarifiée à `partiel (UC-7 vérifié en CI ; UC-6/UC-8/UC-9 en attente)`, zéro modification sur `clarification_required`, `G4`/`DE-3`, `QU-5`, `D6`, Phases 4/5) |
 | Couverture `kadi.io` lignes / branches | **90 %** (1 840 stmts / 179 miss, 776 branches / 61 partielles ; seuil >= 90 %) |
 | Couverture `kadi.processing` lignes / branches | **96 %** (1 897 stmts / 52 miss, 816 branches / 43 partielles ; seuil >= 90 %) |
-| Couverture globale | **87 %** (7 580 stmts / 912 miss, 2 652 branches / 290 partielles ; seuil >= 85 %) |
-| Python 3.12 / 3.13 / 3.14 | Local Python 3.14.4 : `1127 passed, 1 skipped, 4 deselected` ; matrices CI 3.12 / 3.13 / 3.14 en attente sur la PR |
-| Ruff / format / Mypy / Import Contracts | Local : `ruff check` 0 erreur, `ruff format --check` 55/55, `mypy` 0 erreur (11 fichiers), `lint-imports` 5/5 (43 fichiers, 85 dépendances), `doctests` 36/36, `test_ci_quality_scope.py` 18/18 |
-| CI UC hors ligne bloquante | Job `offline-integration` ajouté dans `.github/workflows/tests.yml` (bloquant, sans `continue-on-error`) ; commande vérifiée localement (`24 passed`), exécution CI distante en attente sur la PR |
-| Job réseau réel et échecs individuels | Conservé séparément (`continue-on-error: true`) ; résultat CI de la PR à rapporter avec les échecs pytest individuels |
-| Scanner sécurité / Gitleaks | Local : `tests/security` `167 passed` (incluant 117 tests du scanner AST global) ; Gitleaks CI en attente sur la PR |
+| Couverture globale | **87 %** (7 580 stmts / 912 miss, 2 652 branches / 290 partielles ; seuil >= 85 % ; artefact `coverage.xml` archivé en CI) |
+| Python 3.12 / 3.13 / 3.14 | CI PR #345 (`9613edc`) : **3/3 réussis** (`1127 passed, 1 skipped, 4 deselected`) + `Excel optional extra` réussi |
+| Ruff / format / Mypy / Import Contracts | CI PR #345 (`9613edc`) : `Quality` **7/7 jobs réussis** (`Detect quality scope`, `Ruff targeted`, `Mypy targeted`, `Tests targeted`, `Import Contracts`, `Quality Gate`) + local `doctests` 36/36, `test_ci_quality_scope.py` 18/18 |
+| CI UC hors ligne bloquante | Job `offline-integration` dans `.github/workflows/tests.yml` (bloquant, sans `continue-on-error`) : **réussi sur `9613edc`** (`24 passed, 1 warning in 4.67s`, `DtypeWarning` pandas non bloquant sur `price_survey_dirty.csv`) |
+| Job réseau réel et échecs individuels | Conservé séparément (`continue-on-error: true`) ; en cours lors de la revue sur `9613edc`, résultat final et échecs individuels à consigner dès complétion |
+| Scanner sécurité / Gitleaks | Local : `tests/security` `167 passed` (117 tests AST) ; CI `Secrets Scan` (`Gitleaks`) : **réussi sur `9613edc`** |
 | Statut des portes G4 / DE-3 / QU-5 | Tous conservés `open` (`kadi.processing` maintenu à `in_progress`, `crops.py` absent) |
-| Réserves restantes | `G4`/`DE-3`, `QU-5`, `D6`, `kadi/_legacy/`, `kadi/_sources/`, `kadi.exceptions`, sensibilité réseau externe du job `integration` toléré |
-| Approbation du mainteneur | En attente de revue de la PR T12 et des résultats CI |
+| Réserves restantes | `G4`/`DE-3`, `QU-5`, `D6`, `kadi/_legacy/`, `kadi/_sources/`, `kadi.exceptions`, sensibilité réseau externe du job `integration` toléré, étape optionnelle Codecov sans token (`fail_ci_if_error: false`, artefact `coverage.xml` conservé) |
+| Approbation du mainteneur | En attente de consignation du job réseau réel et d'approbation finale de fusion de la PR #345 |
 
 **T12 ne sera déclaré terminé qu'après validation de tous les critères applicables, vérification des preuves sur le SHA final et approbation du mainteneur.**
 

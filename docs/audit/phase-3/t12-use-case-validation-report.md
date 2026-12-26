@@ -5,11 +5,12 @@
 | Projet | KadiPy 2.0.0 |
 | Dépôt | `delsDin/kadipy` |
 | Branche cible | `refactor/v2.0.0` |
-| Branche de travail | `test/phase3-t12-use-case-validation` |
+| Branche de travail | `test/phase3-t12-use-case-validation` ([PR #345](https://github.com/delsDin/kadipy/pull/345)) |
 | SHA de référence fonctionnel (fusion T11, PR #343) | `3f9718c5963a15761b7ff6ecb46b41f3ac9eeb2b` (`3f9718c`) |
 | SHA de branchement réel (après clôture doc T11, PR #344) | `1ce1e95` |
+| SHA de code/tests vérifié en CI (PR #345) | `9613edc` |
 | Environnement local vérifié | `.kadi_venv` (Python 3.14.4, `uv.lock` 93 paquets) |
-| Statut | Validation locale complète ; exécution CI de la PR et approbation du mainteneur en attente |
+| Statut | CI bloquante verte sur `9613edc` (0 P1) ; résultat final du job réseau réel et approbation du mainteneur en attente |
 
 ---
 
@@ -17,10 +18,10 @@
 
 Avant les ajouts de T12 (base `3f9718c` / `1ce1e95`), la couverture hors ligne des cas d'utilisation Phase 3 reposait sur 4 fichiers totalisant 9 tests :
 
-| Fichier existant | Tests | Couverture initiale | Lacunes relevées pour T12 |
+| Fichier existant (état d'entrée `3f9718c`, déplacé en T12 sous `tests/integration/io_processing/`) | Tests | Couverture initiale | Lacunes relevées pour T12 |
 |---|---:|---|---|
-| `tests/integrations/io_processing/test_uc1_uc10_e2e.py` | 2 | UC-1 CSV (sans `validate`, sans Excel, sans erreurs) ; UC-10 JSON nominal | `validate` + clé métier UC-1, Excel multi-feuilles/en-tête/cellules fusionnées (A1/A2), validation négative (A3), erreurs `UC-E1-a..e`, confrontation à l'oracle gelé UC-1 ; streaming `info(csv)`, `A1`, `UC-E10-a..b`, DataFrame vide |
-| `tests/integrations/io_processing/test_uc7_pipeline_cache.py` | 3 | Cache froid/chaud/invalidation/TTL, isolation multi-feuilles Excel, récupération cache corrompu + `on_error="continue"` | Round-trip `Pipeline.to_dict()` / `Pipeline.from_dict()` avec équivalence d'exécution, source HTTPS simulée via `HttpClient` (`FR-IO-43`, `CC-08`, `CC-09`, `CC-10`, `CC-15`), `UC-E7-a..d`, rejet `schema_version` / clés inconnues |
+| `tests/integrations/io_processing/test_uc1_uc10_e2e.py` (-> `tests/integration/io_processing/test_uc1_uc10_e2e.py`) | 2 | UC-1 CSV (sans `validate`, sans Excel, sans erreurs) ; UC-10 JSON nominal | `validate` + clé métier UC-1, Excel multi-feuilles/en-tête/cellules fusionnées (A1/A2), validation négative (A3), erreurs `UC-E1-a..e`, confrontation à l'oracle gelé UC-1 ; streaming `info(csv)`, `A1`, `UC-E10-a..b`, DataFrame vide |
+| `tests/integrations/io_processing/test_uc7_pipeline_cache.py` (-> `tests/integration/io_processing/test_uc7_pipeline_cache.py`) | 3 | Cache froid/chaud/invalidation/TTL, isolation multi-feuilles Excel, récupération cache corrompu + `on_error="continue"` | Round-trip `Pipeline.to_dict()` / `Pipeline.from_dict()` avec équivalence d'exécution, source HTTPS simulée via `HttpClient` (`FR-IO-43`, `CC-08`, `CC-09`, `CC-10`, `CC-15`), `UC-E7-a..d`, rejet `schema_version` / clés inconnues |
 | `tests/integration/processing/test_normalize_uc1.py` | 1 | UC-1 CSV complet avec `validate` et clé métier | Sans export `write`, sans Excel/A1/A2/A3/erreurs, sans oracle gelé |
 | `tests/integration/processing/test_validate_uc10.py` | 3 | UC-10 CSV avec anomalies (coordonnées inversées, doublons, plage, référence), JSON avec nulls, CSV propre | Sans preuve streaming `info(csv)`, sans `A1` court-circuit de lecture, sans `UC-E10-a..b`, sans DataFrame vide |
 
@@ -104,10 +105,10 @@ L'analyse AST des marqueurs `@pytest.mark.requirement(...)` et `@pytest.mark.use
 - **UC-10 :** 10 tests marqués (`tests/integration/io_processing/v2/test_uc10_file_quality.py` + `test_uc1_uc10_e2e.py`, `test_validate_uc10.py`, `test_dispatch.py`).
 - **Exigences Phase 3 confirmées sans porte ouverte :** toutes les exigences `FR-IO-*` (sauf `FR-IO-30` liée à `D6`), `FR-DA-*` (sauf `FR-DA-30` `clarification_required`, `FR-DA-31`/`FR-DA-34` liées à `DE-3`, `FR-DA-35` liée à `QU-5`, `FR-DA-36` liée à `D6`), `FR-X-03`, et les transverses socle/Phase 3 (`CC-03`, `CC-04`, `CC-07` à `CC-15`) disposent de tests exécutés et réussis localement.
 
-Mise à jour appliquée dans `docs/audit/specifications/traceability-matrix.csv` (règle stricte Option 4A) :
+Mise à jour appliquée dans `docs/audit/specifications/traceability-matrix.csv` (règle stricte Option 4A, après validation de la CI bloquante PR #345 sur `9613edc`) :
 
-- **Actualisées au statut `testé localement (CI T12 en attente)` :** 65 exigences confirmées sans porte ouverte (`CC-03`, `CC-04`, `CC-07` à `CC-15`, `FR-IO-01` à `FR-IO-08`, `FR-IO-10` à `FR-IO-15`, `FR-IO-20` à `FR-IO-23`, `FR-IO-31` à `FR-IO-33`, `FR-IO-40` à `FR-IO-43`, `FR-IO-50` à `FR-IO-52`, `FR-DA-01` à `FR-DA-11`, `FR-DA-20` à `FR-DA-26`, `FR-DA-32`, `FR-DA-33`, `FR-DA-40` à `FR-DA-44`, `FR-X-03`).
-- **Actualisée au statut `partiel (UC-1/UC-7 testés localement ; UC-6/UC-8/UC-9 en attente)` :** `FR-X-06`.
+- **Actualisées au statut `vérifié (CI PR #345, 9613edc)` :** 65 exigences confirmées sans porte ouverte (`CC-03`, `CC-04`, `CC-07` à `CC-15`, `FR-IO-01` à `FR-IO-08`, `FR-IO-10` à `FR-IO-15`, `FR-IO-20` à `FR-IO-23`, `FR-IO-31` à `FR-IO-33`, `FR-IO-40` à `FR-IO-43`, `FR-IO-50` à `FR-IO-52`, `FR-DA-01` à `FR-DA-11`, `FR-DA-20` à `FR-DA-26`, `FR-DA-32`, `FR-DA-33`, `FR-DA-40` à `FR-DA-44`, `FR-X-03`).
+- **Actualisée au statut `partiel (UC-7 vérifié en CI ; UC-6/UC-8/UC-9 en attente)` :** `FR-X-06` (colonne `use_case_id` normative `UC-6;UC-7;UC-8;UC-9` strictement préservée ; `UC-7` prouve en CI la reconstruction de pipeline depuis sa configuration/provenance `to_dict`/`from_dict` avec résultats équivalents, et le test oracle `UC-1` apporte une preuve complémentaire de déterminisme du nettoyage sur relance identique sans modifier la colonne `use_case_id`).
 - **Volontairement non modifiées :**
   - `clarification_required` (`CC-01`, `CC-02`, `FR-DA-30`, `FR-MA-07`) ;
   - portes ouvertes `G4`/`DE-3`, `QU-5` et `D6` (`FR-DA-31`, `FR-DA-34`, `FR-DA-35`, `FR-IO-30`, `FR-DA-36`) ;
@@ -151,9 +152,19 @@ Le job `integration` (vrais appels réseau Open-Meteo, WFP, OSRM, CHIRPS) reste 
 | Couverture lignes + branches globale `kadi/` | **87 %** (7 580 stmts / 912 miss, 2 652 branches / 290 partielles ; seuil >= 85 %) |
 | Intégrité `tests/reference/` | `git diff tests/reference/` vide |
 
-### Résultats CI distants (PR T12)
+### Résultats CI distants vérifiés sur PR #345 (`9613edc`)
 
-- Matrices Python 3.12 / 3.13 / 3.14, job bloquant `offline-integration`, `Excel optional extra`, `Quality Gate`, `Gitleaks` et job réseau réel `integration` : **en attente d'exécution sur la PR T12** (à renseigner après push et exécution GitHub Actions, en rapportant les échecs individuels du job réseau réel séparément).
+| Job CI (SHA `9613edc`) | Nature | Résultat vérifié |
+|---|---|---|
+| `Offline integration (UC-1, UC-7, UC-10, Python 3.12)` | Bloquant (sans `continue-on-error`) | **Réussi** (`24 passed, 1 warning in 4.67s` ; `DtypeWarning` pandas non bloquant sur `price_survey_dirty.csv`) |
+| `Python 3.12` | Bloquant | **Réussi** (`1127 passed, 1 skipped, 4 deselected`) |
+| `Python 3.13` | Bloquant | **Réussi** (`1127 passed, 1 skipped, 4 deselected`) |
+| `Python 3.14` | Bloquant | **Réussi** (`1127 passed, 1 skipped, 4 deselected`) |
+| `Excel optional extra (.xls, Python 3.12)` | Bloquant | **Réussi** |
+| `Quality` (7 jobs : scope, Ruff, Mypy, Tests targeted, Import Contracts, Quality Gate, global advisory) | Bloquant (`quality-gate`) | **7/7 réussis** |
+| `Secrets Scan` (`Gitleaks`) | Bloquant | **Réussi** |
+| Envoi Codecov (étape optionnelle `Python 3.12`) | Non bloquant (`fail_ci_if_error: false`) | Avertissement `Token required - not valid tokenless upload` ; artefact `coverage.xml` bien sauvegardé (conservé tel quel hors périmètre T12) |
+| `Tests d'intégration (réseau réel)` | Non bloquant (`continue-on-error: true`) | En cours lors de la revue sur `9613edc` ; résultat final et échecs pytest individuels à consigner séparément dès complétion |
 
 ---
 
@@ -178,4 +189,4 @@ Aucune anomalie de production n'a été découverte lors de la validation UC-1, 
 
 ### Décision de clôture
 
-T12 est **prêt pour soumission en Pull Request** vers `refactor/v2.0.0`, et ne sera déclaré formellement clôturé qu'après passage au vert de tous les contrôles CI bloquants (dont le nouveau job `offline-integration` et la matrice Python 3.12 / 3.13 / 3.14), rapport fidèle du job réseau réel, et approbation finale du mainteneur.
+Tous les contrôles CI bloquants de la PR #345 sont verts sur `9613edc` (0 défaut P1). T12 ne sera déclaré formellement clôturé qu'après consignation séparée du résultat final du job réseau réel, approbation finale du mainteneur et fusion de la PR #345 dans `refactor/v2.0.0`.
