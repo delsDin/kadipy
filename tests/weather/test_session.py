@@ -6,7 +6,7 @@ import pytest
 from unittest.mock import patch
 import pandas as pd
 
-from kadi.weather.session import Weather
+from kadi.weather.session import Weather, WeatherSession
 
 
 @pytest.fixture
@@ -86,12 +86,11 @@ def test_drought(mock_historical, mock_forecast, mock_drought, weather):
     assert res['spi_3month'] == -1.5
 
 
-def test_alias_weather_session_est_retire(weather):
-    """L'ancien alias WeatherSession a été retiré en Phase 4 T2 (ADR-0004)."""
-    import kadi.weather.session as session_mod
-
-    with pytest.raises(AttributeError):
-        _ = session_mod.WeatherSession
+def test_alias_retrocompatibilite_weather_session(weather):
+    """L'ancien nom WeatherSession doit être disponible et pointer vers Weather."""
+    assert WeatherSession is Weather
+    session_old = WeatherSession(lat=9.3, lon=2.0)
+    assert isinstance(session_old, Weather)
 
 
 def test_rechargement_donnees_invalide_composants_paresseux(monkeypatch):

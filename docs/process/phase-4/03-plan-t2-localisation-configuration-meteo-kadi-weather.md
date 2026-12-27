@@ -266,20 +266,22 @@ Interdictions :
 
 **Sortie :** `Location` conforme aux signatures et invariants de T1.
 
-### Étape 5 - Configuration et constructeur `Weather`
+### Étape 5 - Contrats d'injection et report de la façade `Weather` en T8
+
+> Décision explicite du mainteneur (`2026-12-27`) : `kadi/weather/session.py` (façade `Weather`, injection constructeur `FR-WE-70` et retrait de `WeatherSession`) est conservé intact et reporté au lot **T8**. T2 livre les protocoles légers (`kadi/weather/providers.py`) et un point d'entrée `kadi/weather/__init__.py` strictement sans I/O (`CC-07`) résolvant `Weather` paresseusement.
 
 - [x] Examiner `Settings` et confirmer les paramètres météo déjà couverts.
-- [x] Supprimer les références à `kadi._legacy.config` dans le périmètre T2.
-- [x] Utiliser `Settings` explicitement ou différer sa résolution au premier appel opérationnel (`_resolve_settings`).
-- [x] Conserver les points d'injection documentés pour cache, client HTTP, fournisseurs (`kadi/weather/providers.py`) et horloge.
-- [x] Garantir que la construction ne crée aucun fournisseur réseau, cache, fichier ou répertoire.
-- [x] Garantir que la construction ne consulte pas les variables d'environnement.
-- [x] Garantir que la construction ne déclenche pas de requête SoilGrids.
-- [x] Conserver Open-Meteo comme choix par défaut sans activer CHIRPS implicitement.
-- [x] Vérifier que l'absence de l'extra `geo` n'empêche pas l'import ou la construction de `Location` et `Weather`.
+- [x] Supprimer les références à `kadi._legacy.config` dans `kadi/weather/location.py` et l'import de `kadi.weather` (`kadi/weather/session.py` conservé intact jusqu'en T8).
+- [ ] Utiliser `Settings` explicitement ou différer sa résolution au premier appel opérationnel dans `Weather` (reporté en T8).
+- [x] Définir les protocoles d'injection documentés pour les fournisseurs (`kadi/weather/providers.py`) sans clients HTTP concrets (branchement constructeur `Weather` reporté en T8).
+- [ ] Garantir que la construction de `Weather` ne crée aucun fournisseur réseau, cache, fichier ou répertoire (reporté en T8 ; garanti en T2 pour `Location` et `import kadi.weather`).
+- [ ] Garantir que la construction de `Weather` ne consulte pas les variables d'environnement (reporté en T8 ; garanti en T2 pour `Location` et `import kadi.weather`).
+- [ ] Garantir que la construction de `Weather` ne déclenche pas de requête SoilGrids (reporté en T8 ; garanti en T2 pour `Location` et `import kadi.weather`).
+- [x] Conserver Open-Meteo comme choix par défaut sans activer CHIRPS implicitement dans les contrats T2.
+- [x] Vérifier que l'absence de l'extra `geo` n'empêche pas l'import de `kadi.weather` ou la construction de `Location` (vérification `Weather` reportée en T8).
 - [x] Ne pas introduire de méthode de récupération ou de traitement qui relève de T3.
 
-**Sortie :** constructeur injectable, sans I/O, et indépendant de la configuration legacy.
+**Sortie :** protocoles d'injection prêts et `kadi/weather/__init__.py` sans I/O ; façade `kadi/weather/session.py` intacte et reportée en T8.
 
 ### Étape 6 - Tests de conformité et de non-régression
 
@@ -289,14 +291,14 @@ Interdictions :
 - [x] Couvrir les cas explicitement cités dans le contrat : Paris, Lomé, Aného, Badagry, Lagos, Gaya, Diapaga, golfe de Guinée et coordonnées inversées.
 - [x] Couvrir les seuils `7.5` et `9.0` avec valeurs immédiatement inférieures, égales et supérieures.
 - [x] Vérifier `FrozenInstanceError` sur toute tentative de mutation.
-- [x] Surveiller séparément l'import de `kadi.weather`, la construction de `Location` et la construction de `Weather`.
+- [x] Surveiller séparément l'import de `kadi.weather` et la construction de `Location` (surveillance constructeur `Weather` reportée en T8).
 - [x] Intercepter les accès `open`, `Path.open`, `Path.read_text`, `json.load` et `importlib.resources` dans les chemins surveillés.
-- [x] Intercepter les requêtes HTTP, l'initialisation SQLite, les créations de répertoire et les accès environnementaux à la construction.
-- [x] Vérifier qu'aucun paquet de l'extra `geo` n'est importé lors de l'import et de la construction.
-- [x] Vérifier qu'aucun appel SoilGrids n'est déclenché à la construction.
-- [x] Vérifier que les fournisseurs injectés sont conservés sans être appelés au constructeur.
-- [x] Vérifier que les paramètres d'un appel ne mutent pas la configuration de l'instance.
-- [x] Exécuter les tests historiques pertinents pour détecter les régressions, sans maintenir de shim v1.x (retrait de `WeatherSession` inclus).
+- [x] Intercepter les requêtes HTTP, l'initialisation SQLite, les créations de répertoire et les accès environnementaux à l'import et à la construction de `Location`.
+- [x] Vérifier qu'aucun paquet de l'extra `geo` n'est importé lors de l'import et de la construction de `Location`.
+- [x] Vérifier qu'aucun appel SoilGrids n'est déclenché à la construction de `Location`.
+- [x] Vérifier la conformité des protocoles de fournisseurs sans appel réseau (`test_provider_protocols_accept_conforming_implementations` ; injection dans `Weather` reportée en T8).
+- [ ] Vérifier que les paramètres d'un appel ne mutent pas la configuration de l'instance `Weather` (reporté en T8).
+- [x] Exécuter les tests historiques pertinents pour détecter les régressions (sans shim v1.x sur `Location` ; `kadi/weather/session.py` et `WeatherSession` conservés intacts jusqu'en T8).
 
 **Sortie :** preuves automatisées des contrats de localisation, de configuration et d'absence d'effets de bord.
 
@@ -360,7 +362,7 @@ T2 est acceptable uniquement si toutes les conditions suivantes sont satisfaites
 - [x] Aucun tampon territorial implicite.
 - [x] Aucun fallback silencieux.
 - [x] Aucun changement de la signature publique sans DC.
-- [x] Aucun shim de compatibilité v1.x (dans `Location` et le constructeur `Weather` ; `WeatherSession` retiré).
+- [x] Aucun shim de compatibilité v1.x dans le périmètre migré T2 (`Location` ; `kadi/weather/session.py` et `WeatherSession` conservés intacts jusqu'en T8 sur décision du mainteneur).
 - [x] Aucun changement de `kadi.market` ou de tables de référence sans analyse d'impact et approbation.
 - [x] Les tests utilisent les répertoires conformes à l'organisation du dépôt.
 - [x] Chaque modification et chaque nom proposé sont soumis à l'approbation du mainteneur.
@@ -384,7 +386,7 @@ T2 est acceptable uniquement si toutes les conditions suivantes sont satisfaites
 - [x] `DC-WE-02` approuvée et appliquée (`CR-0002`, PR #354).
 - [x] `kadi/weather/_benin_boundary.py` généré et vérifié.
 - [x] `kadi/weather/location.py` migré.
-- [x] Constructeur `Weather` et configuration migrés sans effets de bord, dans la limite du périmètre T2 (`kadi/weather/session.py`, `kadi/weather/providers.py`, `kadi/weather/__init__.py`).
+- [x] Protocoles d'injection légers (`kadi/weather/providers.py`) et exports zéro-I/O (`kadi/weather/__init__.py`) livrés ; migration de la façade `kadi/weather/session.py` (`Weather`, `WeatherSession`) reportée en T8 sur décision du mainteneur.
 - [x] Tests unitaires, de propriétés, de sécurité et de performance.
 - [x] Matrice de traçabilité mise à jour (`docs/audit/specifications/traceability-matrix.csv`).
 - [x] Rapport de baseline et rapport de validation T2 (`docs/audit/phase-4/t2-location-config-validation.md`).

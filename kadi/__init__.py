@@ -135,6 +135,7 @@ def set_verbosity(level: str = "WARNING") -> None:
 
 _DEPRECATED: dict[str, str] = {
     "MarketSession": "Market",
+    "WeatherSession": "Weather",
 }
 
 

@@ -199,9 +199,9 @@ Les modules météo ne doivent plus importer `kadi._legacy`, `kadi.exceptions`, 
 - [x] Remplacer `Location` par une structure immuable (`@dataclass(frozen=True, slots=True)`) avec annotations strictes (`kadi/weather/location.py`).
 - [x] Générer hors ligne `kadi/weather/_benin_boundary.py` (polygone ADM0 complet UN SALB / HDX `cod-ab-ben`, `CRS84`, `CC BY 3.0 IGO`, constantes Python pures compilées via `scripts/generate_benin_boundary.py`) et valider les coordonnées par `covers` Python pur sans tampon ni `shapely` (`DE-1-A`, `CR-0001`/`DC-WE-01`).
 - [x] Déterminer les zones `south`, `centre`, `north` et régimes `bimodal`, `transitional` (`centre`), `unimodal` selon `DE-2` (`CR-0002`/`DC-WE-02`).
-- [x] Supprimer l'usage de `kadi._legacy.config` (dans `location.py` et `session.py`, avec retrait de `WeatherSession` dès T2).
-- [x] Injecter explicitement les paramètres nécessaires ou les résoudre depuis `Settings` (constructeur `Weather` sans I/O + protocoles `kadi/weather/providers.py`).
-- [x] Tester les limites, valeurs NaN/inf, coordonnées frontalières (dont Lomé, Gaya, Karimama), l'absence stricte de lecture de fichier au constructeur (`FR-WE-70`) et l'immutabilité (`tests/unit/weather/test_location.py`, `tests/property/weather/test_location_properties.py`, `tests/security/test_weather_initialization.py`, `tests/performance/weather/test_location_performance.py`).
+- [x] Supprimer l'usage de `kadi._legacy.config` dans `location.py` (façade `kadi/weather/session.py` et retrait de `WeatherSession` reportés en T8 sur décision explicite du mainteneur ; `kadi/weather/__init__.py` résout `Weather` paresseusement pour garantir `CC-07`).
+- [x] Définir les contrats d'injection légers (`kadi/weather/providers.py`) sans clients HTTP concrets (branchement sur la façade `Weather` reporté en T8).
+- [x] Tester les limites, valeurs NaN/inf, coordonnées frontalières (dont Lomé, Gaya, Karimama), l'absence stricte de lecture de fichier à l'import `kadi.weather` (`CC-07`) et à la construction de `Location` (`FR-WE-70` partie localité) et l'immutabilité (`tests/unit/weather/test_location.py`, `tests/property/weather/test_location_properties.py`, `tests/security/test_weather_initialization.py`, `tests/performance/weather/test_location_performance.py`).
 
 Exigences principales : `FR-WE-01` à `FR-WE-04`, `FR-WE-70`, `CC-07`.
 

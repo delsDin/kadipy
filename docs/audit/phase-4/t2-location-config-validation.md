@@ -72,27 +72,29 @@ Pour régénérer `kadi/weather/_benin_boundary.py` après approbation d'une dem
 
 ## 4. Résultats de validation locale T2 (Étapes 4 à 7)
 
+> Ajustement de périmètre validé par le mainteneur (`2026-12-27`) : `kadi/weather/session.py` (façade `Weather`, constructeur zéro-I/O `FR-WE-70` et retrait de `WeatherSession`) est conservé intact à son état pré-T2 (`e201b04`) et reporté au lot **T8**. `kadi/weather/__init__.py` résout `Weather` paresseusement afin de préserver `CC-07` dès T2.
+
 | Contrôle | Résultat observé |
 |---|---|
-| `ruff format --check` (fichiers T2 + socle CI) | Succès (`68 files already formatted`) |
+| `ruff format --check` (fichiers T2 + socle CI) | Succès (`66 files already formatted`) |
 | `ruff check` (fichiers T2 + socle CI) | `All checks passed!` (`0` erreur) |
 | `ruff check --select C901 <= 10` (code T2 + générateur) | `All checks passed!` (`0` violation) |
 | `mypy` (`strict = true` sur `kadi.weather`, `_benin_boundary`, `location`, `providers` + socle/io/processing) | `Success: no issues found in 20 source files` |
-| `UV_PROJECT_ENVIRONMENT=.kadi_venv uv run --locked lint-imports` | `Analyzed 45 files, 91 dependencies. Contracts: 5 kept, 0 broken.` |
+| `UV_PROJECT_ENVIRONMENT=.kadi_venv uv run --locked lint-imports` | `Analyzed 45 files, 88 dependencies. Contracts: 5 kept, 0 broken.` |
 | `uv lock --check` | `Resolved 93 packages` (code `0`, aucune dépendance modifiée) |
 | Validation configuration CI (`pre-commit validate-config`, `ISSUE_TEMPLATE`, `test_ci_quality_scope.py`) | Succès (`18 passed`) |
-| Tests T2 (`unit`, `property`, `security`, `performance`, doctests `location.py`/`providers.py`, sécurité désérialisation) | `203 passed in 4.48s` (`0` échec, `0` erreur) |
+| Tests T2 (`unit`, `property`, `security`, `performance`, doctests `location.py`/`providers.py`) | `86 passed in 4.17s` (`216 passed` avec `test_session.py`, `test_root_api.py` et `test_deserialization_security.py`) |
 | Suite complète hors ligne `pytest` + couverture globale | `1 206 passed, 1 skipped (xlrd), 4 deselected (network)` ; couverture globale `87 %` (`>= 85 %`) |
-| Couverture modules migrés T2 (lignes + branches) | `kadi/weather/location.py` : **`100 %`** (`88/88` stmts, `34/34` branches) ; `kadi/weather/_benin_boundary.py` : **`100 %`** (`16/16` stmts) ; `kadi/weather/providers.py` : **`100 %`** (`20/20` stmts) ; `kadi/weather/session.py` : `76 %` (contre `61 %` avant T2 ; partie T2 couverte à `100 %`) |
-| Sous-processus isolés (`CC-07`, `FR-WE-70`, sans extra `geo`) | `0` lecture/écriture fichier, `0` lecture `os.environ`, `0` SQLite, `0` réseau, `0` `kadi._legacy`, `0` paquet `geo` |
-| Retrait `WeatherSession` (`ADR-0004`) | Retiré de `kadi`, `kadi.weather` et `kadi.weather.session` (`AttributeError` vérifié) |
+| Couverture modules migrés T2 (lignes + branches) | `kadi/weather/location.py` : **`100 %`** (`88/88` stmts, `34/34` branches) ; `kadi/weather/_benin_boundary.py` : **`100 %`** (`16/16` stmts) ; `kadi/weather/providers.py` : **`100 %`** (`20/20` stmts) ; `kadi/weather/session.py` : inchangé (reporté en T8) |
+| Sous-processus isolés (`CC-07`, `FR-WE-70` partie `Location`, sans extra `geo`) | `0` lecture/écriture fichier, `0` lecture `os.environ`, `0` SQLite, `0` réseau, `0` `kadi._legacy`, `0` `kadi.weather.session`, `0` paquet `geo` |
 
 ---
 
 ## 5. Éléments maintenus ouverts après T2
 
+- **Report explicite en T8 :** migration de la façade `kadi/weather/session.py` (`Weather.__init__` zéro-I/O `FR-WE-70`, injection constructeur, retrait de `WeatherSession` dans `kadi`, `kadi.weather` et `kadi.weather.session`).
 - **Réserves antérieures inchangées :** `G4 / DE-3`, `QU-5`, `SPEC-006`, `D7`.
 - **Demandes de changement ultérieures (`not_opened` / `not_applied`) :** `DC-WE-05` (avant T3), `DC-WE-03` (avant T7), `DC-WE-04` (avant T8) ; implémentation T5 de `CR-0002`/`DC-WE-02` (`season.py`).
 - **Consultations externes en attente (`pending`) :** géomaticien (suivi optionnel `DE-1`), agronome/climatologue (avant T5/T7), conseiller terrain (`QU-1` post-v2.0.0), formateur (`QU-4` avant T8).
 - **Registre de migration :** `kadi.weather` reste au statut `not_started` dans `docs/audit/quality/module-migration-registry.json`.
-- **Adaptations transitoires documentées :** `kadi/weather/phenology.py` (lignes 93 et 158 : `in ("north", "Nord")`) et résolution paresseuse des classes legacy non encore migrées (`WeatherLoader`, `Phenology`, `Hydrology`, `Risk`) seront remplacées dans les lots T3 à T8.
+- **Adaptations transitoires documentées :** `kadi/weather/phenology.py` (lignes 93 et 158 : `in ("north", "Nord")`) et résolution paresseuse des classes legacy non encore migrées (`Weather`, `WeatherLoader`, `Phenology`, `Hydrology`, `Risk`) seront remplacées dans les lots T3 à T8.

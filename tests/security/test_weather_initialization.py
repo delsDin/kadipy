@@ -1,9 +1,11 @@
 """Security and side-effect isolation tests for ``kadi.weather`` initialization.
 
 Verifies ``CC-07`` (zero import-time filesystem, environment, SQLite, network,
-legacy, or ``geo`` side effects), ``FR-WE-70`` (zero I/O or external calls
-during ``Location(...)`` and ``Weather(...)`` construction), and ``ADR-0010``
-(import and construction work without the optional ``geo`` extra installed).
+legacy, or ``geo`` side effects), ``FR-WE-70`` locality zero-I/O guarantees
+during ``Location(...)`` construction, and ``ADR-0010`` (import and
+construction work without the optional ``geo`` extra installed).
+Zero-I/O verification for the ``Weather`` facade (``kadi/weather/session.py``)
+is scheduled for lot T8.
 """
 
 from __future__ import annotations
@@ -117,7 +119,6 @@ importlib.resources.files = _spy_resources_files
 import kadi.weather
 import kadi.weather.location
 import kadi.weather.providers
-import kadi.weather.session
 
 geo_loaded = [
     m for m in ("shapely", "xarray", "netCDF4", "rasterio", "rioxarray")
@@ -125,7 +126,9 @@ geo_loaded = [
 ]
 legacy_loaded = [
     m for m in sys.modules
-    if m.startswith("kadi._legacy") or m.startswith("kadi._sources")
+    if m.startswith("kadi._legacy")
+    or m.startswith("kadi._sources")
+    or m == "kadi.weather.session"
 ]
 assert not events, f"Unexpected import side effects: {events}"
 assert not geo_loaded, f"Optional geo modules loaded at import: {geo_loaded}"
@@ -141,10 +144,10 @@ print("IMPORT_CLEAN")
 @pytest.mark.security
 @pytest.mark.requirement("FR-WE-70")
 @pytest.mark.requirement("ADR-0010")
-def test_location_and_weather_construction_perform_zero_io_env_cache_or_network(
+def test_location_construction_performs_zero_io_env_cache_or_network(
     tmp_path: Path,
 ) -> None:
-    """Constructing Location and Weather performs strictly zero disk, env, SQLite, or HTTP I/O."""
+    """Constructing Location performs strictly zero disk, env, SQLite, or HTTP I/O."""
     script = """
 import builtins
 import importlib.resources
@@ -155,7 +158,7 @@ import socket
 import sqlite3
 import sys
 
-from kadi.weather import Location, Weather
+from kadi.weather import Location
 
 def _forbid(name):
     def _blocked(*args, **kwargs):
@@ -181,12 +184,11 @@ class _BlockedEnviron:
 
 os.environ = _BlockedEnviron()
 
-loc = Location(lat=6.3654, lon=2.4183, name="Cotonou")
-assert (loc.zone, loc.regime) == ("south", "bimodal")
+cotonou = Location(lat=6.3654, lon=2.4183, name="Cotonou")
+assert (cotonou.zone, cotonou.regime) == ("south", "bimodal")
 
-weather = Weather(lat=9.3372, lon=2.6303, name="Parakou")
-assert (weather.location.zone, weather.location.regime) == ("north", "unimodal")
-assert weather.default_source == "open-meteo"
+parakou = Location(lat=9.3372, lon=2.6303, name="Parakou")
+assert (parakou.zone, parakou.regime) == ("north", "unimodal")
 
 geo_loaded = [
     m for m in ("shapely", "xarray", "netCDF4", "rasterio", "rioxarray")
@@ -194,7 +196,9 @@ geo_loaded = [
 ]
 legacy_loaded = [
     m for m in sys.modules
-    if m.startswith("kadi._legacy") or m.startswith("kadi._sources")
+    if m.startswith("kadi._legacy")
+    or m.startswith("kadi._sources")
+    or m == "kadi.weather.session"
 ]
 assert not geo_loaded, f"Optional geo modules loaded: {geo_loaded}"
 assert not legacy_loaded, f"Legacy/source modules loaded: {legacy_loaded}"
@@ -210,10 +214,10 @@ print("CONSTRUCT_CLEAN")
 @pytest.mark.requirement("CC-07")
 @pytest.mark.requirement("FR-WE-70")
 @pytest.mark.requirement("ADR-0010")
-def test_weather_import_and_construction_succeed_without_geo_extra(
+def test_weather_import_and_location_construction_succeed_without_geo_extra(
     tmp_path: Path,
 ) -> None:
-    """Import and construction of Location/Weather succeed when all geo packages are absent."""
+    """Import of kadi.weather and construction of Location succeed when all geo packages are absent."""
     script = """
 import sys
 
@@ -228,12 +232,12 @@ class _BlockGeoFinder:
 
 sys.meta_path.insert(0, _BlockGeoFinder())
 
-from kadi.weather import Location, Weather
+from kadi.weather import Location
 
-loc = Location(lat=7.75, lon=2.1833, name="Dassa-Zoume")
-assert (loc.zone, loc.regime) == ("centre", "transitional")
-weather = Weather(lat=11.8682, lon=3.3833, name="Malanville")
-assert (weather.location.zone, weather.location.regime) == ("north", "unimodal")
+dassa = Location(lat=7.75, lon=2.1833, name="Dassa-Zoume")
+assert (dassa.zone, dassa.regime) == ("centre", "transitional")
+malanville = Location(lat=11.8682, lon=3.3833, name="Malanville")
+assert (malanville.zone, malanville.regime) == ("north", "unimodal")
 print("NO_GEO_OK")
 """
     proc = _run_isolated(script, home_dir=tmp_path)
