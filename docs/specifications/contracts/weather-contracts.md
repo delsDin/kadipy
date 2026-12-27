@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Status | Approved by maintainer (`2026-12-27`, Phase 4 T1; implements maintainer decisions `D6`, `DE-1`, `DE-2`, provisional `DE-6`, `QU-1`, `QU-4`, and `FR-WE-21` Option B; external expert reviews remain tracked in Section 19.2; Change Requests `DC-WE-01` to `DC-WE-05` have maintainer direction approval in T1 only and are `not_opened` / `not_applied` in normative documents, requiring formal opening, approval, and normative application before each affected lot starts) |
+| Status | Approved by maintainer (`2026-12-27`, Phase 4 T1 merged via PR #352 `c75576b`, API naming refinement applied per maintainer decisions `1B`/`2a-2`/`2b-2`/`3B`/`4A`; external expert reviews remain tracked in Section 19.2; Change Requests `DC-WE-01` to `DC-WE-05` have maintainer direction approval in T1 only and are `not_opened` / `not_applied` in normative documents, requiring formal opening, approval, and normative application before each affected lot starts) |
 | Target branch | `refactor/v2.0.0` |
-| Input baseline SHA | `38acd477c559afd7a0d612099da29f903b727342` (PR #350 `7aed7d1` and PR #351 `38acd47`) |
+| Input baseline SHA | `c75576b329f77e2ebc60da27a4deb234ff1d679d` (PR #352 merged after PR #350 `7aed7d1` and PR #351 `38acd47`) |
 | Governing ADRs | `ADR-0001`, `ADR-0004`, `ADR-0005`, `ADR-0006`, `ADR-0010` (`D6`) |
 | Governing requirements | `FR-WE-01` to `FR-WE-74` (50), `FR-MA-39` (1), `CC-01` to `CC-15` (13 applicable), `FR-X-01`, `FR-X-02`, `FR-X-05`, `FR-X-06`, `FR-X-07` |
 | Governing use cases | `UC-2`, `UC-3`, `UC-5` (`RainForecast`), `UC-6`, `UC-8`, `UC-9` |
@@ -48,9 +48,9 @@ kadi/weather/
 ├── _benin_boundary.py  # Internal compiled pure-Python tuple constants for UN SALB Benin ADM0 (zero runtime file I/O)
 ├── location.py      # Location, AgroclimaticZone, RainfallRegime, Benin ADM0 pure-Python covers check
 ├── providers.py     # WeatherProvider, ForecastProvider, SoilProvider protocols; OpenMeteoProvider, ChirpsProvider, SoilGridsProvider
-├── series.py        # build_daily_series, merge_precipitation_series, validate_weather_series, WeatherSeriesResult
+├── series.py        # build_daily_series, merge_precipitation_series, validate_weather_series, WeatherSeries
 ├── season.py        # onset, cessation, OnsetResult, CessationResult
-├── growth.py        # CROP_PARAMS, growing_degree_days, GDDResult
+├── growth.py        # CROP_PARAMS, CropGrowthParams, growing_degree_days, GDDResult
 ├── water.py         # SOIL_PARAMS, CROP_KC, et0_hargreaves, et0_penman_monteith, runoff, soil_parameters, crop_coefficient, water_balance, water_balance_report, WaterBalanceResult, WaterBalanceReport
 ├── drought.py       # spi, drought_severity, markov_transitions, hurst_exponent, rain_probability, DroughtSeverity, SPIResult, MarkovResult, HurstResult, DailyRainProb, RainProbResult
 ├── report.py        # locality_report, export_locality_report, LocalityReport
@@ -86,7 +86,9 @@ __all__ = [
     "CessationResult",
     "ChirpsProvider",
     "CropGrowthParams",
+    "CropStage",
     "DailyRainProb",
+    "DroughtMethod",
     "DroughtResult",
     "DroughtSeverity",
     "ForecastProvider",
@@ -100,14 +102,16 @@ __all__ = [
     "RainProbResult",
     "RainfallRegime",
     "SPIResult",
+    "SoilClass",
     "SoilGridsProvider",
     "SoilParameters",
     "SoilProvider",
-    "Weather",
-    "WeatherProvider",
-    "WeatherSeriesResult",
     "WaterBalanceReport",
     "WaterBalanceResult",
+    "Weather",
+    "WeatherProvider",
+    "WeatherSeries",
+    "WeatherSourceName",
     "build_daily_series",
     "cessation",
     "crop_coefficient",
@@ -196,15 +200,15 @@ def build_daily_series(
     provenance: tuple[ProvenanceEntry, ...],
     max_gap_days: int = 3,
     simulated: bool = False,
-) -> WeatherSeriesResult: ...
+) -> WeatherSeries: ...
 
 def merge_precipitation_series(
-    primary: WeatherSeriesResult,
-    secondary: WeatherSeriesResult,
+    primary: WeatherSeries,
+    secondary: WeatherSeries,
     *,
     primary_label: str = "chirps",
     secondary_label: str = "open-meteo",
-) -> WeatherSeriesResult: ...
+) -> WeatherSeries: ...
 ```
 
 **Season (`kadi.weather.season`):**
@@ -354,7 +358,7 @@ def drought_severity(spi_value: float) -> DroughtSeverity: ...
 def markov_transitions(
     precip_mm: pd.Series,
     *,
-    threshold_mm: float = 1.0,
+    min_mm: float = 1.0,
     min_transitions: int = 30,
     provenance: tuple[ProvenanceEntry, ...] = (),
     simulated: bool = False,
@@ -410,7 +414,7 @@ class Weather:
         days: int = 7,
         *,
         ttl_s: float = 86_400.0,
-    ) -> WeatherSeriesResult: ...
+    ) -> WeatherSeries: ...
 
     def history(
         self,
@@ -420,7 +424,7 @@ class Weather:
         years: int = 30,
         source: WeatherSourceName = "open-meteo",
         ttl_s: float = 31_536_000.0,
-    ) -> WeatherSeriesResult: ...
+    ) -> WeatherSeries: ...
 
     def onset(
         self,
@@ -451,7 +455,7 @@ class Weather:
         *,
         method: DroughtMethod = "spi",
         window_months: int = 3,
-        threshold_mm: float = 1.0,
+        min_mm: float = 1.0,
         source: WeatherSourceName = "open-meteo",
     ) -> DroughtResult: ...
 
@@ -520,7 +524,7 @@ class Weather:
 
 ### 3.2 Lazy Initialization, Session Caching, and No Redundant Calls
 
-- **In-memory session history cache (`FR-WE-72`):** Historical series fetched via `history(...)` are cached inside the `Weather` instance keyed by `(source, start_date, end_date)`. Consecutive calls to `onset()`, `cessation()`, `growing_degree_days()`, `drought()`, and `water_balance()` over the same request range reuse the in-memory `WeatherSeriesResult` without calling the provider again.
+- **In-memory session history cache (`FR-WE-72`):** Historical series fetched via `history(...)` are cached inside the `Weather` instance keyed by `(source, start_date, end_date)`. Consecutive calls to `onset()`, `cessation()`, `growing_degree_days()`, `drought()`, and `water_balance()` over the same request range reuse the in-memory `WeatherSeries` without calling the provider again.
 - **No unnecessary provider calls:**
   - `drought(method="spi" | "markov" | "hurst")` MUST NOT fetch forecasts.
   - Pure scalar functions (`et0_hargreaves`, `et0_penman_monteith`, `runoff`, `soil_parameters`, `crop_coefficient`, `drought_severity`) MUST NOT require a `Weather` instance, history, or SoilGrids.
@@ -575,7 +579,7 @@ class WeatherProvider(Protocol):
         start: date,
         end: date,
         ttl_s: float = 31_536_000.0,
-    ) -> WeatherSeriesResult: ...
+    ) -> WeatherSeries: ...
 
 class ForecastProvider(Protocol):
     source_name: str
@@ -585,7 +589,7 @@ class ForecastProvider(Protocol):
         *,
         days: int = 7,
         ttl_s: float = 86_400.0,
-    ) -> WeatherSeriesResult: ...
+    ) -> WeatherSeries: ...
 
 class SoilProvider(Protocol):
     source_name: str
@@ -613,7 +617,7 @@ class SoilProvider(Protocol):
 - **Activation:** Only invoked when caller explicitly passes `source="chirps"` or `source="merged"`, or instantiates `ChirpsProvider` directly.
 - **Optional dependency gate (`FR-WE-13`, `ADR-0010`):** Lazily imports required packages from `extra="geo"` (`rasterio`, `rioxarray`, `xarray`, `netCDF4`) at call time. If any is missing, raises `ConfigurationError(..., key=<pkg>, extra="geo")`.
 - **Target official endpoint (`D6-C`):** CHC/UCSB CHIRPS v3.0 (`https://data.chc.ucsb.edu/products/CHIRPS/v3.0/`, public domain / CC BY 4.0; legacy `CHIRPS-2.0/` returns HTTP 404 and CHIRPS v2.0 production ends Dec 2026).
-- **Publication lag rule (`FR-WE-12`):** Official CHIRPS v3.0 Final products are published in the third week of the following month (`~21 days` lag, configurable cutoff rule). Dates whose publication is not yet established are **strictly excluded** from the returned series and listed explicitly in `WeatherSeriesResult.unpublished_dates` (never filled with `0.0` and never silently substituted by Open-Meteo).
+- **Publication lag rule (`FR-WE-12`):** Official CHIRPS v3.0 Final products are published in the third week of the following month (`~21 days` lag, configurable cutoff rule). Dates whose publication is not yet established are **strictly excluded** from the returned series and listed explicitly in `WeatherSeries.unpublished_dates` (never filled with `0.0` and never silently substituted by Open-Meteo).
 - **No silent fallback (`CC-01`):** Network failure, HTTP 403/404/5xx, or corrupted raster raises `SourceUnavailableError(..., source="chirps")`.
 - **Transport alignment (`CC-08` to `CC-10`):** HTTP fetches must enforce HTTPS, explicit timeout, bounded retries, and local cache (`CacheStore` or bounded raster tile/COG Range strategy documented in T4; daily CHIRPS v3.0 `rnl` combines pentadal CHIRPS totals with ERA5 daily disaggregation, which must be noted in provenance/docs).
 
@@ -664,7 +668,7 @@ Every weather tabular payload uses a daily `DatetimeIndex` named `"date"` (sorte
 - **Daily continuity (`FR-WE-20`):** `build_daily_series` reindexes onto a complete daily calendar grid `pd.date_range(start, end, freq="D")` with no missing dates and no duplicate dates.
 - **Physical validation (`FR-WE-22`):** Any finite temperature outside `[-5.0, 55.0] degC`, any `temp_min_c > temp_max_c`, any negative `precip_mm`, any `+/-inf`, any `relative_humidity_pct` outside `[0.0, 100.0]`, or any negative `wind_speed_m_s` / `solar_radiation_mj_m2` raises `ValidationError` naming the offending column/argument.
 - **Temperature gap filling (`FR-WE-21`):** Consecutive missing runs of length `1..3` days (`max_gap_days=3`) in `temp_min_c` and `temp_max_c` are filled by linear interpolation between flanking valid observations; runs of `>= 4` consecutive missing days remain `NaN`. `temp_mean_c` is computed as `(temp_min_c + temp_max_c) / 2.0` (`FR-WE-24`) after gap handling.
-- **Precipitation gap policy (`DC-WE-05` on `FR-WE-21`, Option B orientation approved by maintainer in T1):** Missing precipitation values (`NaN`) are **never** filled with `0.0`, regardless of gap length (`1..3` days or `>= 4` days), and are counted in `WeatherSeriesResult.missing_precip_days`. Unpublished CHIRPS dates are strictly excluded and listed in `WeatherSeriesResult.unpublished_dates` (`FR-WE-12`). Because `EXIGENCE.md` (`FR-WE-21`) currently specifies filling `<= 3`-day precipitation gaps with `0.0`, Change Request **`DC-WE-05`** (`not_opened` / `not_applied` in T1) must be formally opened, approved, and applied in `EXIGENCE.md` before lot T3 starts.
+- **Precipitation gap policy (`DC-WE-05` on `FR-WE-21`, Option B orientation approved by maintainer in T1):** Missing precipitation values (`NaN`) are **never** filled with `0.0`, regardless of gap length (`1..3` days or `>= 4` days), and are counted in `WeatherSeries.missing_precip_days`. Unpublished CHIRPS dates are strictly excluded and listed in `WeatherSeries.unpublished_dates` (`FR-WE-12`). Because `EXIGENCE.md` (`FR-WE-21`) currently specifies filling `<= 3`-day precipitation gaps with `0.0`, Change Request **`DC-WE-05`** (`not_opened` / `not_applied` in T1) must be formally opened, approved, and applied in `EXIGENCE.md` before lot T3 starts.
 
 ---
 
@@ -693,7 +697,7 @@ Every weather tabular payload uses a daily `DatetimeIndex` named `"date"` (sorte
 | Runoff (`FR-WE-56`) | `runoff` | SCS-CN with AMC I (`< 12.5 mm`), AMC II (`[12.5, 35.5]`), AMC III (`> 35.5 mm`), `S = 25400/CN - 254`, `Ia = 0.2*S` | USDA-SCS (1972) / NEH-4; Mishra & Singh (2003) | `0.0` when `precip_mm <= Ia` |
 | Water balance (`FR-WE-54`, `55`, `58`) | `water_balance` | Daily bucket: `dr = clip(dr - P_eff + ETc, 0, TAW)`, `reserve = TAW - dr`, `stress = dr / TAW` | Allen et al. (1998), FAO-56 Ch. 8 | Strict invariants: `0 <= deficit <= TAW`, `reserve + deficit == TAW` |
 | SPI (`FR-WE-60` to `62`, `DE-2C-3`, `DE-2D-1`, `DC-WE-03`) | `spi`, `drought_severity` | **WMO-No. 1090 calendar-month stratified** `window_months`-month totals (`1, 3, 6, 12`), Gamma MLE (`floc=0`), `H(x) = q + (1 - q) * G(x)` (`H(0) = q`), `norm.ppf(clip(H, 1e-6, 1-1e-6))` | McKee et al. (1993); WMO (2012), *SPI User Guide* (`WMO-No. 1090`) | `>= 30` occurrences of target calendar month and `>= 10` positive totals (`DataError` otherwise); excludes incomplete calendar months containing `NaN`; 7 exact McKee categories |
-| Markov (`FR-WE-63`, `64`) | `markov_transitions` | First-order 2-state chain (`wet` if `precip_mm >= threshold_mm`, else `dry`) over valid adjacent pairs | Gabriel & Neumann (1962) | Pairs with `NaN` skipped; each row sums to `1.0` when observed; `DataError` if transitions `< min_transitions` |
+| Markov (`FR-WE-63`, `64`) | `markov_transitions` | First-order 2-state chain (`wet` if `precip_mm >= min_mm`, else `dry`) over valid adjacent pairs | Gabriel & Neumann (1962) | Pairs with `NaN` skipped; each row sums to `1.0` when observed; `DataError` if transitions `< min_transitions` |
 | Hurst (`FR-WE-65`) | `hurst_exponent` | Rescaled range (R/S) log-log regression over non-overlapping blocks (`min_w=10`, geometric growth `1.5`) | Hurst (1951); Mandelbrot & Wallis (1969) | Minimum `100` valid observations (`DataError`); clamped to `[0.01, 0.99]` |
 
 ### 10.1 Exact 7-Class McKee SPI Boundaries (`DE-2C-3`, `DC-WE-03`)
@@ -718,8 +722,8 @@ All public result models are `@dataclass(frozen=True, slots=True)` with immutabl
 
 ```python
 @dataclass(frozen=True, slots=True)
-class WeatherSeriesResult:
-    data: pd.DataFrame  # Defensive copy on access or exposed via .to_dataframe()
+class WeatherSeries:
+    data: pd.DataFrame  # Defensive copy exposed via .to_dataframe()
     location: Location
     start_date: date
     end_date: date
@@ -729,6 +733,8 @@ class WeatherSeriesResult:
     missing_precip_days: int
     simulated: bool
     input_provenance: tuple[ProvenanceEntry, ...]
+
+    def to_dataframe(self) -> pd.DataFrame: ...
 
 @dataclass(frozen=True, slots=True)
 class OnsetResult:
@@ -757,6 +763,14 @@ class CessationResult:
     reliable: bool
     simulated: bool
     input_provenance: tuple[ProvenanceEntry, ...]
+
+@dataclass(frozen=True, slots=True)
+class CropGrowthParams:
+    crop: str
+    t_base_c: float
+    gdd_required: float
+    t_upper_c: float | None
+    source: str
 
 @dataclass(frozen=True, slots=True)
 class GDDResult:
@@ -796,6 +810,8 @@ class WaterBalanceResult:
     simulated: bool
     input_provenance: tuple[ProvenanceEntry, ...]
 
+    def to_dataframe(self) -> pd.DataFrame: ...
+
 @dataclass(frozen=True, slots=True)
 class WaterBalanceReport:
     location: Location
@@ -825,7 +841,7 @@ class MarkovResult:
     p_dry_wet: float
     p_wet_dry: float
     p_wet_wet: float
-    threshold_mm: float
+    min_mm: float
     transitions_count: int
     simulated: bool
     input_provenance: tuple[ProvenanceEntry, ...]
@@ -994,7 +1010,7 @@ The validation responsibilities are strictly partitioned according to the parame
    - **Rejection on non-compliant inputs (`ValidationError` before result construction):** If any requirement above is missing, inconsistent, or fails to demonstrate event alignment (missing `daily_precip_prob_pct`, finite probability outside `[0.0, 100.0]`, `daily_prob_threshold_mm is None` or `!= min_mm`, empty `provenance`, or max-hourly Open-Meteo source), `drought.rain_probability(..., event_aligned=True)` MUST raise `ValidationError` before instantiating `RainProbResult` and MUST NEVER silently emit `event_aligned=True`. Direct invalid construction of `RainProbResult(...)` independently enforces defensive invariants with `ValueError` (Section 12.1). Even when `event_aligned=True`, `calibrated` remains `False` and `experimental` remains `True` until empirical calibration is validated (Section 19.2).
 4. **Strict horizons (`days` in `1..7`):** `days < 1`, `days > 7`, or `isinstance(days, bool)` raises `ValidationError(..., argument="days")`. Horizon `k` corresponds strictly to `issue_date + timedelta(days=k)` (`J+1` = tomorrow, never `J+0` today).
 5. **Missing forecast values (`FR-WE-67`):** Finite forecast probability values outside `[0.0, 100.0]` raise `ValidationError`. If a day's forecast probability is `NaN`/non-finite, it is excluded (`forecast_prob=None`) and never inflates risk to `1.0` (that day falls back explicitly to `markov_prob` with `forecast_weight=0.0`, while keeping `forecast_prob=None` visible in `DailyRainProb`).
-6. **Pure Markov propagation:** Computes transition matrix `P` via `markov_transitions(historical_precip_mm, threshold_mm=min_mm)` and propagates pure multi-step probabilities `p_markov(k) = (p_0 @ P**k)[wet]` from the last valid observed day. Never feeds the blended score back into `current_p_wet`. Never uses a silent `0.5/0.5` fallback (`DataError` if historical transitions `< 30`).
+6. **Pure Markov propagation:** Computes transition matrix `P` via `markov_transitions(historical_precip_mm, min_mm=min_mm)` and propagates pure multi-step probabilities `p_markov(k) = (p_0 @ P**k)[wet]` from the last valid observed day. Never feeds the blended score back into `current_p_wet`. Never uses a silent `0.5/0.5` fallback (`DataError` if historical transitions `< 30`).
 7. **Provisional horizon-decaying weights (`DE-6-A`):**
    - `PROVISIONAL_FORECAST_WEIGHTS: Mapping[int, float]` defaults to `w_fc(k) = 0.85 - 0.075 * (k - 1)`:
      `{1: 0.85, 2: 0.775, 3: 0.70, 4: 0.625, 5: 0.55, 6: 0.475, 7: 0.40}`, with `w_markov(k) = 1.0 - w_fc(k)`.

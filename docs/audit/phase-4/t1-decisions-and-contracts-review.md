@@ -4,10 +4,10 @@
 |---|---|
 | Projet | KadiPy 2.0.0 (`delsDin/kadipy`) |
 | Branche cible | `refactor/v2.0.0` |
-| Branche de travail T1 | `docs/phase4-t1-decisions-contracts` |
+| Branche de travail T1 | `docs/phase4-t1-decisions-contracts` (PR #352 fusionnée dans `refactor/v2.0.0` au SHA `c75576b329f77e2ebc60da27a4deb234ff1d679d`) ; raffinement de nomenclature API sur `docs/phase4-weather-api-naming-refinement` |
 | SHA d'entrée T1 | `38acd477c559afd7a0d612099da29f903b727342` (PR #351 fusionnée après PR #350 `7aed7d171139f101c620475fd98fade70702b8ae`) |
 | Date de démarrage | `2026-12-27` |
-| Statut global T1 | Prêt pour revue finale et fusion PR #352 vers `refactor/v2.0.0` (`T1.0` vérifié ; orientations mainteneur `D6`, `DE-1`, `DE-2`, `DE-6` score expérimental, `QU-1`, `QU-4` et `weather-contracts.md` approuvées le `2026-12-27` ; fiches `DC-WE-01` à `DC-WE-05` non ouvertes et non appliquées en T1, requises avant le démarrage de chaque lot concerné ; validations externes d'experts maintenues en attente) |
+| Statut global T1 | Fusionné dans `refactor/v2.0.0` via PR #352 (`c75576b329f77e2ebc60da27a4deb234ff1d679d`) ; raffinement de nomenclature publique approuvé (`WeatherSeries`, `min_mm` unifié sur Markov/`drought`/`rain_probability`, 54 symboles triés dans `__all__`, `CropGrowthParams`, `.to_dataframe()` sur `WeatherSeries` et `WaterBalanceResult`) ; fiches `DC-WE-01` à `DC-WE-05` non ouvertes et non appliquées, requises avant le démarrage de chaque lot concerné ; validations externes d'experts maintenues en attente |
 
 ---
 
