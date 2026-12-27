@@ -143,6 +143,7 @@ __all__ = [
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import InitVar, dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 from typing import Literal
@@ -718,12 +719,12 @@ Any non-finite `spi_value` (`NaN`, `+inf`, `-inf`) or `bool` raises `ValidationE
 
 ## 11. Result Records and Immutability Rules (`FR-WE-74`)
 
-All public result models are `@dataclass(frozen=True, slots=True)` with immutable collections (`tuple`, `MappingProxyType` or read-only views) and defensive copies whenever exposing `pd.DataFrame` or `pd.Series`. No single generic dict-wrapper replaces specialized result types.
+All public result models are `@dataclass(frozen=True, slots=True)` with immutable collections (`tuple`, `MappingProxyType` or read-only views). No result model exposes a direct mutable `pd.DataFrame` or `pd.Series` public attribute: tabular payloads (`WeatherSeries`, `WaterBalanceResult`) are copied into private internal slots at construction and exposed **exclusively** as fresh deep copies via `.to_dataframe()`, symmetric with `LocalityReport.to_dataframe()`. No single generic dict-wrapper replaces specialized result types.
 
 ```python
 @dataclass(frozen=True, slots=True)
 class WeatherSeries:
-    data: pd.DataFrame  # Defensive copy exposed via .to_dataframe()
+    data: InitVar[pd.DataFrame]
     location: Location
     start_date: date
     end_date: date
@@ -733,8 +734,15 @@ class WeatherSeries:
     missing_precip_days: int
     simulated: bool
     input_provenance: tuple[ProvenanceEntry, ...]
+    _data: pd.DataFrame = field(init=False, repr=False, compare=False)
 
-    def to_dataframe(self) -> pd.DataFrame: ...
+    def __post_init__(self, data: pd.DataFrame) -> None:
+        object.__setattr__(self, "_data", data.copy(deep=True))
+
+    def to_dataframe(self) -> pd.DataFrame:
+        return self._data.copy(deep=True)
+
+    def __eq__(self, other: object) -> bool: ...  # compares all public fields and self._data.equals(other._data)
 
 @dataclass(frozen=True, slots=True)
 class OnsetResult:
@@ -796,7 +804,7 @@ class SoilParameters:
 
 @dataclass(frozen=True, slots=True)
 class WaterBalanceResult:
-    daily: pd.DataFrame
+    daily: InitVar[pd.DataFrame]
     crop: str
     soil: SoilParameters
     et0_method: Literal["hargreaves", "penman_monteith"]
@@ -809,8 +817,15 @@ class WaterBalanceResult:
     stress_threshold: float
     simulated: bool
     input_provenance: tuple[ProvenanceEntry, ...]
+    _daily: pd.DataFrame = field(init=False, repr=False, compare=False)
 
-    def to_dataframe(self) -> pd.DataFrame: ...
+    def __post_init__(self, daily: pd.DataFrame) -> None:
+        object.__setattr__(self, "_daily", daily.copy(deep=True))
+
+    def to_dataframe(self) -> pd.DataFrame:
+        return self._daily.copy(deep=True)
+
+    def __eq__(self, other: object) -> bool: ...  # compares all public fields and self._daily.equals(other._daily)
 
 @dataclass(frozen=True, slots=True)
 class WaterBalanceReport:
@@ -863,6 +878,13 @@ class DroughtResult:
     simulated: bool
     input_provenance: tuple[ProvenanceEntry, ...]
 ```
+
+#### Tabular DataFrame Immutability Contract (`WeatherSeries` and `WaterBalanceResult`)
+
+1. **No public mutable `DataFrame` attributes:** Neither `WeatherSeries` nor `WaterBalanceResult` exposes a `.data` or `.daily` attribute on instances (`hasattr(series, "data") is False`, `hasattr(balance, "daily") is False`). Tabular payloads are accepted via `InitVar[pd.DataFrame]` at construction and stored exclusively in private slots (`_data`, `_daily`).
+2. **Defensive copy on construction:** `__post_init__` deep-copies the input frame (`copy(deep=True)`). Mutating the caller's original `DataFrame` after constructing `WeatherSeries` or `WaterBalanceResult` never alters the stored payload.
+3. **Defensive copy on `.to_dataframe()`:** Calling `.to_dataframe()` on `WeatherSeries`, `WaterBalanceResult`, or `LocalityReport` always returns a fresh deep copy (`copy(deep=True)`). Mutating the returned frame (for example `df.loc[:, "precip_mm"] = 0.0` or `df.loc[:, "deficit_mm"] = 0.0`) never alters the originating result object, subsequent `.to_dataframe()` calls, or any cached `Weather` in-memory session series (`FR-WE-72`).
+4. **Value equality on tabular results:** `__eq__` on `WeatherSeries` and `WaterBalanceResult` compares all public fields together with `DataFrame.equals(...)` on the internal frame, preventing both pandas' ambiguous-truth-value `ValueError` and false equality when tabular contents differ.
 
 ### 11.1 Locality Report Schema (`UC-6`, `FR-X-01`, `FR-X-05`, `QU-1-A`)
 
@@ -1124,7 +1146,7 @@ Every migrated `kadi.weather` submodule (T2 to T8) must satisfy all mandatory qu
 - **Static gates:** `ruff check`, `ruff format --check`, `C901 <= 10`, `mypy --strict` (after removing `kadi.weather.*` from `ignore_errors` in `pyproject.toml`), `interrogate` `100 %` on public API, `import-linter` `0` broken contracts.
 - **Coverage:** `>= 90 %` combined lines + branches on `kadi.weather`, `>= 85 %` global.
 - **Required test suites:**
-  - `tests/unit/weather/` (normal, boundary, and typed error paths);
+  - `tests/unit/weather/` (normal, boundary, typed error paths, and tabular immutability tests verifying that `WeatherSeries` and `WaterBalanceResult` expose no mutable `.data` / `.daily` public attributes and that mutating either constructor input frames or `.to_dataframe()` outputs never alters stored results or session cache);
   - Doctests (`pytest --doctest-modules kadi/weather`);
   - `tests/property/weather/` (`hypothesis` invariants: `cessation >= onset`, `reserve + deficit == taw`, `0 <= deficit <= taw`, Markov row sums `= 1`, SPI/rain probability bounds, `Location` determinism);
   - `tests/security/weather/` (isolated subprocess `CC-07` import check, separate `FR-WE-70` constructor zero-I/O check, HTTPS enforcement `CC-08`, missing `geo` extra `FR-WE-13`, secret redaction `CC-15`, zero `pickle`);
