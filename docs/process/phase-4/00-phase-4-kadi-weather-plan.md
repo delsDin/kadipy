@@ -7,9 +7,9 @@
 | Phase | 4 - Agroclimatologie et météo |
 | Module principal | `kadi.weather` |
 | Environnement | `.kadi_venv` |
-| Statut | T0 fusionné dans `refactor/v2.0.0` (PR #350, SHA `7aed7d171139f101c620475fd98fade70702b8ae`) ; T1 à lancer pour arbitrer les décisions d'entrée de phase, notamment `D6` (aucun lot fonctionnel autorisé). |
-| Branche de travail proposée | `feat/phase-4-weather` |
-| Références | `REACTORISATION.md`, `EXIGENCE.md`, `USE-CASE.md`, `DEMARCHE-REFACTORISATION.md`, `CORE-CONTRACTS.md`, ADR-0001 à ADR-0009 et registre des décisions |
+| Statut | T0 fusionné dans `refactor/v2.0.0` (PR #350 `7aed7d1`, PR #351 `38acd47`) ; T1 terminé et prêt pour revue/fusion PR sur `docs/phase4-t1-decisions-contracts` (`D6`/`ADR-0010`, `DE-1`, `DE-2`, `DE-6` provisoire, `QU-1`, `QU-4` et `weather-contracts.md` arbitrés par le mainteneur ; `DC-WE-01` à `DC-WE-05` à approuver formellement avant les lots concernés ; aucun lot fonctionnel démarré). |
+| Branche de travail proposée | `docs/phase4-t1-decisions-contracts` (lot T1) ; branches dédiées par lot à partir de T2 |
+| Références | `REACTORISATION.md`, `EXIGENCE.md`, `USE-CASE.md`, `DEMARCHE-REFACTORISATION.md`, `CORE-CONTRACTS.md`, `docs/specifications/contracts/weather-contracts.md`, ADR-0001 à ADR-0010 et registre des décisions |
 
 > **Règle de démarrage :** la Phase 4 peut commencer par l'inventaire T0 et la préparation des décisions. Aucun lot de réécriture fonctionnelle dépendant de CHIRPS ou de l'architecture géospatiale ne doit commencer avant une décision explicite sur `D6`. Les autres décisions métier et scientifiques requises doivent être approuvées avant de figer les algorithmes concernés.
 
@@ -77,18 +77,16 @@ La Phase 4 doit satisfaire au minimum les objectifs suivants :
 
 ### 3.1 Décisions préalables à la migration
 
-| ID | Sujet | État actuel | Action exigée |
+| ID | Sujet | État actuel | Décision / action |
 |---|---|---|---|
-| `D6` | CHIRPS et architecture géospatiale | `open`, porte d'entrée Phase 4 | Décider de conserver CHIRPS derrière un extra optionnel `geo`, ou de retirer ce fournisseur de la v2.0.0. Trancher également le nom final de l'extra et le placement de `xarray`, `netCDF4` et `shapely`. |
-| `DE-1` | Limites de la zone d'étude au Bénin | `open` | Valider les limites proposées ou adopter une source administrative officielle et versionnée. |
-| `DE-2` | Seuils agroclimatiques et classes SPI | `open` | Valider les seuils de latitude et confirmer les bornes des classes SPI selon la référence scientifique retenue. |
-| `DE-6` | Pondération prévision / Markov | `open` | Justifier la pondération 70/30 proposée ou adopter une pondération calibrée par horizon J+1 à J+7. |
-| `QU-1` | Format imprimable de la fiche de localité UC-6 | `open` | Confirmer CSV/JSON uniquement ou étendre le périmètre. |
-| `QU-4` | Public et comportement du mode simulation UC-8 | `open` | Confirmer le mode explicite `simulated=True`, les acteurs autorisés et les règles de signalement des résultats simulés. |
+| `D6` | CHIRPS et architecture géospatiale | **`approved`** (`2026-12-27`, `ADR-0010`) | Option `D6-C` : Open-Meteo par défaut, CHIRPS v3.0 optionnel explicite derrière l'extra unifié `geo`, SoilGrids strictement hors `geo`. Migration `pyproject.toml` planifiée post-T1. |
+| `DE-1` | Limites de la zone d'étude au Bénin | **`approved`** (`2026-12-27`, `DC-WE-01`) | Option `DE-1-A` : polygone national ADM0 complet non simplifié UN SALB / HDX `cod-ab-ben` (`CRS84`, `CC BY 3.0 IGO`), règle `covers` sans tampon en Python pur (0 `shapely`) ; alignement ultérieur de `check_coordinates` planifié. |
+| `DE-2` | Seuils agroclimatiques, phénologie et SPI | **`approved`** (`2026-12-27`, `DC-WE-02`, `DC-WE-03`) | Régime `transitional` pour `centre`, Sivakumar + Walter-Anyadike cumulatif + `cessation >= onset` + `reliable >= 30y`, 7 classes McKee (1993), SPI stratifié mois calendaire OMM (`WMO-No. 1090`), GDD sans plafond + `t_upper` optionnel. |
+| `DE-6` | Pondération prévision / Markov | **`approved` (provisoire)** (`2026-12-27`) | Option `DE-6-A` (`experimental=True, calibrated=False`) : `precipitation_probability_max` Open-Meteo + Markov pur $p_0 P^k$, horizons `J+1..J+7`, poids décroissants (`0,85` à `0,40`), sous-classe figée `RainProbResult`. Protocole de calibration empirique conservé ouvert. |
+| `QU-1` | Format imprimable de la fiche de localité UC-6 | **`approved`** (`2026-12-27`) | Option `QU-1-A` : CSV et JSON uniquement en v2.0.0 (`LocalityReport` + `kadi.io.write`) ; HTML/PDF différés ultérieurement. |
+| `QU-4` | Public et comportement du mode simulation UC-8 | **`approved`** (`2026-12-27`, `DC-WE-04`) | Option `QU-4-B` : module isolé `kadi.weather.simulation.simulated_weather(..., seed=None)`, sans argument `simulated` sur `Weather(...)`, strictement hors réseau et hors cache réel. |
 
-**D6 ne doit pas être considérée comme résolue par ADR-0009.** ADR-0009 a uniquement conservé temporairement les dépendances et les gardes d'import durant la Phase 3 ; elle renvoie explicitement la décision complète à la Phase 4.
-
-La piste proposée à évaluer pour D6 est de conserver CHIRPS derrière un extra géospatial optionnel `geo`, à condition de confirmer la fiabilité d'accès à la source et le coût réel d'installation. Cette piste reste une proposition, pas une décision approuvée.
+`D6` est désormais arbitrée dans [ADR-0010](../../adr/ADR-0010-chirps-and-geo-optional-extra.md) (qui remplacera la politique transitoire d'`ADR-0009` lors du lot d'implémentation post-T1). Les cinq demandes de changement `DC-WE-01` à `DC-WE-05` (incluant `FR-WE-21` Option B : zéro comblement par `0,0` des précipitations manquantes) doivent être formellement approuvées avant les lots d'implémentation correspondants.
 
 ### 3.2 Réserves antérieures à suivre sans les absorber dans cette phase
 
@@ -96,8 +94,8 @@ Les réserves de la Phase 3 restent ouvertes et doivent être rappelées dans le
 
 - `G4 / DE-3` : référentiels officiels de cultures et poids des contenants. Ne pas introduire de table officielle ou de poids local sans provenance, version, licence et validation métier.
 - `QU-5` : gouvernance des tables de référence de cultures, marchés et contenants.
-- `SPEC-006` : `CC-01`, `CC-02` et `FR-DA-30` à clarifier.
-- `D6` : CHIRPS et dépendances géospatiales. Cette réserve devient aussi une porte d'entrée de Phase 4.
+- `SPEC-006` : `CC-01`, `CC-02` et `FR-DA-30` à clarifier (et `FR-MA-07` en Phase 5).
+- `D6` : arbitrée en Phase 4 T1 via `ADR-0010` (`D6-C`, extra `geo`) ; son exécution technique dans `pyproject.toml` reste planifiée post-T1.
 
 La résolution de ces éléments doit être tracée dans le registre des décisions. Une clôture de phase sous réserves ne les clôt pas automatiquement.
 
@@ -176,17 +174,17 @@ Les modules météo ne doivent plus importer `kadi._legacy`, `kadi.exceptions`, 
 
 **Objectif :** lever les portes nécessaires et figer les contrats avant la réécriture des formules.
 
-- [ ] Trancher `D6` et rédiger l'ADR associé.
-- [ ] Trancher `DE-1` avec une source cartographique officielle ou des limites explicitement provisoires.
-- [ ] Trancher `DE-2` avec références scientifiques et seuils exacts.
-- [ ] Trancher `DE-6` avec justification et stratégie par horizon.
-- [ ] Trancher `QU-1` et `QU-4` ou enregistrer explicitement leur report hors périmètre.
-- [ ] Documenter les contrats des fournisseurs, des séries, des résultats et de la façade dans les contrats météo dédiés.
-- [ ] Documenter les sources et la provenance des paramètres de culture, de sol et de calcul hydrologique.
-- [ ] Ajouter les décisions approuvées au registre et créer les ADR requis.
-- [ ] Définir les dépendances optionnelles finales et leurs tests d'absence.
+- [x] Trancher `D6` et rédiger l'ADR associé (`D6-C`, extra unifié `geo`, séparation SoilGrids ; `docs/adr/ADR-0010-chirps-and-geo-optional-extra.md`).
+- [x] Trancher `DE-1` avec une source cartographique officielle versionnée (`DE-1-A` : UN SALB / HDX `cod-ab-ben`, polygone complet en Python pur `covers`, `DC-WE-01`).
+- [x] Trancher `DE-2` avec références scientifiques et seuils exacts (`DE-2A-2` `transitional`, Sivakumar + Walter-Anyadike cumulatif, `DE-2C-3` 7 classes McKee, `DE-2D-1` SPI OMM calendaire, `DC-WE-02`/`DC-WE-03`).
+- [x] Trancher `DE-6` avec justification et stratégie par horizon (`DE-6-A` provisoire `experimental=True, calibrated=False`, poids décroissants `J+1..J+7`, `RainProbResult`).
+- [x] Trancher `QU-1` (`QU-1-A`, CSV/JSON uniquement) et `QU-4` (`QU-4-B`, module isolé `kadi.weather.simulation`, `DC-WE-04`).
+- [x] Documenter les contrats des fournisseurs, des séries (`DC-WE-05` sur `FR-WE-21`), des résultats et de la façade dans `docs/specifications/contracts/weather-contracts.md`.
+- [x] Documenter les sources et la provenance des paramètres de culture, de sol et de calcul hydrologique ainsi que les 12 oracles indépendants (`docs/audit/phase-4/t1-decisions-and-contracts-review.md` §8).
+- [x] Ajouter les décisions approuvées au registre (`decision-register.md`) et à l'index ADR (`docs/adr/README.md`).
+- [x] Définir les dépendances optionnelles finales et leurs tests d'absence (`ADR-0010` et `weather-contracts.md` §16).
 
-**Sortie T1 :** portes approuvées, signatures publiques et schémas de données figés, critères de comparaison aux oracles acceptés.
+**Sortie T1 :** portes arbitrées par le mainteneur (`docs/phase4-t1-decisions-contracts`, en attente de fusion PR vers `refactor/v2.0.0`), signatures publiques et schémas de données figés, critères de comparaison aux oracles acceptés, `DC-WE-01` à `DC-WE-05` tracées avant T2-T8.
 
 ### T2 - Localisation et configuration météo
 

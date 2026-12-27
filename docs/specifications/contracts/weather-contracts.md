@@ -1,0 +1,1056 @@
+# Public API and Architecture Contracts: `kadi.weather` (KadiPy 2.0.0)
+
+| Field | Value |
+|---|---|
+| Status | Accepted by maintainer (Phase 4, T1, 2026-12-27; implements approved decisions `D6`, `DE-1`, `DE-2`, `DE-6` provisional, `QU-1`, `QU-4`, and `FR-WE-21` Option B; subject to formal approval of Change Requests `DC-WE-01` to `DC-WE-05` before affected implementation lots) |
+| Target branch | `refactor/v2.0.0` |
+| Input baseline SHA | `38acd477c559afd7a0d612099da29f903b727342` (PR #350 `7aed7d1` and PR #351 `38acd47`) |
+| Governing ADRs | `ADR-0001`, `ADR-0004`, `ADR-0005`, `ADR-0006`, `ADR-0010` (`D6`) |
+| Governing requirements | `FR-WE-01` to `FR-WE-74` (50), `FR-MA-39` (1), `CC-01` to `CC-15` (13 applicable), `FR-X-01`, `FR-X-02`, `FR-X-05`, `FR-X-06`, `FR-X-07` |
+| Governing use cases | `UC-2`, `UC-3`, `UC-5` (`RainForecast`), `UC-6`, `UC-8`, `UC-9` |
+
+> **Governance note:** This document defines the target contracts for KadiPy `2.0.0` before any Phase 4 production code is written (lots T2 to T8). It does not modify `kadi/`, `tests/`, `pyproject.toml`, `EXIGENCE.md`, `USE-CASE.md`, or frozen oracles in `tests/reference/`. Where an approved maintainer decision intentionally departs from an existing normative requirement (`DE-1` polygon vs provisional bbox in `EXIGENCE.md` §1; `DE-2` `transitional` regime and 7 McKee SPI classes; `QU-4` dedicated simulation module; `FR-WE-21` no zero-filling on missing precipitation), the corresponding Change Request (`DC-WE-01` to `DC-WE-05`) is explicitly tracked in Section 19 and must be formally approved before the affected implementation lot merges.
+
+---
+
+## 1. Status, Scope, Governing Requirements, and ADRs
+
+`kadi.weather` provides agroclimatic data access, validated daily weather series construction, phenology, crop thermal time (GDD), hydrology and soil water balance, drought and short-term rain probability indicators, locality reporting, and an isolated offline simulation entrypoint for Benin.
+
+### 1.1 Binding Architectural Decisions
+
+- **`ADR-0001` (`D1`):** Importable package `kadi`, PyPI distribution `kadipy`.
+- **`ADR-0004` (`D4`):** Clean API break from `v1.x`. Zero compatibility shims, zero deprecated parameter aliases (`latitude`, `longitude`, `cache_dir`, `window_months`, `months_back`), zero `__getattr__` lazy aliases, and zero legacy method wrappers (`historical`, `gdd`, `rain_prob`, `et0_fao56_penman`, `compute_water_balance`, `detect_zone`, etc.).
+- **`ADR-0005` (`D5`):** Python `>=3.12` syntax (`from __future__ import annotations`, PEP 604 unions `X | Y`, PEP 695 `type` aliases, `mypy --strict`).
+- **`ADR-0006` (`D8`):** All public identifiers, module names, parameter names, dataclass fields, DataFrame columns, docstrings (Google style), error messages, and technical contracts are in English.
+- **`ADR-0010` (`D6-C`):** Open-Meteo is the default weather provider; CHIRPS v3.0 is strictly explicit and optional behind the unified extra `geo` (`xarray`, `netCDF4`, `shapely`, `rioxarray`, `rasterio`); SoilGrids is strictly separated from `geo` and uses only `kadi._http` and `kadi.cache.CacheStore`.
+
+### 1.2 Binding Phase 4 T1 Decisions
+
+| Decision | Approved choice | Normative impact |
+|---|---|---|
+| `D6` | `D6-C` (Open-Meteo default, CHIRPS v3.0 explicit behind `extra="geo"`, SoilGrids outside `geo`) | `ADR-0010`; `pyproject.toml` updated post-T1 |
+| `DE-1` | `DE-1-A` (full unsimplified UN SALB / HDX `cod-ab-ben` ADM0 polygon, `CRS84`, pure-Python `covers`, `0` deg buffer, zero `shapely`, later `kadi.processing.check_coordinates` alignment planned) | Satisfies `FR-WE-02`; requires `DC-WE-01` on `EXIGENCE.md` §1 line 24 |
+| `DE-2` | `DE-2A-2` (`transitional` regime for `centre`), Sivakumar + progressive cumulative Walter-Anyadike + `cessation >= onset` + `reliable >= 30y`, `DE-2C-3` (7 McKee SPI classes), `DE-2D-1` (WMO-No. 1090 calendar-month SPI), GDD no-cap default + `t_upper` | Requires `DC-WE-02` (`FR-WE-03`, `FR-WE-31`) and `DC-WE-03` (`FR-WE-62`); new WMO SPI-3 oracle |
+| `DE-6` | `DE-6-A` (provisional `experimental=True, calibrated=False`, `J+1..J+7`, native `precipitation_probability_max`, pure Markov $p_0 P^k$, provisional horizon-decaying weights, frozen subclass `RainProbResult`) | Satisfies `FR-WE-66`, `FR-WE-67`, `FR-MA-39`; calibration protocol tracked |
+| `QU-1` | `QU-1-A` (CSV and JSON only in v2.0.0 via `LocalityReport` + `kadi.io.write`; HTML/PDF deferred) | Satisfies `FR-X-01`, `FR-X-05` |
+| `QU-4` | `QU-4-B` (dedicated offline module `kadi.weather.simulation`, no `simulated` argument on production `Weather(...)`) | Requires `DC-WE-04` (`FR-WE-73`, `UC-8`) |
+
+---
+
+## 2. Public API Inventory and Exact Signatures
+
+### 2.1 Submodule Layout
+
+```text
+kadi/weather/
+├── __init__.py      # Public API re-exports (no I/O or heavy third-party imports at import time)
+├── location.py      # Location, AgroclimaticZone, RainfallRegime, Benin ADM0 pure-Python covers check
+├── providers.py     # WeatherProvider, ForecastProvider, SoilProvider protocols; OpenMeteoProvider, ChirpsProvider, SoilGridsProvider
+├── series.py        # build_daily_series, merge_precipitation_series, validate_weather_series, WeatherSeriesResult
+├── season.py        # onset, cessation, OnsetResult, CessationResult
+├── growth.py        # CROP_PARAMS, growing_degree_days, GDDResult
+├── water.py         # SOIL_PARAMS, CROP_KC, et0_hargreaves, et0_penman_monteith, runoff, soil_parameters, crop_coefficient, water_balance, water_balance_report, WaterBalanceResult, WaterBalanceReport
+├── drought.py       # spi, drought_severity, markov_transitions, hurst_exponent, rain_probability, DroughtSeverity, SPIResult, MarkovResult, HurstResult, DailyRainProb, RainProbResult
+├── report.py        # locality_report, export_locality_report, LocalityReport
+├── simulation.py    # simulated_weather, SyntheticWeatherProvider (isolated training/demo entrypoint, QU-4-B)
+└── session.py       # Weather facade conforming to kadi._types.RainForecast
+```
+
+### 2.2 Legacy-to-v2 Public Name Mapping (`ADR-0004`, `FR-WE-71`)
+
+| Legacy v1.2.2 symbol | Target v2.0.0 symbol | Status |
+|---|---|---|
+| `Weather.historical()` / `WeatherSession` | `Weather.history(...)` / `Weather` | Renamed; v1 alias removed |
+| `Weather.gdd()` / `Phenology.gdd()` | `Weather.growing_degree_days(...)` / `growth.growing_degree_days(...)` | Renamed; v1 alias removed |
+| `Weather.rain_prob()` / `Risk.rain_prob()` | `Weather.rain_probability(...)` / `drought.rain_probability(...)` | Renamed; satisfies `RainForecast` |
+| `Risk.markov()` | `drought.markov_transitions(...)` | Renamed; functional API |
+| `Risk.hurst()` | `drought.hurst_exponent(...)` | Renamed; functional API |
+| `Risk._severity()` | `drought.drought_severity(...)` | Promoted to public 7-class McKee function |
+| `Hydrology.et0_fao56_penman()` | `water.et0_penman_monteith(...)` | Renamed; FAO-56 Eq. 6/17/19/37-39 fixed |
+| `Hydrology.runoff_cn()` | `water.runoff(...)` | Renamed; SCS-CN AMC I/II/III |
+| `Hydrology.soil_params()` | `water.soil_parameters(...)` | Renamed; English soil class keys |
+| `Hydrology.crop_kc()` | `water.crop_coefficient(...)` | Renamed; stages `initial`, `mid`, `end` |
+| `WeatherData` / `WeatherLoader` | `OpenMeteoProvider`, `ChirpsProvider`, `SoilGridsProvider` | Replaced by injected providers + `CacheStore` |
+
+### 2.3 Target `kadi.weather.__all__`
+
+```python
+__all__ = [
+    "CROP_KC",
+    "CROP_PARAMS",
+    "PROVISIONAL_FORECAST_WEIGHTS",
+    "SOIL_PARAMS",
+    "AgroclimaticZone",
+    "CessationResult",
+    "ChirpsProvider",
+    "CropGrowthParams",
+    "DailyRainProb",
+    "DroughtResult",
+    "DroughtSeverity",
+    "ForecastProvider",
+    "GDDResult",
+    "HurstResult",
+    "LocalityReport",
+    "Location",
+    "MarkovResult",
+    "OnsetResult",
+    "OpenMeteoProvider",
+    "RainProbResult",
+    "RainfallRegime",
+    "SPIResult",
+    "SoilGridsProvider",
+    "SoilParameters",
+    "SoilProvider",
+    "Weather",
+    "WeatherProvider",
+    "WeatherSeriesResult",
+    "WaterBalanceReport",
+    "WaterBalanceResult",
+    "build_daily_series",
+    "cessation",
+    "crop_coefficient",
+    "drought_severity",
+    "et0_hargreaves",
+    "et0_penman_monteith",
+    "export_locality_report",
+    "growing_degree_days",
+    "hurst_exponent",
+    "locality_report",
+    "markov_transitions",
+    "merge_precipitation_series",
+    "onset",
+    "rain_probability",
+    "runoff",
+    "soil_parameters",
+    "spi",
+    "validate_weather_series",
+    "water_balance",
+    "water_balance_report",
+]
+```
+
+> **Isolation rule (`QU-4-B`):** `simulated_weather` and `SyntheticWeatherProvider` live exclusively in `kadi.weather.simulation` and are **not** re-exported in `kadi.weather.__all__`, ensuring training/demo simulation requires an explicit import from `kadi.weather.simulation`.
+
+### 2.4 Core Public Function and Method Signatures
+
+```python
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from datetime import date, datetime
+from pathlib import Path
+from typing import Literal
+
+import pandas as pd
+
+from kadi._http import HttpClient
+from kadi._types import DateInput, ProvenanceEntry, RainForecast, RainProbabilityResult
+from kadi.cache import CacheStore
+from kadi.config import Settings
+
+type AgroclimaticZone = Literal["south", "centre", "north"]
+type RainfallRegime = Literal["bimodal", "transitional", "unimodal"]
+type WeatherSourceName = Literal["open-meteo", "chirps", "merged"]
+type CropStage = Literal["initial", "mid", "end"]
+type SoilClass = Literal["ferruginous", "ferrallitic", "sandy", "loamy"]
+type DroughtMethod = Literal["spi", "markov", "hurst", "combined"]
+type DroughtSeverity = Literal[
+    "extremely_wet",
+    "severely_wet",
+    "moderately_wet",
+    "near_normal",
+    "moderately_dry",
+    "severely_dry",
+    "extremely_dry",
+]
+```
+
+**Location (`kadi.weather.location`):**
+```python
+@dataclass(frozen=True, slots=True)
+class Location:
+    lat: float
+    lon: float
+    name: str | None = None
+    zone: AgroclimaticZone = field(init=False)
+    regime: RainfallRegime = field(init=False)
+```
+
+**Series (`kadi.weather.series`):**
+```python
+def validate_weather_series(
+    df: pd.DataFrame,
+    *,
+    require_temperature: bool = True,
+    require_precipitation: bool = True,
+) -> pd.DataFrame: ...
+
+def build_daily_series(
+    df: pd.DataFrame,
+    *,
+    start: DateInput,
+    end: DateInput,
+    source: str,
+    provenance: tuple[ProvenanceEntry, ...],
+    max_gap_days: int = 3,
+    simulated: bool = False,
+) -> WeatherSeriesResult: ...
+
+def merge_precipitation_series(
+    primary: WeatherSeriesResult,
+    secondary: WeatherSeriesResult,
+    *,
+    primary_label: str = "chirps",
+    secondary_label: str = "open-meteo",
+) -> WeatherSeriesResult: ...
+```
+
+**Season (`kadi.weather.season`):**
+```python
+def onset(
+    precip_mm: pd.Series,
+    location: Location,
+    *,
+    year: int | None = None,
+    provenance: tuple[ProvenanceEntry, ...] = (),
+    simulated: bool = False,
+    sivakumar_start: tuple[int, int] = (5, 1),
+    sivakumar_trigger_mm: float = 20.0,
+    sivakumar_trigger_days: int = 3,
+    sivakumar_dry_window_days: int = 30,
+    sivakumar_max_dry_spell_days: int = 7,
+    sivakumar_dry_day_mm: float = 1.0,
+    walter_threshold_mm: float = 50.8,
+    anyadike_fraction: float = 0.083,
+) -> OnsetResult: ...
+
+def cessation(
+    precip_mm: pd.Series,
+    location: Location,
+    *,
+    year: int | None = None,
+    onset_result: OnsetResult | None = None,
+    threshold_mm: float = 20.0,
+    provenance: tuple[ProvenanceEntry, ...] = (),
+    simulated: bool = False,
+) -> CessationResult: ...
+```
+
+**Growth (`kadi.weather.growth`):**
+```python
+def growing_degree_days(
+    temp_min_c: pd.Series,
+    temp_max_c: pd.Series,
+    crop: str,
+    *,
+    start: DateInput,
+    end: DateInput,
+    t_upper: float | None = None,
+    provenance: tuple[ProvenanceEntry, ...] = (),
+    simulated: bool = False,
+) -> GDDResult: ...
+```
+
+**Water (`kadi.weather.water`):**
+```python
+def et0_hargreaves(
+    temp_min_c: float,
+    temp_max_c: float,
+    day_of_year: int,
+    lat_deg: float,
+) -> float: ...
+
+def et0_penman_monteith(
+    temp_min_c: float,
+    temp_max_c: float,
+    wind_speed_m_s: float,
+    solar_radiation_mj_m2: float,
+    *,
+    lat_deg: float,
+    day_of_year: int,
+    elevation_m: float,
+    relative_humidity_pct: float | None = None,
+    rh_min_pct: float | None = None,
+    rh_max_pct: float | None = None,
+) -> float: ...
+
+def runoff(
+    precip_mm: float,
+    cn_amc2: float,
+    *,
+    prior_5d_precip_mm: float = 0.0,
+) -> float: ...
+
+def soil_parameters(soil: SoilClass | str) -> SoilParameters: ...
+
+def crop_coefficient(crop: str, stage: CropStage | str) -> float: ...
+
+def water_balance(
+    series: pd.DataFrame,
+    location: Location,
+    *,
+    crop: str,
+    soil: SoilClass | SoilParameters,
+    stage: CropStage = "mid",
+    elevation_m: float | None = None,
+    initial_deficit_mm: float = 0.0,
+    stress_threshold: float = 0.5,
+    provenance: tuple[ProvenanceEntry, ...] = (),
+    simulated: bool = False,
+) -> WaterBalanceResult: ...
+
+def water_balance_report(
+    series: pd.DataFrame,
+    location: Location,
+    *,
+    crops: Sequence[str],
+    soil: SoilClass | SoilParameters,
+    start: DateInput,
+    end: DateInput,
+    stage: CropStage = "mid",
+    elevation_m: float | None = None,
+    initial_deficit_mm: float = 0.0,
+    stress_threshold: float = 0.5,
+    provenance: tuple[ProvenanceEntry, ...] = (),
+    simulated: bool = False,
+) -> WaterBalanceReport: ...
+```
+
+**Report (`kadi.weather.report`):**
+```python
+def locality_report(
+    weather: Weather,
+    *,
+    crops: Sequence[str] = ("maize",),
+    sowing_date: DateInput | None = None,
+    reference_date: DateInput | None = None,
+    spi_window_months: int = 3,
+    forecast_days: int = 7,
+    source: WeatherSourceName = "open-meteo",
+) -> LocalityReport: ...
+
+def export_locality_report(
+    report: LocalityReport,
+    path: str | Path,
+    *,
+    fmt: Literal["json", "csv"] | None = None,
+) -> Path: ...
+```
+
+**Drought and Rain Probability (`kadi.weather.drought`):**
+```python
+def spi(
+    precip_mm: pd.Series,
+    *,
+    window_months: int = 3,
+    provenance: tuple[ProvenanceEntry, ...] = (),
+    simulated: bool = False,
+) -> SPIResult: ...
+
+def drought_severity(spi_value: float) -> DroughtSeverity: ...
+
+def markov_transitions(
+    precip_mm: pd.Series,
+    *,
+    threshold_mm: float = 1.0,
+    min_transitions: int = 30,
+    provenance: tuple[ProvenanceEntry, ...] = (),
+    simulated: bool = False,
+) -> MarkovResult: ...
+
+def hurst_exponent(
+    precip_mm: pd.Series,
+    *,
+    max_window_days: int = 1095,
+    provenance: tuple[ProvenanceEntry, ...] = (),
+    simulated: bool = False,
+) -> HurstResult: ...
+
+def rain_probability(
+    forecast: pd.DataFrame,
+    historical_precip_mm: pd.Series,
+    *,
+    days: int = 1,
+    min_mm: float = 1.0,
+    forecast_weights: Mapping[int, float] | None = None,
+    issue_date: DateInput | None = None,
+    issued_at_utc: datetime | None = None,
+    provenance: tuple[ProvenanceEntry, ...] = (),
+    simulated: bool = False,
+) -> RainProbResult: ...
+```
+
+**Facade (`kadi.weather.session`):**
+```python
+class Weather:
+    def __init__(
+        self,
+        lat: float,
+        lon: float,
+        name: str | None = None,
+        *,
+        settings: Settings | None = None,
+        cache: CacheStore | None = None,
+        http_client: HttpClient | None = None,
+        history_provider: WeatherProvider | None = None,
+        forecast_provider: ForecastProvider | None = None,
+        soil_provider: SoilProvider | None = None,
+        clock: Callable[[], datetime] | None = None,
+    ) -> None: ...
+
+    @property
+    def location(self) -> Location: ...
+
+    def forecast(
+        self,
+        days: int = 7,
+        *,
+        ttl_s: float = 86_400.0,
+    ) -> WeatherSeriesResult: ...
+
+    def history(
+        self,
+        *,
+        start: DateInput | None = None,
+        end: DateInput | None = None,
+        years: int = 30,
+        source: WeatherSourceName = "open-meteo",
+        ttl_s: float = 31_536_000.0,
+    ) -> WeatherSeriesResult: ...
+
+    def onset(
+        self,
+        *,
+        year: int | None = None,
+        source: WeatherSourceName = "open-meteo",
+    ) -> OnsetResult: ...
+
+    def cessation(
+        self,
+        *,
+        year: int | None = None,
+        source: WeatherSourceName = "open-meteo",
+    ) -> CessationResult: ...
+
+    def growing_degree_days(
+        self,
+        crop: str,
+        *,
+        start: DateInput,
+        end: DateInput,
+        t_upper: float | None = None,
+        source: WeatherSourceName = "open-meteo",
+    ) -> GDDResult: ...
+
+    def drought(
+        self,
+        *,
+        method: DroughtMethod = "spi",
+        window_months: int = 3,
+        threshold_mm: float = 1.0,
+        source: WeatherSourceName = "open-meteo",
+    ) -> DroughtResult: ...
+
+    def rain_probability(
+        self,
+        days: int = 1,
+        *,
+        min_mm: float = 1.0,
+        forecast_weights: Mapping[int, float] | None = None,
+        source: WeatherSourceName = "open-meteo",
+    ) -> RainProbResult: ...
+
+    def water_balance(
+        self,
+        *,
+        crop: str,
+        soil: SoilClass | SoilParameters | None = None,
+        start: DateInput | None = None,
+        end: DateInput | None = None,
+        stage: CropStage = "mid",
+        elevation_m: float | None = None,
+        initial_deficit_mm: float = 0.0,
+        stress_threshold: float = 0.5,
+        source: WeatherSourceName = "open-meteo",
+    ) -> WaterBalanceResult: ...
+
+    def locality_report(
+        self,
+        *,
+        crops: Sequence[str] = ("maize",),
+        sowing_date: DateInput | None = None,
+        reference_date: DateInput | None = None,
+        spi_window_months: int = 3,
+        forecast_days: int = 7,
+        source: WeatherSourceName = "open-meteo",
+    ) -> LocalityReport: ...
+
+    def water_balance_report(
+        self,
+        *,
+        crops: Sequence[str],
+        soil: SoilClass | SoilParameters | None = None,
+        start: DateInput,
+        end: DateInput,
+        stage: CropStage = "mid",
+        elevation_m: float | None = None,
+        initial_deficit_mm: float = 0.0,
+        stress_threshold: float = 0.5,
+        source: WeatherSourceName = "open-meteo",
+    ) -> WaterBalanceReport: ...
+```
+
+---
+
+## 3. `Weather` Constructor and Lifecycle Guarantees
+
+### 3.1 Distinction Between `CC-07` and `FR-WE-70`
+
+- **Import guarantee (`CC-07`):** Importing `kadi` or `kadi.weather` MUST perform zero network calls, zero filesystem reads/writes, zero environment reads, zero SQLite initialization, and zero eager imports of optional `geo` packages (`xarray`, `netCDF4`, `shapely`, `rioxarray`, `rasterio`).
+- **Constructor guarantee (`FR-WE-70`):** Calling `Weather(lat, lon, name=None, ...)` validates `(lat, lon)` via `Location(lat, lon, name)` (using the pure-Python embedded Benin ADM0 geometry loaded strictly in memory on demand or as pure-Python data without filesystem writes) and stores injected references. It MUST perform:
+  - zero HTTP requests;
+  - zero SQLite database creation or directory creation (never creating `~/.kadi/cache.db`);
+  - zero SoilGrids queries;
+  - zero environment variable lookups unless `settings` is lazily resolved on the first operational call.
+
+### 3.2 Lazy Initialization, Session Caching, and No Redundant Calls
+
+- **In-memory session history cache (`FR-WE-72`):** Historical series fetched via `history(...)` are cached inside the `Weather` instance keyed by `(source, start_date, end_date)`. Consecutive calls to `onset()`, `cessation()`, `growing_degree_days()`, `drought()`, and `water_balance()` over the same request range reuse the in-memory `WeatherSeriesResult` without calling the provider again.
+- **No unnecessary provider calls:**
+  - `drought(method="spi" | "markov" | "hurst")` MUST NOT fetch forecasts.
+  - Pure scalar functions (`et0_hargreaves`, `et0_penman_monteith`, `runoff`, `soil_parameters`, `crop_coefficient`, `drought_severity`) MUST NOT require a `Weather` instance, history, or SoilGrids.
+  - `water_balance(crop=..., soil="loamy")` with an explicit `soil` argument MUST NOT call `SoilGridsProvider`. Only `soil=None` triggers lazy resolution via `SoilGridsProvider` (and raises `SourceUnavailableError` if unreachable, with zero fallback).
+- **Parameter-safe isolation:** Passing a different `source`, `start`, `end`, `soil`, or `crop` to a method MUST NOT mutate or overwrite previously cached parameters or SoilGrids detections on the `Weather` instance.
+- **No simulation switch on production `Weather(...)` (`QU-4-B`):** Production `Weather(...)` has no `simulated` argument. Simulation instances are constructed exclusively through `kadi.weather.simulation.simulated_weather(...)`.
+
+---
+
+## 4. Location and Geographic Scope (`DE-1`, `DE-2`)
+
+### 4.1 Coordinate Validation (`FR-WE-01`, `FR-WE-02`)
+
+1. Reject non-numeric, `bool`, `NaN`, `+inf`, and `-inf` inputs with `ValidationError(..., argument="lat" | "lon")`.
+2. Validate global WGS84 range (`lat` in `[-90.0, 90.0]`, `lon` in `[-180.0, 180.0]`), raising `ValidationError(..., argument="lat" | "lon")` otherwise.
+3. Validate study-area membership against the frozen **full unsimplified Benin national ADM0 boundary** (`DE-1-A`):
+   - **Authoritative source:** HDX OCHA COD-AB Benin (`cod-ab-ben`, `ben_admin0.geojson`, source UN SALB / FAO GAUL edge-matched, `valid_from: 2023-06-01`, `updated: 2026-12-18`, `version: 1`).
+   - **License:** Creative Commons Attribution 3.0 IGO (`CC BY 3.0 IGO`), embedded with an explicit attribution notice and provenance metadata (`source`, `version`, `updated`, `license`, `sha256`) frozen in lot T2.
+   - **CRS and axis order:** `urn:ogc:def:crs:OGC:1.3:CRS84` (WGS84 `EPSG:4326`), stored in `(longitude, latitude)` order in the embedded JSON ring file; `Location(lat, lon)` accepts `(latitude, longitude)` and passes `(lon, lat)` to the spatial predicate.
+   - **Geometry and predicate:** Full unsimplified `MultiPolygon` (`1` part, `0` holes, `8,864` vertices, valid, area `115,436.09 km^2`, envelope `lat [6.234061, 12.408611]`, `lon [0.774570, 3.851700]`), evaluated by a **pure-Python ray-casting + exact segment-inclusion predicate (`covers` semantics)** preceded by an envelope fast-reject check, with **zero buffer (`0.0 deg`)** and **zero `shapely` dependency**.
+   - **Error diagnostic (`FR-WE-02`):** Out-of-study-area coordinates (including Paris, Lome, Aneho, Badagry, Lagos, Gaya, Diapaga, Gulf of Guinea, and swapped Benin coordinates such as `(2.4183, 6.3654)`) raise `ValidationError` naming `"lat"` / `"lon"` and stating that coordinates must lie inside the Benin national boundary (`WGS84`).
+
+### 4.2 Static Agroclimatic Zoning (`FR-WE-03`, `DE-2A-2`, `DC-WE-02`)
+
+`Location.zone` and `Location.regime` are purely static, deterministic functions of `lat` (zero I/O, distinct from observed seasonal climatology):
+
+| Latitude interval (WGS84) | `zone` | `regime` | Climatological basis |
+|---|---|---|---|
+| `lat < 7.5` | `"south"` | `"bimodal"` | Sub-equatorial two-season climate (Boko 1988; Houndenou 1999) |
+| `7.5 <= lat < 9.0` | `"centre"` | `"transitional"` | Central Benin transition belt (Zou-North / Collines; Yabi & Afouda 2012) |
+| `lat >= 9.0` | `"north"` | `"unimodal"` | Sudanian / Sudano-Sahelian single-season climate (Boko 1988; INRAB) |
+
+### 4.3 Immutability (`FR-WE-04`)
+
+`Location` is `@dataclass(frozen=True, slots=True)`. Any attempt to reassign an attribute raises `FrozenInstanceError`.
+
+---
+
+## 5. Provider Protocols and Source-Specific Behavior
+
+All providers are decoupled behind `Protocol` interfaces, carry zero domain science logic, accept an injected `HttpClient` (`kadi._http`), `CacheStore` (`kadi.cache`), and `clock`, and return normalized tabular/structured payloads with UTC `ProvenanceEntry`.
+
+### 5.1 Provider Protocols
+
+```python
+class WeatherProvider(Protocol):
+    source_name: str
+    def fetch_history(
+        self,
+        location: Location,
+        *,
+        start: date,
+        end: date,
+        ttl_s: float = 31_536_000.0,
+    ) -> WeatherSeriesResult: ...
+
+class ForecastProvider(Protocol):
+    source_name: str
+    def fetch_forecast(
+        self,
+        location: Location,
+        *,
+        days: int = 7,
+        ttl_s: float = 86_400.0,
+    ) -> WeatherSeriesResult: ...
+
+class SoilProvider(Protocol):
+    source_name: str
+    def fetch_soil_class(
+        self,
+        location: Location,
+        *,
+        ttl_s: float = 31_536_000.0,
+    ) -> tuple[SoilClass, ProvenanceEntry]: ...
+```
+
+### 5.2 `OpenMeteoProvider` (Default Source, Base Install)
+
+- **Endpoints (HTTPS only, `CC-08`):**
+  - Forecast: `https://api.open-meteo.com/v1/forecast` (`FR-WE-10`, `FR-WE-11`).
+  - Archive (ERA5): `https://archive-api.open-meteo.com/v1/archive` (`FR-WE-10`).
+- **Requested daily variables:**
+  - Forecast: `temperature_2m_min`, `temperature_2m_max`, `precipitation_sum`, `precipitation_probability_max` (horizon `forecast_days` in `[1, 16]`; `days < 1` or `days > 16` raises `ValidationError(..., argument="days")`, `FR-WE-11`).
+  - Archive: `temperature_2m_min`, `temperature_2m_max`, `precipitation_sum`, and optional radiation/wind/humidity (`shortwave_radiation_sum`, `wind_speed_10m_mean`, `relative_humidity_2m_mean`) when requested for Penman-Monteith (`wind_speed_10m_mean` converted explicitly from `km/h` to `m/s` at 2 m via FAO-56 Eq. 47 when provided).
+- **Schema validation (`FR-WE-16`):** Missing required keys (`daily`, `time`, or requested arrays), mismatched array lengths, or non-JSON responses raise `SourceUnavailableError(..., source="open-meteo")`.
+- **Licensing disclosure:** ERA5 data is CC BY 4.0; the hosted free Open-Meteo API tier is restricted to non-commercial use (commercial API key or AGPLv3 self-hosting required for commercial deployments). Documentation must state this clearly.
+
+### 5.3 `ChirpsProvider` (Explicit Optional Source Behind `extra="geo"`, `ADR-0010`)
+
+- **Activation:** Only invoked when caller explicitly passes `source="chirps"` or `source="merged"`, or instantiates `ChirpsProvider` directly.
+- **Optional dependency gate (`FR-WE-13`, `ADR-0010`):** Lazily imports required packages from `extra="geo"` (`rasterio`, `rioxarray`, `xarray`, `netCDF4`) at call time. If any is missing, raises `ConfigurationError(..., key=<pkg>, extra="geo")`.
+- **Target official endpoint (`D6-C`):** CHC/UCSB CHIRPS v3.0 (`https://data.chc.ucsb.edu/products/CHIRPS/v3.0/`, public domain / CC BY 4.0; legacy `CHIRPS-2.0/` returns HTTP 404 and CHIRPS v2.0 production ends Dec 2026).
+- **Publication lag rule (`FR-WE-12`):** Official CHIRPS v3.0 Final products are published in the third week of the following month (`~21 days` lag, configurable cutoff rule). Dates whose publication is not yet established are **strictly excluded** from the returned series and listed explicitly in `WeatherSeriesResult.unpublished_dates` (never filled with `0.0` and never silently substituted by Open-Meteo).
+- **No silent fallback (`CC-01`):** Network failure, HTTP 403/404/5xx, or corrupted raster raises `SourceUnavailableError(..., source="chirps")`.
+- **Transport alignment (`CC-08` to `CC-10`):** HTTP fetches must enforce HTTPS, explicit timeout, bounded retries, and local cache (`CacheStore` or bounded raster tile/COG Range strategy documented in T4; daily CHIRPS v3.0 `rnl` combines pentadal CHIRPS totals with ERA5 daily disaggregation, which must be noted in provenance/docs).
+
+### 5.4 `SoilGridsProvider` (Base Install, Strictly Separated From `geo`, `ADR-0010`)
+
+- **Endpoint:** `https://rest.isric.org/soilgrids/v2.0/classification/query` (CC BY 4.0) via `kadi._http.HttpClient`.
+- **Zero `geo` dependency:** Consumes lightweight JSON (`~200 B`) with stdlib `json` only.
+- **WRB-to-`SoilClass` mapping:** Explicit, documented mapping table from ISRIC WRB classes to canonical English `SoilClass` (`"ferruginous"`, `"ferrallitic"`, `"sandy"`, `"loamy"`).
+- **No silent fallback (`CC-01`):** Replaces legacy silent `"ferrugineux"` fallback. Timeout, HTTP failure, or unmapped/missing WRB class raises `SourceUnavailableError(..., source="soilgrids")`.
+- **Caching:** Cached in `CacheStore` under namespace `"weather.soilgrids"` with default `ttl_s = 31_536_000.0` (365 days), configurable per call.
+
+---
+
+## 6. Weather Time Series Schema and Canonical Units (`CC-13`)
+
+Every weather tabular payload uses a daily `DatetimeIndex` named `"date"` (sorted ascending, unique daily timestamps, normalized to midnight) and canonical English column names with explicit units:
+
+| Column name | Dtype | Unit | Physical domain (`FR-WE-22`) | Required in |
+|---|---|---|---|---|
+| `precip_mm` | `float64` | `mm/day` | `>= 0.0` (finite or `NaN`) | History, Forecast |
+| `temp_min_c` | `float64` | `degC` | `[-5.0, 55.0]` (finite or `NaN`) | History, Forecast |
+| `temp_max_c` | `float64` | `degC` | `[-5.0, 55.0]` and `>= temp_min_c` when both finite | History, Forecast |
+| `temp_mean_c` | `float64` | `degC` | `(temp_min_c + temp_max_c) / 2.0` (`FR-WE-24`) | History, Forecast |
+| `precip_prob_pct` | `float64` | `%` | `[0.0, 100.0]` (finite or `NaN`) | Forecast |
+| `relative_humidity_pct` | `float64` | `%` | `[0.0, 100.0]` (finite or `NaN`) | Optional (PM ET0) |
+| `wind_speed_m_s` | `float64` | `m/s` (at 2 m) | `>= 0.0` (finite or `NaN`) | Optional (PM ET0) |
+| `solar_radiation_mj_m2` | `float64` | `MJ/m^2/day` | `>= 0.0` (finite or `NaN`) | Optional (PM ET0) |
+| `source` | `string` / `object` | identifier | Non-empty source tag per day (`FR-WE-23`) | History, Merged |
+
+- **Non-mutation guarantee:** All functions in `kadi.weather.series`, `season`, `growth`, `water`, and `drought` treat caller-supplied `pd.DataFrame` and `pd.Series` as immutable and never mutate them in place.
+
+---
+
+## 7. Date, Time, and Timezone Conventions (`CC-12`)
+
+- **Accepted date inputs (`DateInput`):** ISO-8601 `str` (`"YYYY-MM-DD"` or ISO datetime), `datetime.date`, or `datetime.datetime`. Invalid formats or `start > end` raise `ValidationError`.
+- **Two distinct temporal concepts:**
+  1. **Observation / forecast calendar dates (`date`):** Local calendar day of Benin (`Africa/Porto-Novo`, UTC+1, no DST; represented as timezone-naive normalized `datetime64[ns]` calendar dates in daily indices or `datetime.date` on result records). Date ranges `[start, end]` are **closed (inclusive on both endpoints)**.
+  2. **Retrieval and issuance timestamps (`fetched_at_utc`, `issued_at_utc`, `generated_at_utc`):** Strictly timezone-aware `datetime` normalized to `datetime.UTC` (`CC-12`, enforced by `ProvenanceEntry.__post_init__`).
+- **Leap years:** Calendar month lengths (`29` days in February on leap years) and day-of-year (`1..366`) are preserved natively without forcing `365`-day or `30`-day month approximations.
+- **No premature rounding:** Intermediate scientific computations retain full IEEE-754 `float64` precision. Display rounding is never applied before oracle comparisons or downstream equations.
+
+---
+
+## 8. Missing Data, Validation, and Continuity Rules (`FR-WE-20` to `FR-WE-24`)
+
+- **Daily continuity (`FR-WE-20`):** `build_daily_series` reindexes onto a complete daily calendar grid `pd.date_range(start, end, freq="D")` with no missing dates and no duplicate dates.
+- **Physical validation (`FR-WE-22`):** Any finite temperature outside `[-5.0, 55.0] degC`, any `temp_min_c > temp_max_c`, any negative `precip_mm`, any `+/-inf`, any `relative_humidity_pct` outside `[0.0, 100.0]`, or any negative `wind_speed_m_s` / `solar_radiation_mj_m2` raises `ValidationError` naming the offending column/argument.
+- **Temperature gap filling (`FR-WE-21`):** Consecutive missing runs of length `1..3` days (`max_gap_days=3`) in `temp_min_c` and `temp_max_c` are filled by linear interpolation between flanking valid observations; runs of `>= 4` consecutive missing days remain `NaN`. `temp_mean_c` is computed as `(temp_min_c + temp_max_c) / 2.0` (`FR-WE-24`) after gap handling.
+- **Precipitation gap policy (`DC-WE-05` on `FR-WE-21`, Option B approved by maintainer):** Missing precipitation values (`NaN`) are **never** filled with `0.0`, regardless of gap length (`1..3` days or `>= 4` days), and are counted in `WeatherSeriesResult.missing_precip_days`. Unpublished CHIRPS dates are strictly excluded and listed in `WeatherSeriesResult.unpublished_dates` (`FR-WE-12`). Because `EXIGENCE.md` (`FR-WE-21`) currently specifies filling `<= 3`-day precipitation gaps with `0.0`, Change Request **`DC-WE-05`** must be approved before lot T3.
+
+---
+
+## 9. Provenance Records and Source Fusion (`CC-05`, `CC-06`, `FR-WE-23`)
+
+- Every provider fetch produces an immutable `kadi._types.ProvenanceEntry(source=..., simulated=..., fetched_at_utc=...)`.
+- Every `kadi.weather` result dataclass exposes:
+  - `simulated: bool`
+  - `input_provenance: tuple[ProvenanceEntry, ...]`
+- **Viral simulation propagation (`CC-05`):** Whenever multiple inputs are combined (series fusion, `rain_probability`, `water_balance`, `locality_report`), `result.simulated = any(entry.simulated for entry in combined_provenance) or any_input_simulated`.
+- **Multi-source fusion (`FR-WE-23`):** `merge_precipitation_series(primary, secondary)` keeps `primary` (`"chirps"`) wherever `primary` has a valid non-missing observation, falls back to `secondary` (`"open-meteo"`) only when fusion was explicitly requested by the caller (`source="merged"`), records the exact winning source tag day-by-day in column `source`, preserves `unpublished_dates`, and concatenates both `input_provenance` tuples without deduplicating distinct retrieval timestamps.
+
+---
+
+## 10. Scientific Algorithms and Parameter References
+
+| Domain | Function | Governing formula / method | Primary scientific reference | Key parameters and constraints |
+|---|---|---|---|---|
+| Unimodal onset (`FR-WE-30`) | `onset` (`north`) | First day `t >= May 1` with 3-day sum `>= 20.0 mm` and no dry spell (`< 1.0 mm/d`) `> 7` consecutive days in next `30` days | Sivakumar (1988), *Agric. Forest Meteorol.* 42(4), 295-305 | All thresholds explicit parameters; windows containing `NaN` never trigger; `None` if absent (`FR-WE-32`) |
+| Bimodal / transitional onset (`FR-WE-31`, `DC-WE-02`) | `onset` (`south`, `centre`) | Progressive cumulative Walter (`>= 50.8 mm`) and Anyadike (`>= 8.3%` of window total) hybrid midpoint on `S1` (`Jan 1..Jul 31`) and `S2` (`Aug 1..Dec 31`) | Walter (1967), *Nigerian Geogr. J.* 10, 123-128; Anyadike (1993), *Int. J. Climatol.* 13(5), 567-580 | Fixes legacy non-cumulative month test; returned in `(S1, S2)` order; `onset_2=None` allowed (`FR-WE-32`) |
+| Cessation (`FR-WE-34`, `FR-WE-35`) | `cessation` | Backward cumulative sum from window end (`Jul 31` for S1, `Dec 31` for S2/unimodal): last date with remaining rain `>= 20.0 mm` | `EXIGENCE.md` `FR-WE-34`, `FR-WE-35` | Strict invariant `cessation >= onset` (else `None`); `duration_days = (cessation - onset).days` or `None` |
+| Climatological reliability (`FR-WE-36`) | `onset`, `cessation` | Count of complete calendar years `years_count` | WMO climatological normal standard (30 years) | `reliable = (years_count >= 30)`; computes without blocking when `< 30` |
+| Thermal time (`FR-WE-40` to `44`) | `growing_degree_days` | `sum(max(0.0, (tmin + tmax) / 2.0 - Tbase))` (optional `t_upper: float \| None = None` cap before mean) | McMaster & Wilhelm (1997), *Agric. Forest Meteorol.* 87, 291-300 | `pct_cycle = min(100.0, 100.0 * gdd / gdd_required)`; stages: `vegetative` (`<= 60%`), `flowering` (`60 < pct <= 90%`), `maturity` (`> 90%`); `DataError` on absent temps vs `0.0` below `Tbase` |
+| Reference ET0 (Hargreaves, `FR-WE-50`) | `et0_hargreaves` | `0.408 * 0.0023 * Ra * (Tmean + 17.8) * sqrt(max(0, Tmax - Tmin))` | Allen et al. (1998), FAO-56 Eq. 52 (with Eqs. 21-25 for `Ra`) | Clamped `>= 0.0`; validated against `water_balance_invariants_oracle.json` (`sum=543.3461`) |
+| Reference ET0 (Penman-Monteith, `FR-WE-51`, `52`) | `et0_penman_monteith` | Full daily FAO-56 Penman-Monteith (`G = 0`, explicit `elevation_m`, `P` Eq. 7, `gamma` Eq. 8, `delta` Eq. 13, `es` Eqs. 11-12, `ea` Eq. 17 or Eq. 19, `Rso` Eq. 37, `Rns` Eq. 38, `Rnl` Eq. 39) | Allen et al. (1998), FAO-56 Eq. 6 & Example 18 (Uccle, `3.88` -> `3.9 mm/day`) | Fixes legacy hardcoded `z=200 m` and `rnl=0.2*Rs`; validates `RH` in `[0, 100]` and `wind_speed_m_s >= 0` (`ValidationError`) |
+| Runoff (`FR-WE-56`) | `runoff` | SCS-CN with AMC I (`< 12.5 mm`), AMC II (`[12.5, 35.5]`), AMC III (`> 35.5 mm`), `S = 25400/CN - 254`, `Ia = 0.2*S` | USDA-SCS (1972) / NEH-4; Mishra & Singh (2003) | `0.0` when `precip_mm <= Ia` |
+| Water balance (`FR-WE-54`, `55`, `58`) | `water_balance` | Daily bucket: `dr = clip(dr - P_eff + ETc, 0, TAW)`, `reserve = TAW - dr`, `stress = dr / TAW` | Allen et al. (1998), FAO-56 Ch. 8 | Strict invariants: `0 <= deficit <= TAW`, `reserve + deficit == TAW` |
+| SPI (`FR-WE-60` to `62`, `DE-2C-3`, `DE-2D-1`, `DC-WE-03`) | `spi`, `drought_severity` | **WMO-No. 1090 calendar-month stratified** `window_months`-month totals (`1, 3, 6, 12`), Gamma MLE (`floc=0`), `H(x) = q + (1 - q) * G(x)` (`H(0) = q`), `norm.ppf(clip(H, 1e-6, 1-1e-6))` | McKee et al. (1993); WMO (2012), *SPI User Guide* (`WMO-No. 1090`) | `>= 30` occurrences of target calendar month and `>= 10` positive totals (`DataError` otherwise); excludes incomplete calendar months containing `NaN`; 7 exact McKee categories |
+| Markov (`FR-WE-63`, `64`) | `markov_transitions` | First-order 2-state chain (`wet` if `precip_mm >= threshold_mm`, else `dry`) over valid adjacent pairs | Gabriel & Neumann (1962) | Pairs with `NaN` skipped; each row sums to `1.0` when observed; `DataError` if transitions `< min_transitions` |
+| Hurst (`FR-WE-65`) | `hurst_exponent` | Rescaled range (R/S) log-log regression over non-overlapping blocks (`min_w=10`, geometric growth `1.5`) | Hurst (1951); Mandelbrot & Wallis (1969) | Minimum `100` valid observations (`DataError`); clamped to `[0.01, 0.99]` |
+
+### 10.1 Exact 7-Class McKee SPI Boundaries (`DE-2C-3`, `DC-WE-03`)
+
+| `DroughtSeverity` | Mathematical interval | Boundary behavior |
+|---|---|---|
+| `"extremely_wet"` | `SPI >= 2.0` | `2.0 -> "extremely_wet"` |
+| `"severely_wet"` | `1.5 <= SPI < 2.0` | `1.5 -> "severely_wet"` |
+| `"moderately_wet"` | `1.0 <= SPI < 1.5` | `1.0 -> "moderately_wet"` |
+| `"near_normal"` | `-1.0 < SPI < 1.0` | `0.0 -> "near_normal"` |
+| `"moderately_dry"` | `-1.5 < SPI <= -1.0` | `-1.0 -> "moderately_dry"` |
+| `"severely_dry"` | `-2.0 < SPI <= -1.5` | `-1.5 -> "severely_dry"` |
+| `"extremely_dry"` | `SPI <= -2.0` | `-2.0 -> "extremely_dry"` |
+
+Any non-finite `spi_value` (`NaN`, `+inf`, `-inf`) or `bool` raises `ValidationError(..., argument="spi_value")`.
+
+---
+
+## 11. Result Records and Immutability Rules (`FR-WE-74`)
+
+All public result models are `@dataclass(frozen=True, slots=True)` with immutable collections (`tuple`, `MappingProxyType` or read-only views) and defensive copies whenever exposing `pd.DataFrame` or `pd.Series`. No single generic dict-wrapper replaces specialized result types.
+
+```python
+@dataclass(frozen=True, slots=True)
+class WeatherSeriesResult:
+    data: pd.DataFrame  # Defensive copy on access or exposed via .to_dataframe()
+    location: Location
+    start_date: date
+    end_date: date
+    source: str
+    unpublished_dates: tuple[date, ...]
+    filled_temp_gap_days: int
+    missing_precip_days: int
+    simulated: bool
+    input_provenance: tuple[ProvenanceEntry, ...]
+
+@dataclass(frozen=True, slots=True)
+class OnsetResult:
+    onset_1: date | None
+    onset_2: date | None
+    year: int
+    algorithm: Literal["sivakumar", "walter_anyadike"]
+    zone: AgroclimaticZone
+    regime: RainfallRegime
+    years_count: int
+    reliable: bool
+    simulated: bool
+    input_provenance: tuple[ProvenanceEntry, ...]
+
+@dataclass(frozen=True, slots=True)
+class CessationResult:
+    cessation_1: date | None
+    cessation_2: date | None
+    duration_days_1: int | None
+    duration_days_2: int | None
+    year: int
+    total_rainfall_mm: float
+    zone: AgroclimaticZone
+    regime: RainfallRegime
+    years_count: int
+    reliable: bool
+    simulated: bool
+    input_provenance: tuple[ProvenanceEntry, ...]
+
+@dataclass(frozen=True, slots=True)
+class GDDResult:
+    crop: str
+    start_date: date
+    end_date: date
+    gdd_accumulated: float
+    gdd_required: float
+    t_base_c: float
+    t_upper_c: float | None
+    pct_cycle: float
+    stage: Literal["vegetative", "flowering", "maturity"]
+    simulated: bool
+    input_provenance: tuple[ProvenanceEntry, ...]
+
+@dataclass(frozen=True, slots=True)
+class SoilParameters:
+    soil_class: SoilClass
+    taw_mm: float
+    cn_amc2: float
+    ksat_mm_h: float
+    source: str
+
+@dataclass(frozen=True, slots=True)
+class WaterBalanceResult:
+    daily: pd.DataFrame
+    crop: str
+    soil: SoilParameters
+    et0_method: Literal["hargreaves", "penman_monteith"]
+    total_precip_mm: float
+    total_effective_precip_mm: float
+    total_et0_mm: float
+    total_etc_mm: float
+    mean_stress_index: float
+    stress_days: int
+    stress_threshold: float
+    simulated: bool
+    input_provenance: tuple[ProvenanceEntry, ...]
+
+@dataclass(frozen=True, slots=True)
+class WaterBalanceReport:
+    location: Location
+    start_date: date
+    end_date: date
+    stress_threshold: float
+    stress_days_by_crop: Mapping[str, int]
+    results_by_crop: Mapping[str, WaterBalanceResult]
+    simulated: bool
+    input_provenance: tuple[ProvenanceEntry, ...]
+
+@dataclass(frozen=True, slots=True)
+class SPIResult:
+    spi: float
+    severity: DroughtSeverity
+    window_months: int
+    reference_month: int
+    sample_years: int
+    zero_probability: float
+    precip_total_mm: float
+    simulated: bool
+    input_provenance: tuple[ProvenanceEntry, ...]
+
+@dataclass(frozen=True, slots=True)
+class MarkovResult:
+    p_dry_dry: float
+    p_dry_wet: float
+    p_wet_dry: float
+    p_wet_wet: float
+    threshold_mm: float
+    transitions_count: int
+    simulated: bool
+    input_provenance: tuple[ProvenanceEntry, ...]
+
+@dataclass(frozen=True, slots=True)
+class HurstResult:
+    hurst_exponent: float
+    sample_days: int
+    max_window_days: int
+    simulated: bool
+    input_provenance: tuple[ProvenanceEntry, ...]
+
+@dataclass(frozen=True, slots=True)
+class DroughtResult:
+    method: DroughtMethod
+    spi: SPIResult | None
+    markov: MarkovResult | None
+    hurst: HurstResult | None
+    simulated: bool
+    input_provenance: tuple[ProvenanceEntry, ...]
+```
+
+### 11.1 Locality Report Schema (`UC-6`, `FR-X-01`, `FR-X-05`, `QU-1-A`)
+
+```python
+@dataclass(frozen=True, slots=True)
+class LocalityReport:
+    location: Location
+    generated_at_utc: datetime
+    reference_date: date
+    period_start: date | None
+    period_end: date | None
+    onset: OnsetResult | None
+    cessation: CessationResult | None
+    gdd: Mapping[str, GDDResult]
+    spi: SPIResult | None
+    rain_probability: RainProbResult | None
+    unavailable_indicators: Mapping[str, str]
+    simulated: bool
+    input_provenance: tuple[ProvenanceEntry, ...]
+
+    def to_dict(self) -> dict[str, object]: ...
+    def to_dataframe(self) -> pd.DataFrame: ...
+```
+
+- **Partial output semantics (`UC-E6-a`, `UC-E6-b`):** If an optional component fails (for example forecast endpoint unavailable while history succeeds, or history too short for SPI), `locality_report` sets that field to `None`, records the exact error class and reason in `unavailable_indicators[indicator_name]`, and never substitutes fallback numbers.
+- **Supported export formats (`QU-1-A`):** **CSV and JSON only** in v2.0.0 via `export_locality_report(report, path)` delegating to `kadi.io.write` (JSON default for lossless nested structure; CSV flat summary table with explicit units, `simulated`, and serialized `input_provenance`). HTML and PDF formats are explicitly deferred beyond v2.0.0.
+- **Reproducibility (`CC-14`, `FR-X-06`):** Two executions with identical inputs produce identical JSON and CSV payloads excluding `generated_at_utc` (and identical byte-for-byte when an explicit `clock` is injected).
+
+---
+
+## 12. Forecast Probability and `RainForecast` Conformance (`DE-6-A`, `FR-MA-39`)
+
+### 12.1 Structural Conformance Without Modifying `kadi._types`
+
+`kadi._types` (Phase 2, `quality_validated`) defines:
+- `RainProbabilityResult(tomorrow: float, days: int, simulated: bool, input_provenance: tuple[ProvenanceEntry, ...])`
+- `RainForecast.rain_probability(days: int = 1) -> RainProbabilityResult`
+
+`kadi.weather.drought` defines a concise **frozen subclass** (`RainProbResult`, using `"prob"` in weather-owned type names to avoid verbose identifiers, while preserving the method name `rain_probability` mandated by `kadi._types.RainForecast`, `FR-WE-66`, `FR-WE-71`, and `FR-MA-39`). Both `isinstance(res, RainProbabilityResult)` and `isinstance(weather, RainForecast)` return `True` without modifying `kadi/_types.py` or introducing any dependency on `kadi.market`:
+
+```python
+@dataclass(frozen=True, slots=True)
+class DailyRainProb:
+    horizon_days: int        # 1..7 (J+1..J+7)
+    valid_date: date         # issue_date + timedelta(days=horizon_days)
+    prob: float              # Combined probability in [0.0, 1.0]
+    forecast_prob: float | None  # Open-Meteo native prob in [0.0, 1.0], None if missing
+    markov_prob: float           # Pure Markov k-step prob in [0.0, 1.0]
+    forecast_weight: float       # Effective weight applied to forecast term
+
+@dataclass(frozen=True, slots=True)
+class RainProbResult(RainProbabilityResult):
+    horizons: tuple[DailyRainProb, ...] = ()
+    min_mm: float = 1.0
+    issued_at_utc: datetime | None = None
+    method: str = "provisional_horizon_weighted_open_meteo_markov"
+    calibrated: bool = False
+    experimental: bool = True
+```
+
+### 12.2 Algorithm and Guarantees (`DE-6-A`)
+
+1. **Target event:** Daily rainfall `precip_mm >= min_mm` (default `1.0 mm`, must be finite and `> 0.0`, else `ValidationError`).
+2. **Strict horizons (`days` in `1..7`):** `days < 1` or `days > 7` raises `ValidationError(..., argument="days")`. Horizon `k` corresponds strictly to `issue_date + timedelta(days=k)` (`J+1` = tomorrow, never `J+0` today). `tomorrow` equals `horizons[0].prob`.
+3. **Native Open-Meteo probability:** Extracts `precip_prob_pct / 100.0` (Open-Meteo `precipitation_probability_max`, ensemble probability of `> 0.1 mm`; threshold offset vs `min_mm = 1.0 mm` explicitly documented). If a day's forecast probability is `NaN`/non-finite (`FR-WE-67`), it is excluded (`forecast_prob=None`) and does not inflate risk to `1.0` (that day falls back explicitly to `markov_prob` with `forecast_weight=0.0` while keeping the missing forecast documented in `DailyRainProb`).
+4. **Pure Markov propagation:** Computes transition matrix `P` via `markov_transitions(historical_precip_mm, threshold_mm=min_mm)` and propagates pure multi-step probabilities `p_markov(k) = (p_0 @ P**k)[wet]` from the last valid observed day. Never feeds `prob_combined` back into `current_p_wet`. Never uses a silent `0.5/0.5` fallback (`DataError` if historical transitions are insufficient).
+5. **Provisional horizon-decaying weights (`DE-6-A`):**
+   - `PROVISIONAL_FORECAST_WEIGHTS: Mapping[int, float]` defaults to `w_fc(k) = 0.85 - 0.075 * (k - 1)`:
+     `{1: 0.85, 2: 0.775, 3: 0.70, 4: 0.625, 5: 0.55, 6: 0.475, 7: 0.40}`, with `w_markov(k) = 1.0 - w_fc(k)`.
+   - Caller may override via `forecast_weights` (validated: keys covering `1..days`, finite values in `[0.0, 1.0]`).
+   - Result always carries `calibrated=False, experimental=True` until calibrated against paired rain-gauge observations and archived `precipitation_probability_max` lead-time forecasts (Section 19).
+
+---
+
+## 13. Simulation Mode and Reproducibility (`QU-4-B`, `UC-8`, `DC-WE-04`)
+
+### 13.1 Isolated Entrypoint
+
+Production `Weather(...)` exposes **no** `simulated` flag. Training, demonstrations, and offline deterministic scenarios use the dedicated module `kadi.weather.simulation`:
+
+```python
+def simulated_weather(
+    lat: float,
+    lon: float,
+    name: str | None = None,
+    *,
+    seed: int | None = None,
+    clock: Callable[[], datetime] | None = None,
+) -> Weather: ...
+```
+
+### 13.2 Non-Negotiable Safety Invariants
+
+1. **Zero network and zero persistent cache:** `SyntheticWeatherProvider` never constructs or calls `kadi._http.HttpClient` and never reads from or writes to `kadi.cache.CacheStore`.
+2. **Deterministic reproducibility:** Uses a local `numpy.random.default_rng(...)` (never mutating global `np.random` state). When an explicit integer `seed` is passed, generation is bit-identical across runs for the same `(seed, lat, lon, dates)`. When `seed is None` (default), a fresh `numpy.random.SeedSequence()` is created and its resolved integer entropy is exposed on the provider (`provider.seed`) for inspection and replay.
+3. **Physical validity:** Generated series obey `FR-WE-22` bounds (`temp_min_c <= temp_max_c` within `[-5.0, 55.0]`, `precip_mm >= 0.0`, `precip_prob_pct` in `[0.0, 100.0]`) and follow zone-appropriate seasonality (`south` bimodal, `centre` transitional, `north` unimodal).
+4. **Canonical provenance and viral flagging (`CC-05`, `CC-06`):** Every generated payload carries `ProvenanceEntry(source="kadi-synthetic-weather", simulated=True, fetched_at_utc=...)`. All downstream methods and CSV/JSON exports carry `simulated=True`. Combining a real input with a simulated input forces `simulated=True`.
+5. **No automatic activation (`CC-01`):** A real `Weather(...)` call failing on network or missing cache raises `SourceUnavailableError` and never switches to `SyntheticWeatherProvider`.
+
+---
+
+## 14. Error Taxonomy and No-Fallback Policy (`kadi.errors`)
+
+All errors raised by `kadi.weather` inherit exclusively from `kadi.errors.KadiError` (zero imports from legacy `kadi.exceptions`).
+
+| Condition | Exception class | Required diagnostic attributes |
+|---|---|---|
+| Out-of-range WGS84 or outside Benin ADM0 polygon (`FR-WE-01`, `02`) | `ValidationError` | `argument="lat"` or `"lon"` (message specifies Benin WGS84 study area) |
+| Invalid `days` (`<1` or `>16` forecast; `<1` or `>7` rain prob), `min_mm <= 0`, `window_months < 1`, invalid `source`, `method`, `stage`, `crop`, `soil`, non-finite SPI, `RH` outside `[0, 100]`, `wind_speed_m_s < 0`, out-of-range temperature/negative precip (`FR-WE-22`, `43`, `52`, `53`, `57`) | `ValidationError` | `argument=<param_name>` (listing accepted values for closed sets such as crops, soils, stages) |
+| Empty series, missing temperatures for GDD (`FR-WE-44`), missing series for water balance (`FR-WE-58`), `< 30` target-month windows or `< 10` positive sums for SPI (`FR-WE-61`), `< 30` Markov transitions, `< 100` days for Hurst, non-convergent Gamma fit | `DataError` | `required_count`, `available_count`, `missing_count` whenever countable (`CC-02`) |
+| HTTP timeout, DNS/TLS error, HTTP 4xx/5xx after retries, malformed provider JSON/schema (`FR-WE-16`), CHIRPS unavailable, SoilGrids unavailable or unmapped | `SourceUnavailableError` | `source="open-meteo" \| "chirps" \| "soilgrids"`, `status_code` when HTTP |
+| Missing `geo` optional dependency when calling CHIRPS (`FR-WE-13`), non-HTTPS endpoint URL (`CC-08`), invalid `Settings` | `ConfigurationError` | `key=<package_or_setting>`, `extra="geo"` for missing optional deps |
+| Attempt to mutate a frozen result or `Location` (`FR-WE-04`) | `dataclasses.FrozenInstanceError` | Standard Python `AttributeError` subclass |
+
+**Strict no-fallback rule (`CC-01`):** No method may substitute default soil `"ferruginous"`, `0.5/0.5` Markov probabilities, synthetic weather, `0.0` for unpublished CHIRPS dates, or `1.0` for unknown `Kc` stages.
+
+---
+
+## 15. Cache, TTL, Network, and Retry Behavior (`FR-WE-14`, `FR-WE-15`, `CC-08` to `CC-10`)
+
+- **Unified cache (`kadi.cache.CacheStore`):**
+  - Replaces legacy SQLite `WeatherLoader` cache and `~/.kadi/soilgrids_cache.json`.
+  - Lazily instantiated on first operational call (never in `Weather.__init__`, `FR-WE-70`).
+  - Deterministic keys via `build_cache_key(namespace, parts)` with explicit `schema_version` (`"weather.open_meteo.v1"`, `"weather.chirps.v1"`, `"weather.soilgrids.v1"`).
+  - Zero `pickle` serialization (uses `CacheStore` Arrow IPC / JSON).
+  - **Default TTLs (`FR-WE-14`, `FR-WE-15`), all overridable per call:**
+    - Forecast (`"weather.open_meteo.forecast"`): `86_400.0 s` (24 hours).
+    - Historical (`"weather.open_meteo.history"`, `"weather.chirps.history"`): `31_536_000.0 s` (365 days).
+    - SoilGrids (`"weather.soilgrids"`): `31_536_000.0 s` (365 days).
+  - Injectable `clock: Callable[[], datetime]` passed into `CacheStore` for deterministic TTL tests.
+- **Unified HTTP transport (`kadi._http.HttpClient`):**
+  - HTTPS-only including redirects (`CC-08`).
+  - Explicit per-call timeout from `Settings.http_timeout_s` (`30.0 s` default, `CC-09`).
+  - Bounded exponential-backoff retries on idempotent GET (`Settings.http_max_retries=3`, `Settings.http_backoff_base_s=1.0`, `CC-10`).
+  - Secret redaction in logs and error messages (`CC-15`); never calls `print()`, uses `logging.getLogger("kadi.weather")`.
+
+---
+
+## 16. Optional Dependencies and Lazy Imports (`ADR-0010`)
+
+| Dependency | Package group (post-T1) | Consumer in `kadi.weather` | Import timing | Error when missing |
+|---|---|---|---|---|
+| `pandas`, `numpy`, `scipy`, `requests` | Base dependencies | Core weather computations, HTTP, Gamma/normal SPI | Module or lazy as needed (zero I/O `CC-07`) | N/A (base) |
+| `xarray`, `netCDF4`, `rioxarray`, `rasterio` | `extra="geo"` | `ChirpsProvider` only | Strictly lazy inside CHIRPS call | `ConfigurationError(key=<pkg>, extra="geo")` |
+| `shapely` | `extra="geo"` | Not used by `kadi.weather` (`DE-1` is pure Python) | N/A | N/A |
+
+- No `pyproject.toml` or `uv.lock` changes occur during T1. The unified rename `geospatial` -> `geo` and migration of `xarray`, `netCDF4`, `shapely` out of base dependencies will be executed in a coordinated post-T1 lot (T4 / extras migration) along with CI matrix runs with and without `kadipy[geo]`.
+
+---
+
+## 17. Dependency Boundaries and Import Contracts
+
+### 17.1 Target Internal Dependency Graph
+
+```text
+kadi.errors  <--  kadi._types, kadi.config, kadi.cache, kadi._http, kadi.io
+                                           ^
+                                           |
+kadi.weather  --->  kadi.errors, kadi.config, kadi.cache, kadi._http, kadi._types, kadi.io
+kadi.market   --->  kadi.errors, kadi.config, kadi.cache, kadi._http, kadi._types, kadi.io
+                    (interacts with weather ONLY via kadi._types.RainForecast)
+```
+
+### 17.2 Enforced `import-linter` Invariants
+
+1. **Mutual independence:** `kadi.weather` and `kadi.market` MUST NEVER import each other (`weather-and-market-independence`).
+2. **Acyclic top-level siblings:** `no-circular-dependencies-between-top-level-packages`.
+3. **Zero legacy runtime dependencies at Phase 4 completion:** By lot T9, `kadi.weather` imports nothing from `kadi._legacy`, `kadi.exceptions`, `kadi._sources`, or `kadi._utils` (legacy modules still needed by `kadi.market` remain untouched until Phase 5).
+4. **Planned post-T1 alignment for `kadi.processing.check_coordinates` (`DE-1`):** `kadi.processing` is currently restricted by `processing-must-import-only-io-and-errors`. During T2, the Benin ADM0 pure-Python `covers` predicate lives in `kadi.weather.location` (zero contract change to Phase 3 modules). When executing the later approved alignment of `kadi.processing.check_coordinates` (`FR-DA-22`), the pure-Python geometry leaf will be factored into a stdlib-only internal leaf module (for example `kadi._geo`) with an explicit approved `import-linter` update so `kadi.processing` and `kadi.weather` remain strictly independent.
+
+---
+
+## 18. Test Markers, Oracles, Tolerances, and Coverage Expectations
+
+Every migrated `kadi.weather` submodule (T2 to T8) must satisfy all mandatory quality gates (`REACTORISATION.md` §§3.2, 6, 9.2-9.4; `EXIGENCE.md` §10) before promotion to `quality_validated` in `module-migration-registry.json`:
+
+- **Static gates:** `ruff check`, `ruff format --check`, `C901 <= 10`, `mypy --strict` (after removing `kadi.weather.*` from `ignore_errors` in `pyproject.toml`), `interrogate` `100 %` on public API, `import-linter` `0` broken contracts.
+- **Coverage:** `>= 90 %` combined lines + branches on `kadi.weather`, `>= 85 %` global.
+- **Required test suites:**
+  - `tests/unit/weather/` (normal, boundary, and typed error paths);
+  - Doctests (`pytest --doctest-modules kadi/weather`);
+  - `tests/property/weather/` (`hypothesis` invariants: `cessation >= onset`, `reserve + deficit == taw`, `0 <= deficit <= taw`, Markov row sums `= 1`, SPI/rain probability bounds, `Location` determinism);
+  - `tests/security/weather/` (isolated subprocess `CC-07` import check, separate `FR-WE-70` constructor zero-I/O check, HTTPS enforcement `CC-08`, missing `geo` extra `FR-WE-13`, secret redaction `CC-15`, zero `pickle`);
+  - `tests/performance/weather/` (budgets from `REACTORISATION.md` §6: `water_balance` 10y `< 0.5 s`, `onset`/`cessation` 30y `< 0.2 s`, `Location` pure-Python `covers` `< 10 ms`);
+  - `tests/integration/weather/` and `tests/system/` (`UC-2`, `UC-3`, `UC-5` `RainForecast` contract, `UC-6`, `UC-8`, `UC-9` offline with mocked transports);
+  - Real-network smoke tests kept isolated in `tests/integrations/` (non-blocking CI job, never used as substitute for deterministic offline verification).
+- **Traceability markers:** Every test carries `@pytest.mark.requirement("<ID>")` and `@pytest.mark.use_case("<UC>")` where applicable; `0` orphan weather requirements at Phase 4 closure.
+- **Scientific oracles and tolerances:** Frozen P0.3 oracles in `tests/reference/` remain untouched; independent Phase 4 oracles (FAO-56 Example 18 `3.88` / `3.9 mm/day` tol `<= 0.05 mm/day`, FAO-56 Hargreaves `543.3461` tol `<= 1e-3`, WMO-No. 1090 calendar-month SPI-3 `-0.6503` OND / `-0.8218` DJF tol `<= 0.01`, synthetic Sivakumar / Walter-Anyadike / cessation / Markov / Hurst series) are specified in `docs/audit/phase-4/t1-decisions-and-contracts-review.md` §8.
+
+---
+
+## 19. Explicitly Deferred Questions, Change Requests, and Open Gates
+
+### 19.1 Change Requests Required From Approved T1 Decisions (Not Applied in T1)
+
+| CR ID | Target document / requirement | Reason | Linked decision |
+|---|---|---|---|
+| `DC-WE-01` | `EXIGENCE.md` §1 line 24 (`Zone d'étude`) | Replace provisional rectangular bbox text with the full unsimplified UN SALB / HDX Benin ADM0 polygon (`FR-WE-02` already requires rejecting Lome) | `DE-1` (`DE-1-A`) |
+| `DC-WE-02` | `EXIGENCE.md` `FR-WE-03`, `FR-WE-31` | Add `"transitional"` as canonical 3rd rainfall regime for `"centre"` (`7.5 <= lat < 9.0`), using bimodal Walter-Anyadike with `onset_2=None` permitted | `DE-2` (`DE-2A-2`) |
+| `DC-WE-03` | `EXIGENCE.md` `FR-WE-62` | Replace 5-category draft aggregation with the 7 symmetric McKee et al. (1993) SPI categories and exact non-overlapping boundaries | `DE-2` (`DE-2C-3`) |
+| `DC-WE-04` | `EXIGENCE.md` `FR-WE-73`, `USE-CASE.md` `UC-8` | Replace `Weather(..., simulated=True)` with the isolated training/demo module `kadi.weather.simulation.simulated_weather(..., seed=None)` | `QU-4` (`QU-4-B`) |
+| `DC-WE-05` | `EXIGENCE.md` `FR-WE-21` | Remove automatic `0.0` filling on `1..3`-day precipitation gaps; leave all missing precipitation values as `NaN` (keep `<= 3`-day linear interpolation for temperatures only) | T1.7 (`FR-WE-21` Option B) |
+
+### 19.2 Preserved Open Reserves and Deferred Gates
+
+- **`G4 / DE-3` (`open`):** Crop reference tables (FAO codes) and market container weights remain blocked; `kadi.weather` defines only minimal agronomic calculation parameters (`CROP_PARAMS`, `CROP_KC`, `SOIL_PARAMS`) with documented sources and never creates a crop/market/container registry.
+- **`QU-5` (`open`):** Reference-table update governance remains open alongside `DE-3`.
+- **`SPEC-006` (`open`):** Cross-cutting clarifications (`CC-01`, `CC-02`, `FR-DA-30`, `FR-MA-07`) remain explicitly open.
+- **`D7` (`open`):** Price forecasting experimental gate belongs strictly to Phase 5 (`kadi.market`).
+- **`FR-X-07` (cross-module locality/market coherence):** Spans `kadi.weather` and `kadi.market`; `Location` provides validated WGS84 `(lat, lon)` coordinates in Phase 4, while the cross-module distance-coherence check with market coordinates is completed in Phase 5.
+- **`DE-6` calibration (`open` re-examination condition):** `rain_probability` remains flagged `calibrated=False, experimental=True` until a versioned paired dataset (Benin rain-gauge observations + archived daily `precipitation_probability_max` for J+1..J+7 across at least one full monsoon cycle) is evaluated chronologically by horizon (Brier score, ECE, log-loss) and signed off by a climate specialist.
+- **External expert reviews (`pending`):** Direct sign-offs from a Beninese agronomist/climatologist (`DE-2`, `DE-6`, soil/crop parameters), geomatician (`DE-1` IGN Benin direct export check), field advisor (`QU-1` future HTML/PDF need), and trainer (`QU-4`) remain tracked transparently in `docs/audit/phase-4/t1-decisions-and-contracts-review.md`.
