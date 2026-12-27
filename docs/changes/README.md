@@ -25,4 +25,5 @@ Si le changement porte sur une décision d'architecture structurante ou remplace
 
 | ID | Titre | Type | Statut | Date | Décideur |
 |---|---|---|---|---|---|
-| *(aucune demande enregistrée pour le moment)* | | | | | |
+| [`CR-0001` (`DC-WE-01`)](./CR-0001-dc-we-01-benin-adm0-study-area.md) | Remplacer la boîte englobante provisoire du Bénin par le polygone national ADM0 UN SALB / HDX | Exigence / Architecture | `Approved` (normatif appliqué ; code prévu en T2) | 2026-12-27 | Mainteneur (`@delsDin`) |
+| [`CR-0002` (`DC-WE-02`)](./CR-0002-dc-we-02-agroclimatic-zoning-transitional.md) | Introduire le régime agroclimatique `transitional` pour la zone `centre` | Exigence / Scientifique | `Approved` (normatif appliqué ; code prévu en T2/T5) | 2026-12-27 | Mainteneur (`@delsDin`) |

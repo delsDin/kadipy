@@ -91,26 +91,26 @@
 |---|---|
 | Acteur principal | Agronome |
 | Acteurs secondaires | Conseiller de terrain |
-| Préconditions | Coordonnées dans la zone d'étude. Fournisseurs météo joignables, ou données en cache présentes. Au moins 30 ans de données pour une climatologie fiable (sinon signalé). |
+| Préconditions | Coordonnées dans la zone d'étude (polygone national ADM0 du Bénin WGS84, `CR-0001` / `DC-WE-01`). Fournisseurs météo joignables, ou données en cache présentes. Au moins 30 ans de données pour une climatologie fiable (sinon signalé). |
 | Déclencheur | Demande d'une caractérisation saisonnière pour un site. |
 | Exigences couvertes | FR-WE-01 à FR-WE-03, FR-WE-10, FR-WE-12, FR-WE-14, FR-WE-20 à FR-WE-24, FR-WE-30 à FR-WE-36, FR-WE-40 à FR-WE-42, FR-WE-60 à FR-WE-62, FR-WE-70 à FR-WE-74, CC-01, CC-02, CC-05, CC-06 |
 
 **Scénario principal**
-1. L'agronome crée `Weather(lat, lon, name)`. Le système valide la localité et détermine la zone agro-climatique et le régime (FR-WE-03).
-2. L'agronome appelle `w.onset()`. Le système applique Sivakumar (zone unimodale) ou Walter-Anyadike (zone bimodale) et retourne la date, l'algorithme et la zone.
+1. L'agronome crée `Weather(lat, lon, name)`. Le système valide la localité (polygone national ADM0 du Bénin, FR-WE-02, `DC-WE-01`) et détermine la zone agro-climatique (`south`, `centre`, `north`) et le régime (`bimodal`, `transitional`, `unimodal`) (FR-WE-03, `DC-WE-02`).
+2. L'agronome appelle `w.onset()`. Le système applique Sivakumar (régime `unimodal`) ou Walter-Anyadike (régimes `bimodal` et `transitional`, `onset_2=None` autorisé) et retourne la date, l'algorithme et la zone (FR-WE-30, FR-WE-31, `DC-WE-02`).
 3. L'agronome appelle `w.cessation()`. Le système retourne la date de fin de saison.
 4. L'agronome appelle `w.growing_degree_days("maize", start=<date de semis>)`. Le système retourne les degrés-jours accumulés, le pourcentage du cycle et le stade.
 5. L'agronome appelle `w.drought(method="spi", window=3)`. Le système retourne la valeur du SPI et sa classe de sévérité.
 6. Le système retourne les résultats dans des objets nommés (FR-WE-74).
 
 **Scénarios alternatifs**
-- **A1 — Zone bimodale** : `onset` retourne deux dates (saison 1 et saison 2) et l'algorithme `walter_anyadike`.
+- **A1 - Régime bimodal ou transitionnel** : `onset` retourne les dates de saison 1 et saison 2 (`onset_2=None` autorisé) et l'algorithme `walter_anyadike` (`CR-0002` / `DC-WE-02`).
 - **A2 — Série sans déclencheur** : `onset` retourne `None` pour la saison concernée, sans date hors fenêtre (FR-WE-32).
 - **A3 — Mode simulation** : `Weather(..., simulated=True)` produit une série déterministe ; chaque résultat porte `simulated=True` (FR-WE-73, CC-05). Voir UC-8.
 - **A4 — Historique réutilisé** : les appels 2 à 5 réutilisent l'historique déjà chargé pour la session (FR-WE-72).
 
 **Cas d'erreur**
-- **UC-E2-a — Coordonnées hors zone** : `ValidationError` indiquant la zone attendue (FR-WE-02).
+- **UC-E2-a - Coordonnées hors zone** : `ValidationError` indiquant la contrainte territoriale du polygone national ADM0 du Bénin WGS84 (`FR-WE-02`, `CR-0001` / `DC-WE-01`).
 - **UC-E2-b — Fournisseur indisponible** : `SourceUnavailableError` ; aucune saison simulée n'est produite (CC-01).
 - **UC-E2-c — Historique trop court pour le SPI** : `DataError` avec le nombre de fenêtres manquantes (FR-WE-61, CC-02).
 - **UC-E2-d — Culture inconnue pour les degrés-jours** : `ValidationError` listant les cultures acceptées (FR-WE-43).

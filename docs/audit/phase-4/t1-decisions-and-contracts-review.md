@@ -4,10 +4,10 @@
 |---|---|
 | Projet | KadiPy 2.0.0 (`delsDin/kadipy`) |
 | Branche cible | `refactor/v2.0.0` |
-| Branche de travail T1 | `docs/phase4-t1-decisions-contracts` (PR #352 fusionnée dans `refactor/v2.0.0` au SHA `c75576b329f77e2ebc60da27a4deb234ff1d679d`) ; raffinement de nomenclature API sur `docs/phase4-weather-api-naming-refinement` |
+| Branche de travail T1 | `docs/phase4-t1-decisions-contracts` (PR #352 fusionnée au SHA `c75576b`) ; `docs/phase4-weather-api-naming-refinement` (PR #353 fusionnée au SHA `ab50bf8`) ; portes T2 (`CR-0001`/`DC-WE-01`, `CR-0002`/`DC-WE-02`) sur `docs/phase4-t2-gates-dc-we-01-02` |
 | SHA d'entrée T1 | `38acd477c559afd7a0d612099da29f903b727342` (PR #351 fusionnée après PR #350 `7aed7d171139f101c620475fd98fade70702b8ae`) |
 | Date de démarrage | `2026-12-27` |
-| Statut global T1 | Fusionné dans `refactor/v2.0.0` via PR #352 (`c75576b329f77e2ebc60da27a4deb234ff1d679d`) ; raffinement de nomenclature publique approuvé (`WeatherSeries`, `min_mm` unifié sur Markov/`drought`/`rain_probability`, 54 symboles triés dans `__all__`, `CropGrowthParams`, `.to_dataframe()` sur `WeatherSeries` et `WaterBalanceResult`) ; fiches `DC-WE-01` à `DC-WE-05` non ouvertes et non appliquées, requises avant le démarrage de chaque lot concerné ; validations externes d'experts maintenues en attente |
+| Statut global T1 | Fusionné dans `refactor/v2.0.0` via PR #352 (`c75576b`) et PR #353 (`ab50bf8`) ; `CR-0001` (`DC-WE-01`) et `CR-0002` (`DC-WE-02`) formellement approuvées et appliquées dans les documents normatifs avant T2 ; `DC-WE-03`, `DC-WE-04` et `DC-WE-05` restent `not_opened` / `not_applied` avant T7, T8 et T3 ; validations externes d'experts maintenues en attente |
 
 ---
 
@@ -177,16 +177,16 @@
 
 ## 9. Cycle de vie et statut des demandes de changement (`DC-WE-01` à `DC-WE-05`)
 
-Aucune modification n'est apportée à `EXIGENCE.md`, `USE-CASE.md` ni `traceability-matrix.csv` durant T1. Chaque demande de changement ci-dessous distingue explicitement **trois étapes indépendantes** :
+Aucune modification n'a été apportée à `EXIGENCE.md`, `USE-CASE.md` ni `traceability-matrix.csv` durant T1. En préparation de T2 (Étape 0, branche `docs/phase4-t2-gates-dc-we-01-02`), `CR-0001` (`DC-WE-01`) et `CR-0002` (`DC-WE-02`) ont été formellement ouvertes, approuvées par le mainteneur et appliquées dans les documents normatifs. Chaque demande de changement ci-dessous distingue explicitement **trois étapes indépendantes** :
 
 1. **Orientation mainteneur en T1 (`approved_in_T1`, `2026-12-27`) :** le mainteneur a arbitré la cible technique dans T1.
-2. **Fiche formelle de DC (`not_opened`) :** la demande de changement dédiée n'est pas encore ouverte ni formellement approuvée.
-3. **Application effective dans les documents normatifs (`not_applied`) :** la mise à jour d'`EXIGENCE.md`, `USE-CASE.md` et `traceability-matrix.csv` n'est pas encore exécutée ; elle est **obligatoire avant le démarrage du lot d'implémentation concerné**.
+2. **Fiche formelle de DC (`docs/changes/CR-NNNN-*.md`) :** `not_opened` tant que non ouverte, puis `approved` après approbation formelle du mainteneur.
+3. **Application effective dans les documents normatifs (`EXIGENCE.md`, `USE-CASE.md`, `traceability-matrix.csv`) :** `not_applied` tant que non appliquée, puis `applied` (obligatoire avant le démarrage du lot d'implémentation concerné).
 
 | ID DC | Cible normative | Objet de la modification | Orientation T1 | Fiche DC / application normative | Porte bloquante avant démarrage de |
 |---|---|---|---|---|---|
-| `DC-WE-01` | `EXIGENCE.md` §1 ligne 24 (`Zone d'étude`) | Remplacer la bbox rectangulaire provisoire par le polygone national ADM0 UN SALB / HDX (`DE-1-A`, cohérent avec `FR-WE-02`) | `approved_in_T1` | `not_opened` / `not_applied` | **T2** (`location`) |
-| `DC-WE-02` | `EXIGENCE.md` `FR-WE-03`, `FR-WE-31` | Ajouter le régime `"transitional"` pour `"centre"` (`7,5 <= lat < 9,0° N`), traité par Walter-Anyadike bimodal avec `onset_2=None` autorisé (`DE-2A-2`) | `approved_in_T1` | `not_opened` / `not_applied` | **T2** (`location`) et **T5** (`season`) |
+| `DC-WE-01` (`CR-0001`) | `EXIGENCE.md` §1 ligne 24, `FR-WE-02`, `USE-CASE.md` `UC-2` | Remplacer la bbox rectangulaire provisoire par le polygone national ADM0 UN SALB / HDX (`DE-1-A`, cohérent avec `FR-WE-02`) | `approved_in_T1` | **`approved` / `applied`** (`2026-12-27`, `docs/changes/CR-0001-dc-we-01-benin-adm0-study-area.md`) | **T2** (`location`, porte levée après fusion) |
+| `DC-WE-02` (`CR-0002`) | `EXIGENCE.md` §1, `FR-WE-03`, `FR-WE-31`, `USE-CASE.md` `UC-2` | Ajouter le régime `"transitional"` pour `"centre"` (`7,5 <= lat < 9,0° N`), traité par Walter-Anyadike bimodal avec `onset_2=None` autorisé (`DE-2A-2`) | `approved_in_T1` | **`approved` / `applied`** (`2026-12-27`, `docs/changes/CR-0002-dc-we-02-agroclimatic-zoning-transitional.md`) | **T2** (`location`) et **T5** (`season`, porte normative levée après fusion) |
 | `DC-WE-03` | `EXIGENCE.md` `FR-WE-62` | Adopter les 7 catégories complètes de McKee et al. (1993) / OMM `WMO-No. 1090` (`extremely_wet`, `very_wet`, `moderately_wet`, `near_normal`, `moderately_dry`, `severely_dry`, `extremely_dry`) et leurs bornes exactes (`DE-2C-3`) | `approved_in_T1` | `not_opened` / `not_applied` | **T7** (`drought`) |
 | `DC-WE-04` | `EXIGENCE.md` `FR-WE-73`, `USE-CASE.md` `UC-8` | Substituer à `Weather(..., simulated=True)` le point d'entrée isolé `kadi.weather.simulation.simulated_weather(..., seed=None)` (`QU-4-B`) | `approved_in_T1` | `not_opened` / `not_applied` | **T8** (`session` / `simulation`) |
 | `DC-WE-05` | `EXIGENCE.md` `FR-WE-21` | Supprimer le comblement par `0,0` des trous de précipitation de 1 à 3 jours (toute précipitation manquante reste `NaN` ; seule l'interpolation `<= 3 j` des températures est conservée) | `approved_in_T1` | `not_opened` / `not_applied` | **T3** (`series`) |

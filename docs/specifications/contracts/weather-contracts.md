@@ -2,14 +2,14 @@
 
 | Field | Value |
 |---|---|
-| Status | Approved by maintainer (`2026-12-27`, Phase 4 T1 merged via PR #352 `c75576b`, API naming refinement applied per maintainer decisions `1B`/`2a-2`/`2b-2`/`3B`/`4A`; external expert reviews remain tracked in Section 19.2; Change Requests `DC-WE-01` to `DC-WE-05` have maintainer direction approval in T1 only and are `not_opened` / `not_applied` in normative documents, requiring formal opening, approval, and normative application before each affected lot starts) |
+| Status | Approved by maintainer (`2026-12-27`, Phase 4 T1 merged via PR #352 `c75576b` and PR #353 `ab50bf8`; `CR-0001`/`DC-WE-01` and `CR-0002`/`DC-WE-02` formally approved and applied in normative docs before T2; `DC-WE-03`, `DC-WE-04`, and `DC-WE-05` remain `not_opened` / `not_applied` before T7, T8, and T3 respectively; external expert reviews remain tracked in Section 19.2) |
 | Target branch | `refactor/v2.0.0` |
-| Input baseline SHA | `c75576b329f77e2ebc60da27a4deb234ff1d679d` (PR #352 merged after PR #350 `7aed7d1` and PR #351 `38acd47`) |
+| Input baseline SHA | `ab50bf8333a03f3e4a4af10badd6df408cc32a25` (PR #353 merged after PR #352 `c75576b`, PR #351 `38acd47`, and PR #350 `7aed7d1`) |
 | Governing ADRs | `ADR-0001`, `ADR-0004`, `ADR-0005`, `ADR-0006`, `ADR-0010` (`D6`) |
 | Governing requirements | `FR-WE-01` to `FR-WE-74` (50), `FR-MA-39` (1), `CC-01` to `CC-15` (13 applicable), `FR-X-01`, `FR-X-02`, `FR-X-05`, `FR-X-06`, `FR-X-07` |
 | Governing use cases | `UC-2`, `UC-3`, `UC-5` (`RainForecast`), `UC-6`, `UC-8`, `UC-9` |
 
-> **Governance note:** This document defines the target contracts for KadiPy `2.0.0` before any Phase 4 production code is written (lots T2 to T8). It does not modify `kadi/`, `tests/`, `pyproject.toml`, `EXIGENCE.md`, `USE-CASE.md`, or frozen oracles in `tests/reference/`. Where a maintainer orientation approved in T1 departs from an existing normative requirement (`DE-1` polygon vs provisional bbox in `EXIGENCE.md` §1; `DE-2` `transitional` regime and 7 McKee SPI classes; `QU-4` dedicated simulation module; `FR-WE-21` no zero-filling on missing precipitation), the corresponding Change Request (`DC-WE-01` to `DC-WE-05`) is currently `not_opened` and `not_applied` in `EXIGENCE.md`/`USE-CASE.md`; it must be formally opened, approved, and applied in normative documents **before the affected implementation lot starts** (Section 19.1).
+> **Governance note:** This document defines the target contracts for KadiPy `2.0.0` before Phase 4 production code is written (lots T2 to T8). `CR-0001` (`DC-WE-01`, Benin ADM0 polygon) and `CR-0002` (`DC-WE-02`, `centre` -> `transitional` regime) have been formally opened, approved by the maintainer, and applied in `EXIGENCE.md`, `USE-CASE.md`, and `traceability-matrix.csv` (T2 Step 0 gate). Change Requests `DC-WE-03` (7 McKee SPI classes, before T7), `DC-WE-04` (isolated simulation module, before T8), and `DC-WE-05` (no zero-filling on missing precipitation, before T3) remain `not_opened` and `not_applied` and must be formally approved and applied **before each affected implementation lot starts** (Section 19.1).
 
 ---
 
@@ -1164,13 +1164,13 @@ Every migrated `kadi.weather` submodule (T2 to T8) must satisfy all mandatory qu
 
 Every Change Request below distinguishes three strictly separate governance stages:
 1. **T1 maintainer direction:** `approved_in_T1` (`2026-12-27`, validates the target design in T1 only);
-2. **Formal Change Request dossier:** `not_opened` (not yet submitted or formally approved as a standalone CR);
-3. **Normative document application (`EXIGENCE.md`, `USE-CASE.md`, `traceability-matrix.csv`):** `not_applied` (must be formally opened, approved, and applied in normative documents **before the start of the affected implementation lot**).
+2. **Formal Change Request dossier (`docs/changes/CR-NNNN-*.md`):** `not_opened` until formally authored and approved (`approved`);
+3. **Normative document application (`EXIGENCE.md`, `USE-CASE.md`, `traceability-matrix.csv`):** `not_applied` until applied (`applied`), which is **mandatory before the start of the affected implementation lot**.
 
 | CR ID | Target document / requirement | Change summary | T1 direction | CR & normative status | Blocking gate (must be applied before start of) |
 |---|---|---|---|---|---|
-| `DC-WE-01` | `EXIGENCE.md` §1 line 24 (`Zone d'étude`) | Replace provisional rectangular bbox text with the full unsimplified UN SALB / HDX Benin ADM0 polygon (`DE-1-A`) | `approved_in_T1` | `not_opened` / `not_applied` | **T2** (`kadi.weather.location`) |
-| `DC-WE-02` | `EXIGENCE.md` `FR-WE-03`, `FR-WE-31` | Add `"transitional"` as canonical 3rd rainfall regime for `"centre"` (`7.5 <= lat < 9.0`), using bimodal Walter-Anyadike with `onset_2=None` permitted (`DE-2A-2`) | `approved_in_T1` | `not_opened` / `not_applied` | **T2** (`location`) and **T5** (`season`) |
+| `DC-WE-01` (`CR-0001`) | `EXIGENCE.md` §1 line 24, `FR-WE-02`, `USE-CASE.md` `UC-2` | Replace provisional rectangular bbox text with the full unsimplified UN SALB / HDX Benin ADM0 polygon (`DE-1-A`) | `approved_in_T1` | **`approved` / `applied`** (`2026-12-27`, `docs/changes/CR-0001-dc-we-01-benin-adm0-study-area.md`) | **T2** (`kadi.weather.location`, gate satisfied upon merge) |
+| `DC-WE-02` (`CR-0002`) | `EXIGENCE.md` §1, `FR-WE-03`, `FR-WE-31`, `USE-CASE.md` `UC-2` | Add `"transitional"` as canonical 3rd rainfall regime for `"centre"` (`7.5 <= lat < 9.0`), using bimodal Walter-Anyadike with `onset_2=None` permitted (`DE-2A-2`) | `approved_in_T1` | **`approved` / `applied`** (`2026-12-27`, `docs/changes/CR-0002-dc-we-02-agroclimatic-zoning-transitional.md`) | **T2** (`location`) and **T5** (`season`, normative gate satisfied upon merge) |
 | `DC-WE-03` | `EXIGENCE.md` `FR-WE-62` | Replace 5-category draft aggregation with the 7 symmetric McKee (1993) / WMO-No. 1090 SPI categories (`very_wet`) and exact non-overlapping boundaries (`DE-2C-3`) | `approved_in_T1` | `not_opened` / `not_applied` | **T7** (`drought`) |
 | `DC-WE-04` | `EXIGENCE.md` `FR-WE-73`, `USE-CASE.md` `UC-8` | Replace `Weather(..., simulated=True)` with the isolated training/demo module `kadi.weather.simulation.simulated_weather(..., seed=None)` (`QU-4-B`) | `approved_in_T1` | `not_opened` / `not_applied` | **T8** (`session` / `simulation`) |
 | `DC-WE-05` | `EXIGENCE.md` `FR-WE-21` | Remove automatic `0.0` filling on `1..3`-day precipitation gaps; leave all missing precipitation values as `NaN` (`FR-WE-21` Option B) | `approved_in_T1` | `not_opened` / `not_applied` | **T3** (`series`) |
