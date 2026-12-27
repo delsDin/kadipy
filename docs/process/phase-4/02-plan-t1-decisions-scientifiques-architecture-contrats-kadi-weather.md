@@ -681,7 +681,7 @@ T1 est acceptable seulement lorsque les conditions suivantes sont réunies :
 - [x] `D6` est approuvée par le mainteneur (`ADR-0010`, Option `D6-C`, extra unifié `geo`, séparation SoilGrids).
 - [x] `DE-1` est appuyée par une source cartographique (`UN SALB / HDX cod-ab-ben`, `CC BY 3.0 IGO`) et une règle `covers` Python pur compilée dans `_benin_boundary.py` (zéro lecture de fichier au constructeur `FR-WE-70`) approuvées par le mainteneur (avis géomaticien externe maintenu en suivi optionnel).
 - [x] `DE-2` contient les seuils, les conventions de frontière, les références scientifiques et la décision sur les 7 classes SPI McKee/OMM (dont `very_wet`) + OMM stratifié approuvées par le mainteneur (validation agronome/climatologue externe maintenue en condition de suivi avant T5/T7).
-- [x] `DE-6` contient le protocole de calibration reproductible, l'harmonisation stricte du seuil de pluie (`0,1 mm`) entre Open-Meteo et Markov, et une méthode provisoire explicitement marquée `experimental=True`, `calibrated=False` approuvée par le mainteneur (calibration empirique et avis climatologue maintenus ouverts).
+- [x] `DE-6` contient le protocole de calibration reproductible, la distinction explicite entre le proxy horaire maximal Open-Meteo (`> 0,1 mm`) et le cumul journalier Markov (`min_mm = 1,0 mm`), et qualifie explicitement la méthode par défaut de score expérimental de risque pluvieux (`experimental=True`, `calibrated=False`, `event_aligned=False`) approuvé par le mainteneur (alignement d'ensemble journalier, calibration empirique et avis climatologue maintenus ouverts).
 - [x] `QU-1` et `QU-4` disposent d'une décision explicite du mainteneur (`QU-1-A`, `QU-4-B`) ; les consultations externes (conseiller de terrain, formateur) restent explicitement consignées comme non réalisées en direct et suivies.
 - [x] `weather-contracts.md` spécifie les noms publics, signatures, données, unités, provenance, erreurs, simulation, constructeur et dépendances (19 sections).
 - [x] Les contrats existants dans `kadi._types` sont repris sans modification (`RainProbResult(RainProbabilityResult)` conforme à `RainForecast`).
@@ -743,7 +743,7 @@ Les autres réserves antérieures relevées dans les revues précédentes resten
 
 - [x] `DE-1` : source géographique (`UN SALB / HDX cod-ab-ben`), licence (`CC BY 3.0 IGO`), CRS (`CRS84`), module de constantes Python pur `_benin_boundary.py` (zéro lecture fichier `FR-WE-70`) et règle `covers` approuvés par le mainteneur (`DC-WE-01` tracée ; suivi géomaticien externe ouvert).
 - [x] `DE-2` : seuils, régime `transitional`, méthodes, 7 classes SPI McKee/OMM (dont `very_wet`) et SPI OMM calendaire approuvés par le mainteneur (`DC-WE-02`, `DC-WE-03` tracées ; validation agronome/climatologue en attente avant T5/T7).
-- [x] `DE-6` : protocole de calibration, métriques, événement harmonisé au seuil `0,1 mm` et méthode provisoire `experimental=True, calibrated=False` à poids décroissants approuvés par le mainteneur (calibration empirique et avis climatologue maintenus ouverts).
+- [x] `DE-6` : protocole de calibration, métriques et score expérimental de risque pluvieux (`experimental=True, calibrated=False, event_aligned=False`, distinguant proxy horaire Open-Meteo et cumul journalier Markov `min_mm = 1,0 mm`, poids décroissants) approuvés par le mainteneur (alignement d'ensemble journalier, calibration empirique et avis climatologue maintenus ouverts).
 
 ### Dossier architecture
 
@@ -767,7 +767,7 @@ Les autres réserves antérieures relevées dans les revues précédentes resten
 ### Gouvernance
 
 - [x] Registre des décisions mis à jour avec les statuts réels (`decision-register.md`).
-- [x] `ADR-0010` rédigé et indexé (`docs/adr/README.md`) ; 5 demandes de changement (`DC-WE-01` à `DC-WE-05`) recensées pour approbation séparée post-T1.
+- [x] `ADR-0010` rédigé et indexé (`docs/adr/README.md`) ; 5 demandes de changement (`DC-WE-01` à `DC-WE-05`) recensées avec orientation mainteneur approuvée en T1, au statut `not_opened` / `not_applied` (à ouvrir, approuver formellement et appliquer dans les documents normatifs avant le démarrage de chaque lot concerné : `DC-WE-01` avant T2, `DC-WE-02` avant T2/T5, `DC-WE-05` avant T3, `DC-WE-03` avant T7, `DC-WE-04` avant T8).
 - [x] Réserves `G4 / DE-3`, `QU-5`, `SPEC-006` et `D7` toujours ouvertes.
 - [x] Aucun code de production, test d'implémentation, dépendance ou oracle gelé modifié dans le lot T1.
 - [ ] Revue PR et approbation finale de fusion T1 enregistrées sur `refactor/v2.0.0`.
@@ -780,4 +780,4 @@ Les autres réserves antérieures relevées dans les revues précédentes resten
 | Conseiller de terrain (`QU-1`) | `pending` (suivi post-v2.0.0) | À renseigner | Retour terrain sur besoin futur HTML/PDF |
 | Formateur (`QU-4`) | `pending` (suivi avant T8) | À renseigner | Retour usage `kadi.weather.simulation` |
 
-**Décision de clôture T1 :** `pending` (en attente de revue et fusion de la PR #352 dans `refactor/v2.0.0`). `D6` est formellement acceptée par le mainteneur (`ADR-0010`), mais aucun lot fonctionnel Phase 4 ne démarre avant fusion de T1 et approbation des demandes de changement `DC-WE-01` à `DC-WE-05` requises par chaque lot ; les validations externes d'experts (agronome/climatologue, géomaticien, conseiller de terrain, formateur) restent explicitement suivies comme conditions de suivi des lots concernés.
+**Décision de clôture T1 :** `pending` (en attente de revue et fusion de la PR #352 dans `refactor/v2.0.0`). `D6` est formellement acceptée par le mainteneur (`ADR-0010`), mais aucun lot fonctionnel Phase 4 ne démarre avant fusion de T1 et avant l'ouverture, l'approbation formelle et l'application effective dans les documents normatifs (`EXIGENCE.md`, `USE-CASE.md`, `traceability-matrix.csv`) des demandes de changement requises par ce lot (`DC-WE-01` avant T2, `DC-WE-02` avant T2/T5, `DC-WE-05` avant T3, `DC-WE-03` avant T7, `DC-WE-04` avant T8) ; les validations externes d'experts (agronome/climatologue, géomaticien, conseiller de terrain, formateur) restent explicitement suivies comme conditions de suivi des lots concernés.

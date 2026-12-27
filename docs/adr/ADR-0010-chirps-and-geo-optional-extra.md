@@ -83,7 +83,7 @@ Quelle place donner à CHIRPS, à SoilGrids et aux dépendances géospatiales (`
 
 ## Impacts sur les lots et la CI
 
-- **T1 :** `D6` est acceptée par le mainteneur (`2026-12-27`, avec suivi agronome maintenu ouvert sur le mode d'accès CHIRPS v3.0 avant T4). Les lots fonctionnels restent conditionnés par la fusion de T1, l'approbation formelle des demandes de changement `DC-WE-01` à `DC-WE-05` et les suivis d'experts des lots concernés.
+- **T1 :** `D6` est acceptée par le mainteneur (`2026-12-27`, avec suivi agronome maintenu ouvert sur le mode d'accès CHIRPS v3.0 avant T4). Les lots fonctionnels restent conditionnés par la fusion de T1, par l'ouverture, l'approbation formelle et l'application effective dans les documents normatifs des demandes de changement requises par chaque lot (`DC-WE-01` à `DC-WE-05`, actuellement `not_opened` / `not_applied`), ainsi que par les suivis d'experts des lots concernés.
 - **Post-T1 (T4 / migration `geo`) :** mise à jour coordonnée de `pyproject.toml`, `uv.lock`, `kadi/io/netcdf.py`, `kadi/processing/normalize.py`, `.github/workflows/tests.yml` (matrice avec et sans `kadipy[geo]`) et tests associés.
 
 ## Références

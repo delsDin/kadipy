@@ -2,14 +2,14 @@
 
 | Field | Value |
 |---|---|
-| Status | Approved by maintainer (`2026-12-27`, Phase 4 T1; implements maintainer decisions `D6`, `DE-1`, `DE-2`, provisional `DE-6`, `QU-1`, `QU-4`, and `FR-WE-21` Option B; external expert reviews remain tracked as follow-up conditions in Section 19.2; subject to formal approval of Change Requests `DC-WE-01` to `DC-WE-05` before affected implementation lots) |
+| Status | Approved by maintainer (`2026-12-27`, Phase 4 T1; implements maintainer decisions `D6`, `DE-1`, `DE-2`, provisional `DE-6`, `QU-1`, `QU-4`, and `FR-WE-21` Option B; external expert reviews remain tracked in Section 19.2; Change Requests `DC-WE-01` to `DC-WE-05` have maintainer direction approval in T1 only and are `not_opened` / `not_applied` in normative documents, requiring formal opening, approval, and normative application before each affected lot starts) |
 | Target branch | `refactor/v2.0.0` |
 | Input baseline SHA | `38acd477c559afd7a0d612099da29f903b727342` (PR #350 `7aed7d1` and PR #351 `38acd47`) |
 | Governing ADRs | `ADR-0001`, `ADR-0004`, `ADR-0005`, `ADR-0006`, `ADR-0010` (`D6`) |
 | Governing requirements | `FR-WE-01` to `FR-WE-74` (50), `FR-MA-39` (1), `CC-01` to `CC-15` (13 applicable), `FR-X-01`, `FR-X-02`, `FR-X-05`, `FR-X-06`, `FR-X-07` |
 | Governing use cases | `UC-2`, `UC-3`, `UC-5` (`RainForecast`), `UC-6`, `UC-8`, `UC-9` |
 
-> **Governance note:** This document defines the target contracts for KadiPy `2.0.0` before any Phase 4 production code is written (lots T2 to T8). It does not modify `kadi/`, `tests/`, `pyproject.toml`, `EXIGENCE.md`, `USE-CASE.md`, or frozen oracles in `tests/reference/`. Where an approved maintainer decision intentionally departs from an existing normative requirement (`DE-1` polygon vs provisional bbox in `EXIGENCE.md` §1; `DE-2` `transitional` regime and 7 McKee SPI classes; `QU-4` dedicated simulation module; `FR-WE-21` no zero-filling on missing precipitation), the corresponding Change Request (`DC-WE-01` to `DC-WE-05`) is explicitly tracked in Section 19 and must be formally approved before the affected implementation lot merges.
+> **Governance note:** This document defines the target contracts for KadiPy `2.0.0` before any Phase 4 production code is written (lots T2 to T8). It does not modify `kadi/`, `tests/`, `pyproject.toml`, `EXIGENCE.md`, `USE-CASE.md`, or frozen oracles in `tests/reference/`. Where a maintainer orientation approved in T1 departs from an existing normative requirement (`DE-1` polygon vs provisional bbox in `EXIGENCE.md` §1; `DE-2` `transitional` regime and 7 McKee SPI classes; `QU-4` dedicated simulation module; `FR-WE-21` no zero-filling on missing precipitation), the corresponding Change Request (`DC-WE-01` to `DC-WE-05`) is currently `not_opened` and `not_applied` in `EXIGENCE.md`/`USE-CASE.md`; it must be formally opened, approved, and applied in normative documents **before the affected implementation lot starts** (Section 19.1).
 
 ---
 
@@ -32,7 +32,7 @@
 | `D6` | `D6-C` (Open-Meteo default, CHIRPS v3.0 explicit behind `extra="geo"`, SoilGrids outside `geo`) | `ADR-0010` (maintainer `Accepted`; agronomist follow-up before T4); `pyproject.toml` updated post-T1 |
 | `DE-1` | `DE-1-A` (full unsimplified UN SALB / HDX `cod-ab-ben` ADM0 polygon compiled in pure-Python constant module `_benin_boundary.py`, `CRS84`, pure-Python `covers`, `0` deg buffer, zero `shapely`, zero constructor file I/O; later `kadi.processing.check_coordinates` alignment planned) | Maintainer approved (geomatician follow-up optional); satisfies `FR-WE-02` & `FR-WE-70`; requires `DC-WE-01` on `EXIGENCE.md` §1 line 24 |
 | `DE-2` | `DE-2A-2` (`transitional` regime for `centre`), Sivakumar + progressive cumulative Walter-Anyadike + `cessation >= onset` + `reliable >= 30y`, `DE-2C-3` (7 McKee SPI classes using `very_wet`), `DE-2D-1` (WMO-No. 1090 calendar-month SPI), GDD no-cap default + `t_upper` | Maintainer approved (agronomist/climatologist follow-up before T5/T7); requires `DC-WE-02` (`FR-WE-03`, `FR-WE-31`) and `DC-WE-03` (`FR-WE-62`); new WMO SPI-3 oracle |
-| `DE-6` | `DE-6-A` (provisional `experimental=True, calibrated=False`, `J+1..J+7`, unified `0.1 mm` rain-event threshold aligned between Open-Meteo `precipitation_probability_max` and pure Markov $p_0 P^k$, provisional horizon-decaying weights, frozen subclass `RainProbResult`) | Maintainer approved provisional (empirical calibration & climatologist sign-off open); satisfies `FR-WE-66`, `FR-WE-67`, `FR-MA-39` |
+| `DE-6` | `DE-6-A` (experimental rain-risk score in `[0, 1]`, `experimental=True, calibrated=False, event_aligned=False`, `J+1..J+7`, combining Open-Meteo max-hourly `precipitation_probability_max` (`> 0.1 mm`) with pure daily-sum Markov $p_0 P^k$ (`>= min_mm`, default `1.0 mm`) via provisional horizon-decaying weights, frozen subclass `RainProbResult`) | Maintainer approved experimental score (empirical calibration, daily ensemble alignment, and climatologist sign-off open); satisfies `FR-WE-66`, `FR-WE-67`, `FR-MA-39` |
 | `QU-1` | `QU-1-A` (CSV and JSON only in v2.0.0 via `LocalityReport` + `kadi.io.write`; HTML/PDF deferred) | Maintainer approved (field advisor follow-up post-v2.0.0); satisfies `FR-X-01`, `FR-X-05` |
 | `QU-4` | `QU-4-B` (dedicated offline module `kadi.weather.simulation`, no `simulated` argument on production `Weather(...)`) | Maintainer approved (trainer follow-up before T8); requires `DC-WE-04` (`FR-WE-73`, `UC-8`) |
 
@@ -373,8 +373,9 @@ def rain_probability(
     historical_precip_mm: pd.Series,
     *,
     days: int = 1,
-    min_mm: float = 0.1,
-    forecast_prob_threshold_mm: float = 0.1,
+    min_mm: float = 1.0,
+    forecast_event: str = "max_hourly_gt_0.1mm",
+    event_aligned: bool = False,
     forecast_weights: Mapping[int, float] | None = None,
     issue_date: DateInput | None = None,
     issued_at_utc: datetime | None = None,
@@ -458,7 +459,7 @@ class Weather:
         self,
         days: int = 1,
         *,
-        min_mm: float = 0.1,
+        min_mm: float = 1.0,
         forecast_weights: Mapping[int, float] | None = None,
         source: WeatherSourceName = "open-meteo",
     ) -> RainProbResult: ...
@@ -662,7 +663,7 @@ Every weather tabular payload uses a daily `DatetimeIndex` named `"date"` (sorte
 - **Daily continuity (`FR-WE-20`):** `build_daily_series` reindexes onto a complete daily calendar grid `pd.date_range(start, end, freq="D")` with no missing dates and no duplicate dates.
 - **Physical validation (`FR-WE-22`):** Any finite temperature outside `[-5.0, 55.0] degC`, any `temp_min_c > temp_max_c`, any negative `precip_mm`, any `+/-inf`, any `relative_humidity_pct` outside `[0.0, 100.0]`, or any negative `wind_speed_m_s` / `solar_radiation_mj_m2` raises `ValidationError` naming the offending column/argument.
 - **Temperature gap filling (`FR-WE-21`):** Consecutive missing runs of length `1..3` days (`max_gap_days=3`) in `temp_min_c` and `temp_max_c` are filled by linear interpolation between flanking valid observations; runs of `>= 4` consecutive missing days remain `NaN`. `temp_mean_c` is computed as `(temp_min_c + temp_max_c) / 2.0` (`FR-WE-24`) after gap handling.
-- **Precipitation gap policy (`DC-WE-05` on `FR-WE-21`, Option B approved by maintainer):** Missing precipitation values (`NaN`) are **never** filled with `0.0`, regardless of gap length (`1..3` days or `>= 4` days), and are counted in `WeatherSeriesResult.missing_precip_days`. Unpublished CHIRPS dates are strictly excluded and listed in `WeatherSeriesResult.unpublished_dates` (`FR-WE-12`). Because `EXIGENCE.md` (`FR-WE-21`) currently specifies filling `<= 3`-day precipitation gaps with `0.0`, Change Request **`DC-WE-05`** must be approved before lot T3.
+- **Precipitation gap policy (`DC-WE-05` on `FR-WE-21`, Option B orientation approved by maintainer in T1):** Missing precipitation values (`NaN`) are **never** filled with `0.0`, regardless of gap length (`1..3` days or `>= 4` days), and are counted in `WeatherSeriesResult.missing_precip_days`. Unpublished CHIRPS dates are strictly excluded and listed in `WeatherSeriesResult.unpublished_dates` (`FR-WE-12`). Because `EXIGENCE.md` (`FR-WE-21`) currently specifies filling `<= 3`-day precipitation gaps with `0.0`, Change Request **`DC-WE-05`** (`not_opened` / `not_applied` in T1) must be formally opened, approved, and applied in `EXIGENCE.md` before lot T3 starts.
 
 ---
 
@@ -888,37 +889,45 @@ class LocalityReport:
 ```python
 @dataclass(frozen=True, slots=True)
 class DailyRainProb:
-    horizon_days: int        # 1..7 (J+1..J+7)
-    valid_date: date         # issue_date + timedelta(days=horizon_days)
-    prob: float              # Combined probability in [0.0, 1.0]
-    forecast_prob: float | None  # Open-Meteo native prob in [0.0, 1.0], None if missing
-    markov_prob: float           # Pure Markov k-step prob in [0.0, 1.0]
+    horizon_days: int            # 1..7 (J+1..J+7)
+    valid_date: date             # issue_date + timedelta(days=horizon_days)
+    prob: float                  # Experimental rain-risk score in [0.0, 1.0] (calibrated daily prob only when event_aligned and calibrated are True)
+    forecast_prob: float | None  # Forecast input in [0.0, 1.0] (Open-Meteo max-hourly >0.1 mm proxy), None if missing
+    markov_prob: float           # Pure Markov k-step daily-sum prob P(daily_sum >= min_mm) in [0.0, 1.0]
     forecast_weight: float       # Effective weight applied to forecast term
 
 @dataclass(frozen=True, slots=True)
 class RainProbResult(RainProbabilityResult):
     horizons: tuple[DailyRainProb, ...] = ()
-    min_mm: float = 0.1
+    min_mm: float = 1.0
     issued_at_utc: datetime | None = None
-    method: str = "provisional_horizon_weighted_open_meteo_markov"
+    method: str = "experimental_open_meteo_max_hourly_markov_score"
+    forecast_event: str = "max_hourly_gt_0.1mm"
+    markov_event: str = "daily_sum_ge_1.0mm"
+    event_aligned: bool = False
     calibrated: bool = False
     experimental: bool = True
 ```
 
-### 12.2 Algorithm and Guarantees (`DE-6-A`)
+### 12.2 Scientific Semantics, Limitations, and Guarantees (`DE-6-A`)
 
-1. **Harmonized target event (same threshold for forecast and Markov):** Both the forecast probability component and the Markov chain component MUST represent the **exact same precipitation event `precip_mm >= min_mm`**.
-   - With Open-Meteo's native `precipitation_probability_max` (which Open-Meteo defines strictly as measurable precipitation `> 0.1 mm`, `0.1 mm` resolution), the canonical default is **`min_mm = 0.1` mm** for both `OpenMeteo` (`precip_prob_pct / 100.0`) and `markov_transitions(historical_precip_mm, threshold_mm=0.1)`.
-   - **Strict threshold-consistency guard:** On `Weather.rain_probability(..., min_mm=0.1)` backed by Open-Meteo daily `precipitation_probability_max`, passing any `min_mm != 0.1` raises `ValidationError(..., argument="min_mm")` rather than silently blending a `0.1 mm` forecast probability with a different Markov threshold. On the functional API `drought.rain_probability(..., min_mm=0.1, forecast_prob_threshold_mm=0.1)`, callers MUST satisfy `forecast_prob_threshold_mm == min_mm` (otherwise `ValidationError(..., argument="min_mm")`), so higher thresholds (such as `1.0 mm`) are allowed only when the caller provides forecast probabilities defined at that exact threshold.
-   - Note: standalone `markov_transitions(precip_mm, *, threshold_mm=1.0)` retains its agronomic wet-day default of `1.0 mm` when called independently.
-2. **Strict horizons (`days` in `1..7`):** `days < 1` or `days > 7` raises `ValidationError(..., argument="days")`. Horizon `k` corresponds strictly to `issue_date + timedelta(days=k)` (`J+1` = tomorrow, never `J+0` today). `tomorrow` equals `horizons[0].prob`.
-3. **Missing forecast values (`FR-WE-67`):** If a day's forecast probability is `NaN`/non-finite, it is excluded (`forecast_prob=None`) and never inflates risk to `1.0` (that day falls back explicitly to `markov_prob` evaluated at the same `min_mm` threshold with `forecast_weight=0.0`, while keeping `forecast_prob=None` visible in `DailyRainProb`).
-4. **Pure Markov propagation:** Computes transition matrix `P` via `markov_transitions(historical_precip_mm, threshold_mm=min_mm)` (using the exact same `min_mm` threshold as the forecast probability) and propagates pure multi-step probabilities `p_markov(k) = (p_0 @ P**k)[wet]` from the last valid observed day. Never feeds `prob_combined` back into `current_p_wet`. Never uses a silent `0.5/0.5` fallback (`DataError` if historical transitions are insufficient).
-5. **Provisional horizon-decaying weights (`DE-6-A`):**
+1. **Non-equivalence of Open-Meteo max-hourly probability and daily-sum Markov probability:**
+   - Open-Meteo `v1/forecast` daily `precipitation_probability_max` represents $\max_{h \in \{0..23\}} P(\text{rain}_h > 0.1\text{ mm})$, the maximum across the 24 hours of a day of the probability that a **single hour** receives $> 0.1\text{ mm}$.
+   - The Markov chain evaluates the **daily accumulation event** $P\left(\sum_{h=0}^{23} \text{rain}_h \ge \text{min\_mm}\right)$ (default agronomic wet-day threshold `min_mm = 1.0` mm, finite and `> 0.0`, else `ValidationError`).
+   - **Critical probability-theory limitation:** Even if `min_mm` were set to `0.1 mm`, matching the numeric threshold does **not** make the two probabilistic events equivalent: $\max_{h} P(\text{rain}_h > 0.1\text{ mm}) \le P(\bigcup_h \{\text{rain}_h > 0.1\text{ mm}\}) \le P(\sum_h \text{rain}_h \ge 0.1\text{ mm})$, and hourly rain events are temporally correlated across convective storms. Consequently, `v1/forecast` `precipitation_probability_max` cannot be combined with a daily-sum Markov probability as if both referred to the same random event.
+2. **Explicit qualification as an experimental rain-risk score (`event_aligned=False`, `experimental=True`, `calibrated=False`):**
+   - Because `v1/forecast` does not expose full daily ensemble member totals, the default Open-Meteo + Markov combination in `Weather.rain_probability(...)` is explicitly classified as an **experimental bounded rain-risk score in `[0.0, 1.0]`**, **not** a calibrated joint probability over a single event.
+   - `RainProbResult` MUST expose this distinction on every instance: `event_aligned=False`, `forecast_event="max_hourly_gt_0.1mm"`, `markov_event=f"daily_sum_ge_{min_mm:g}mm"`, `experimental=True`, and `calibrated=False`.
+   - `drought.rain_probability(...)` supports `event_aligned=True` **only** when the caller supplies a true daily-sum forecast probability defined over the exact same event `daily_sum >= min_mm` (for example from daily ensemble member totals or a calibrated daily model) with matching `forecast_event`; passing `event_aligned=True` with `forecast_event="max_hourly_gt_0.1mm"` MUST raise `ValidationError(..., argument="event_aligned")`.
+   - `RainProbResult.tomorrow` (`horizons[0].prob`) remains strictly bounded in `[0.0, 1.0]`, satisfying the structural `RainForecast` contract (`FR-MA-39`) while allowing downstream consumers (`kadi.market`) to inspect `experimental`, `calibrated`, and `event_aligned`.
+3. **Strict horizons (`days` in `1..7`):** `days < 1` or `days > 7` raises `ValidationError(..., argument="days")`. Horizon `k` corresponds strictly to `issue_date + timedelta(days=k)` (`J+1` = tomorrow, never `J+0` today).
+4. **Missing forecast values (`FR-WE-67`):** If a day's forecast probability is `NaN`/non-finite, it is excluded (`forecast_prob=None`) and never inflates risk to `1.0` (that day falls back explicitly to `markov_prob` with `forecast_weight=0.0`, while keeping `forecast_prob=None` visible in `DailyRainProb`).
+5. **Pure Markov propagation:** Computes transition matrix `P` via `markov_transitions(historical_precip_mm, threshold_mm=min_mm)` and propagates pure multi-step probabilities `p_markov(k) = (p_0 @ P**k)[wet]` from the last valid observed day. Never feeds the blended score back into `current_p_wet`. Never uses a silent `0.5/0.5` fallback (`DataError` if historical transitions `< 30`).
+6. **Provisional horizon-decaying weights (`DE-6-A`):**
    - `PROVISIONAL_FORECAST_WEIGHTS: Mapping[int, float]` defaults to `w_fc(k) = 0.85 - 0.075 * (k - 1)`:
      `{1: 0.85, 2: 0.775, 3: 0.70, 4: 0.625, 5: 0.55, 6: 0.475, 7: 0.40}`, with `w_markov(k) = 1.0 - w_fc(k)`.
    - Caller may override via `forecast_weights` (validated: keys covering `1..days`, finite values in `[0.0, 1.0]`).
-   - Result always carries `calibrated=False, experimental=True` until calibrated empirically against paired rain-gauge observations and archived `precipitation_probability_max` lead-time forecasts (Section 19; extending to agronomic `1.0 mm` thresholds will require ensemble-member precipitation distributions or calibrated threshold-specific forecasts).
+   - **Path to `event_aligned=True` and `calibrated=True`:** Replacing `v1/forecast` `precipitation_probability_max` with daily accumulation probabilities derived from ensemble members (for example Open-Meteo Ensemble API `P_ens(daily_sum >= min_mm)`), followed by chronological horizon-by-horizon calibration (Brier score, ECE, log-loss) against paired Beninese rain-gauge observations and climatologist sign-off (Section 19.2).
 
 ---
 
@@ -1041,15 +1050,20 @@ Every migrated `kadi.weather` submodule (T2 to T8) must satisfy all mandatory qu
 
 ## 19. Explicitly Deferred Questions, Change Requests, and Open Gates
 
-### 19.1 Change Requests Required From Approved T1 Decisions (Not Applied in T1)
+### 19.1 Change Requests Lifecycle (`DC-WE-01` to `DC-WE-05`)
 
-| CR ID | Target document / requirement | Reason | Linked decision |
-|---|---|---|---|
-| `DC-WE-01` | `EXIGENCE.md` §1 line 24 (`Zone d'étude`) | Replace provisional rectangular bbox text with the full unsimplified UN SALB / HDX Benin ADM0 polygon (`FR-WE-02` already requires rejecting Lome) | `DE-1` (`DE-1-A`) |
-| `DC-WE-02` | `EXIGENCE.md` `FR-WE-03`, `FR-WE-31` | Add `"transitional"` as canonical 3rd rainfall regime for `"centre"` (`7.5 <= lat < 9.0`), using bimodal Walter-Anyadike with `onset_2=None` permitted | `DE-2` (`DE-2A-2`) |
-| `DC-WE-03` | `EXIGENCE.md` `FR-WE-62` | Replace 5-category draft aggregation with the 7 symmetric McKee et al. (1993) SPI categories and exact non-overlapping boundaries | `DE-2` (`DE-2C-3`) |
-| `DC-WE-04` | `EXIGENCE.md` `FR-WE-73`, `USE-CASE.md` `UC-8` | Replace `Weather(..., simulated=True)` with the isolated training/demo module `kadi.weather.simulation.simulated_weather(..., seed=None)` | `QU-4` (`QU-4-B`) |
-| `DC-WE-05` | `EXIGENCE.md` `FR-WE-21` | Remove automatic `0.0` filling on `1..3`-day precipitation gaps; leave all missing precipitation values as `NaN` (keep `<= 3`-day linear interpolation for temperatures only) | T1.7 (`FR-WE-21` Option B) |
+Every Change Request below distinguishes three strictly separate governance stages:
+1. **T1 maintainer direction:** `approved_in_T1` (`2026-12-27`, validates the target design in T1 only);
+2. **Formal Change Request dossier:** `not_opened` (not yet submitted or formally approved as a standalone CR);
+3. **Normative document application (`EXIGENCE.md`, `USE-CASE.md`, `traceability-matrix.csv`):** `not_applied` (must be formally opened, approved, and applied in normative documents **before the start of the affected implementation lot**).
+
+| CR ID | Target document / requirement | Change summary | T1 direction | CR & normative status | Blocking gate (must be applied before start of) |
+|---|---|---|---|---|---|
+| `DC-WE-01` | `EXIGENCE.md` §1 line 24 (`Zone d'étude`) | Replace provisional rectangular bbox text with the full unsimplified UN SALB / HDX Benin ADM0 polygon (`DE-1-A`) | `approved_in_T1` | `not_opened` / `not_applied` | **T2** (`kadi.weather.location`) |
+| `DC-WE-02` | `EXIGENCE.md` `FR-WE-03`, `FR-WE-31` | Add `"transitional"` as canonical 3rd rainfall regime for `"centre"` (`7.5 <= lat < 9.0`), using bimodal Walter-Anyadike with `onset_2=None` permitted (`DE-2A-2`) | `approved_in_T1` | `not_opened` / `not_applied` | **T2** (`location`) and **T5** (`season`) |
+| `DC-WE-03` | `EXIGENCE.md` `FR-WE-62` | Replace 5-category draft aggregation with the 7 symmetric McKee (1993) / WMO-No. 1090 SPI categories (`very_wet`) and exact non-overlapping boundaries (`DE-2C-3`) | `approved_in_T1` | `not_opened` / `not_applied` | **T7** (`drought`) |
+| `DC-WE-04` | `EXIGENCE.md` `FR-WE-73`, `USE-CASE.md` `UC-8` | Replace `Weather(..., simulated=True)` with the isolated training/demo module `kadi.weather.simulation.simulated_weather(..., seed=None)` (`QU-4-B`) | `approved_in_T1` | `not_opened` / `not_applied` | **T8** (`session` / `simulation`) |
+| `DC-WE-05` | `EXIGENCE.md` `FR-WE-21` | Remove automatic `0.0` filling on `1..3`-day precipitation gaps; leave all missing precipitation values as `NaN` (`FR-WE-21` Option B) | `approved_in_T1` | `not_opened` / `not_applied` | **T3** (`series`) |
 
 ### 19.2 Preserved Open Reserves and Deferred Gates
 
@@ -1058,5 +1072,5 @@ Every migrated `kadi.weather` submodule (T2 to T8) must satisfy all mandatory qu
 - **`SPEC-006` (`open`):** Cross-cutting clarifications (`CC-01`, `CC-02`, `FR-DA-30`, `FR-MA-07`) remain explicitly open.
 - **`D7` (`open`):** Price forecasting experimental gate belongs strictly to Phase 5 (`kadi.market`).
 - **`FR-X-07` (cross-module locality/market coherence):** Spans `kadi.weather` and `kadi.market`; `Location` provides validated WGS84 `(lat, lon)` coordinates in Phase 4, while the cross-module distance-coherence check with market coordinates is completed in Phase 5.
-- **`DE-6` calibration (`open` re-examination condition):** `rain_probability` remains flagged `calibrated=False, experimental=True` until a versioned paired dataset (Benin rain-gauge observations + archived daily `precipitation_probability_max` for J+1..J+7 across at least one full monsoon cycle) is evaluated chronologically by horizon (Brier score, ECE, log-loss) and signed off by a climate specialist.
+- **`DE-6` calibration and event alignment (`open` re-examination condition):** `rain_probability` remains flagged `event_aligned=False, calibrated=False, experimental=True` (explicitly qualified as an experimental rain-risk score) until daily-sum forecast probabilities defined over the same `daily_sum >= min_mm` event (for example from daily ensemble member totals) are evaluated chronologically by horizon (Brier score, ECE, log-loss) against paired Beninese rain-gauge observations across at least one full monsoon cycle and signed off by a climate specialist.
 - **External expert reviews (explicitly distinct from maintainer decisions, `pending`):** Maintainer approval of T1 records the governance and architecture decisions for KadiPy 2.0.0, but does **not** substitute for external domain validation. Direct reviews by a Beninese agronomist/climatologist (`DE-2`, `DE-6` calibration, `PARAM-WE-01..04`, CHIRPS v3.0 access mode before T4/T5/T7), geomatician (`DE-1` optional direct IGN Benin export check), field advisor (`QU-1` post-v2.0.0 HTML/PDF need), and trainer (`QU-4` before T8) remain tracked as explicit follow-up conditions in `docs/audit/phase-4/t1-decisions-and-contracts-review.md`.
