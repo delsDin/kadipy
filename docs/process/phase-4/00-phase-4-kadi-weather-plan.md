@@ -159,15 +159,16 @@ Les modules météo ne doivent plus importer `kadi._legacy`, `kadi.exceptions`, 
 
 **Objectif :** établir une baseline reproductible et cartographier les dépendances avant toute modification.
 
-- [ ] Exécuter la suite historique `tests/weather/` dans `.kadi_venv` et relever le nombre exact de tests passés, ignorés et échoués.
-- [ ] Exécuter et archiver la baseline Ruff, Ruff format, mypy, import-linter et couverture de `kadi/weather/`.
-- [ ] Mesurer les performances initiales pour les séries de 10 et 30 ans sur le profil de référence du dépôt.
-- [ ] Inventorier les imports, les consommateurs et les effets de bord dans les sept fichiers météo.
-- [ ] Identifier les méthodes redondantes, alias, attributs mutables et chemins de dépréciation.
-- [ ] Cartographier les usages des clients Open-Meteo, CHIRPS et SoilGrids dans `weather`, `market`, les tests et les exemples.
-- [ ] Vérifier les contrats des composants v2 existants : `Settings`, `CacheStore`, `_http`, `KadiError`, `ProvenanceEntry`, `RainForecast` et `RainProbabilityResult`.
-- [ ] Inventorier les données d'oracle météo et leur provenance. Ne modifier aucun oracle existant de Phase 1 à 3.
-- [ ] Produire `docs/audit/phase-4/t0-weather-initial-audit.md` et une matrice exigence / code / test / oracle / statut.
+- [x] Exécuter la suite historique `tests/weather/` dans `.kadi_venv` et relever le nombre exact de tests passés, ignorés et échoués (`131 passed, 193 warnings in 2,13 s` sur `ec0af4a`).
+- [x] Exécuter et archiver la baseline Ruff (`155` erreurs météo, `83` partagés), Ruff format (`7/7` météo), mypy (actuel `0` sous `ignore_errors` vs strict temporaire `76` météo + `18` legacy), import-linter (`5/5 kept`) et couverture de `kadi/weather/` (`70,69 %` lignes / `68,18 %` combiné).
+- [x] Mesurer les performances initiales pour les séries de 10 et 30 ans sur le profil de référence du dépôt (`water_balance` 10 ans `32,05 ms`, `onset`/`cessation` 30 ans `2,67`-`6,88 ms`, `hurst` 30 ans `229,79 ms`).
+- [x] Inventorier les imports, les consommateurs et les effets de bord dans les sept fichiers météo (`docs/audit/phase-4/weather-dependency-map.md`).
+- [x] Identifier les méthodes redondantes, alias, attributs mutables et chemins de dépréciation (`docs/audit/phase-4/weather-api-inventory.md`, 58 membres dépréciés + 4 `__getattr__`).
+- [x] Cartographier les usages des clients Open-Meteo, CHIRPS et SoilGrids dans `weather`, `market`, les tests et les exemples.
+- [x] Vérifier les contrats des composants v2 existants : `Settings`, `CacheStore`, `_http`, `KadiError`, `ProvenanceEntry`, `RainForecast` et `RainProbabilityResult`.
+- [x] Inventorier les données d'oracle météo et leur provenance sans modifier aucun oracle existant de Phase 1 à 3 (`UC-2` GDD/SPI-3, `UC-3` ET0/bilan, FAO-56 Ex. 18).
+- [x] Produire `docs/audit/phase-4/t0-audit-initial.md` et la matrice exigence / code / test / oracle / statut (`docs/audit/phase-4/weather-requirements-tests-matrix.csv`, `70` exigences).
+- [ ] Revue formelle et approbation du dossier T0 par le mainteneur (en attente ; ne vaut pas acceptation de `D6` ni autorisation des lots fonctionnels).
 
 **Sortie T0 :** baseline archivée, inventaire d'imports, carte des consommateurs, écarts de contrats, risques et liste des décisions requises. Aucune suppression de code pendant T0.
 

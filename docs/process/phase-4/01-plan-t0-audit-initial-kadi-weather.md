@@ -682,7 +682,7 @@ Les livrables proposés sont :
 
 | Livrable | Chemin proposé | Contenu |
 |---|---|---|
-| Plan T0 | `docs/process/phase-4/00-plan-t0-audit-initial.md` | Procédure, commandes, critères d'acceptation et livrables |
+| Plan T0 | `docs/process/phase-4/01-plan-t0-audit-initial-kadi-weather.md` | Procédure, commandes, critères d'acceptation et livrables |
 | Rapport d'audit | `docs/audit/phase-4/t0-audit-initial.md` | Résultats observés, mesures, preuves, écarts et risques |
 | Inventaire de l'API | `docs/audit/phase-4/weather-api-inventory.md` | Classes, fonctions, signatures, aliases, types et exports |
 | Graphe des dépendances | `docs/audit/phase-4/weather-dependency-map.md` ou diagramme Mermaid intégré au rapport | Dépendances internes et externes, consommateurs et points d'injection |
