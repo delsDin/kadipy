@@ -1,16 +1,16 @@
-# Phase 3 — Plan d’implémentation de `kadi.io` et `kadi.processing`
+# Phase 3 - Plan d'implémentation de `kadi.io` et `kadi.processing`
 
 | Champ | Valeur |
 |---|---|
 | Projet | KadiPy 2.0.0 |
 | Dépôt | `delsDin/kadipy` |
 | Branche cible | `refactor/v2.0.0` |
-| Phase | 3 — I/O et préparation des données |
-| Statut du document | Plan proposé — exécution non commencée |
-| Références normatives | `REACTORISATION.md`, `EXIGENCE.md`, `USE-CASE.md`, `DEMARCHE-REFACTORISATION.md`, `CORE-CONTRACTS.md`, ADR-0002, ADR-0003, ADR-0004 et ADR-0006 |
+| Phase | 3 - I/O et préparation des données |
+| Statut du document | Clôturé sous réserves explicites (PR #329 à #347 fusionnées dans `refactor/v2.0.0`, SHA `96bd8a59986be19e837e108417e9b229904e1d4a` ; approbation finale de la PR de clôture en attente) |
+| Références normatives | `REACTORISATION.md`, `EXIGENCE.md`, `USE-CASE.md`, `DEMARCHE-REFACTORISATION.md`, `CORE-CONTRACTS.md`, ADR-0002, ADR-0003, ADR-0004, ADR-0006, ADR-0007, ADR-0008 et ADR-0009 |
 | Environnement de développement | `.kadi_venv` |
 
-> **Règle de pilotage :** ce document planifie la Phase 3. Il ne constate aucune implémentation ni aucun test exécuté dans le cadre de cette phase. Aucun fichier du dépôt n’est modifié par la création de ce plan.
+> **Suivi d'exécution :** ce plan directeur a été exécuté de bout en bout à travers les PR #329 à #347 fusionnées dans `refactor/v2.0.0` (du SHA de départ `dc302a3205ca3ec7ad870a8b695881bd43b1c01c` au SHA de clôture `96bd8a59986be19e837e108417e9b229904e1d4a`). Les sections 1 à 12 conservent le cadrage initial de la phase ; les sections 13 et 16 consignent les preuves vérifiées et les réserves explicitement maintenues ouvertes (`G4`/`DE-3`, `QU-5`, `D6`, `SPEC-006`). Conformément à la décision du mainteneur (Option A), `kadi.processing` reste au statut `in_progress` dans `docs/audit/quality/module-migration-registry.json` tant que la porte `G4`/`DE-3` (`kadi.processing.crops`) reste ouverte.
 
 ---
 
@@ -474,31 +474,31 @@ Au démarrage de T0 :
 6. Ajuster `tests/test_ci_quality_scope.py` et la CI afin que les nouveaux tests et modules soient inclus dans les contrôles ciblés.
 7. Promouvoir `kadi.io` et `kadi.processing` en `quality_validated` uniquement après Ruff, formatage, mypy strict, import-linter, tests et revue réussis. La promotion en `integrated` intervient après UC-1/UC-7/UC-10 et validation globale.
 
-## 13. Critères d’acceptation et de sortie de la Phase 3
+## 13. Critères d'acceptation et de sortie de la Phase 3
 
-La Phase 3 ne peut être déclarée terminée que lorsque tous les critères applicables sont satisfaits :
+La Phase 3 ne peut être déclarée terminée sans réserve que lorsque tous les critères applicables sont satisfaits. État vérifié sur `refactor/v2.0.0` au SHA `96bd8a59986be19e837e108417e9b229904e1d4a` (PR #329 à #347 fusionnées) :
 
-- [ ] Les décisions de conception G1 à G5 nécessaires aux lots livrés sont documentées et acceptées.
-- [ ] Les signatures publiques et contrats de données de `kadi.io` et `kadi.processing` sont documentés.
-- [ ] `kadi.io` n’importe aucun module interne `kadi.*` et respecte les contrats de lecture/écriture/inspection.
-- [ ] Les fonctionnalités CSV, Excel, JSON, NetCDF et API prévues sont testées, y compris les erreurs et dépendances optionnelles.
-- [ ] `write`, `info` et `ping` respectent leurs contrats et `CC-14` est vérifié sur les opérations de fichier concernées.
-- [ ] Les opérations `clean`, `validate`, `normalize`, le référentiel de cultures et `Pipeline` couvrent les exigences `FR-DA-*` applicables.
-- [ ] Les fonctions de traitement ne mutent pas les entrées.
-- [ ] Le cache de pipeline réutilise le socle `kadi.cache` selon l’architecture acceptée ; les invalidations de source sont testées.
-- [ ] UC-1 réussit de bout en bout.
-- [ ] UC-7 réussit, y compris reconstruction du pipeline, cache hit et invalidation.
-- [ ] UC-10 réussit, y compris `info`, `ping` et rapport de qualité.
-- [ ] Chaque exigence de `io` et `processing` dispose d’au moins un test réellement probant portant le marqueur correspondant.
-- [ ] Les écarts aux oracles/références sont examinés et approuvés ; les fichiers gelés de référence n’ont pas été altérés sans demande de changement.
-- [ ] Couverture lignes et branches ≥ 90 % pour `kadi.io` et `kadi.processing` ; couverture globale ≥ 85 %.
-- [ ] Ruff, formatage, mypy strict, import-linter, doctests, tests ciblés et suite générale passent.
-- [ ] Les tests passent sur Python 3.12, 3.13 et 3.14 dans la CI ; les jobs d’intégration requis sont terminés.
-- [ ] Tous les consommateurs de `kadi.kidas` ont été migrés ; `kadi.kidas` est supprimé sans shim v1.x.
-- [ ] Aucun mécanisme de désérialisation `pickle` ne subsiste dans le code de production ; le scan porte sur tous les modules de production.
-- [ ] Les fichiers `kadi/_sources/` non migrés sont soit remplacés, soit explicitement documentés comme dépendances différées des phases 4/5, sans supprimer les composants encore utilisés.
-- [ ] Le registre et le rapport de migration reflètent les statuts réels.
-- [ ] La revue du mainteneur et la revue CI sont terminées ; aucune porte de qualité bloquante n’est ignorée.
+- [x] Les décisions de conception G1 à G5 nécessaires aux lots livrés sont documentées et acceptées (`ADR-0007` G1, `ADR-0008` G2, `ADR-0009` G3, contrats de données G5 ; réserve explicite : `G4`/`DE-3` reste ouvert pour `kadi.processing.crops` et les tables officielles).
+- [x] Les signatures publiques et contrats de données de `kadi.io` et `kadi.processing` sont documentés (`docs/specifications/contracts/io-contracts.md`, `processing-contracts.md`, `dataframe-contracts.md`, PR #330 et #332).
+- [x] `kadi.io` n'importe aucun module interne `kadi.*` (hormis `kadi.errors` conformément à `ADR-0002` et aux 5 contrats `import-linter` vérifiés) et respecte les contrats de lecture/écriture/inspection.
+- [x] Les fonctionnalités CSV, Excel, JSON, NetCDF et API prévues sont testées, y compris les erreurs et dépendances optionnelles (`xls`, `geospatial`).
+- [x] `write`, `info` et `ping` respectent leurs contrats et `CC-14` est vérifié sur les opérations de fichier concernées (dont la normalisation `OSError` de `_resolve_info_target` sur Python 3.12/3.13 livrée en PR #347).
+- [ ] Les opérations `clean`, `validate`, `normalize`, le référentiel de cultures et `Pipeline` couvrent les exigences `FR-DA-*` applicables. *(Partiel sous réserves ouvertes : `clean`, `validate`, `normalize` générique et `Pipeline` sont livrés et vérifiés en CI bloquante ; `kadi.processing.crops` et les référentiels officiels restent différés par `G4`/`DE-3` (`FR-DA-31`, `FR-DA-34`) et `QU-5` (`FR-DA-35`), et `FR-DA-30` reste au statut `à clarifier` (`SPEC-006`).)*
+- [x] Les fonctions de traitement ne mutent pas les entrées (`CC-13` vérifié en tests unitaires, propriétés Hypothesis et intégration hors ligne).
+- [x] Le cache de pipeline réutilise le socle `kadi.cache` selon l'architecture acceptée (`ADR-0008`, `PipelineCachePort` + `CacheStorePipelineAdapter`, zéro `pickle`) ; les invalidations de source et TTL sont testées.
+- [x] UC-1 réussit de bout en bout (`tests/integration/io_processing/v2/test_uc1_price_survey.py`, `test_uc1_uc10_e2e.py`, `tests/integration/processing/test_normalize_uc1.py` ; avec mappings explicites de fixtures tant que `G4`/`DE-3` et `QU-5` restent ouverts).
+- [x] UC-7 réussit, y compris reconstruction du pipeline (`to_dict`/`from_dict`), cache hit, invalidation et protection des secrets (`CC-15`).
+- [x] UC-10 réussit, y compris `info` (streaming CSV sans `pandas.read_csv`), `ping`, score qualité 40/35/25 et rapport de qualité.
+- [x] Chaque exigence de `io` et `processing` dispose d'au moins un test réellement probant portant le marqueur correspondant (59/59 exigences couvertes par des tests avec assertions vérifiées par AST dans `docs/audit/phase-3/requirements-tests-coverage-report.md` : 53 vérifiées en CI bloquante, 5 partielles sous portes ouvertes `D6`/`G4`/`DE-3`/`QU-5`, 1 `à clarifier` `FR-DA-30`).
+- [x] Les écarts aux oracles/références sont examinés et documentés (`docs/audit/phase-3/t12-use-case-validation-report.md`, 8/8 invariants exacts sur l'oracle gelé UC-1, 3 écarts contractuels `ADR-0004` documentés) ; les fichiers gelés `tests/reference/` n'ont pas été altérés.
+- [x] Couverture lignes et branches >= 90 % pour `kadi.io` et `kadi.processing` ; couverture globale >= 85 % (mesuré sur `96bd8a59986be19e837e108417e9b229904e1d4a` sans `xlrd` : `kadi.io` `90,40 %` combiné / `90,82 %` lignes, `kadi.processing` `96,42 %` combiné / `97,26 %` lignes, global `87,23 %` combiné / `88,10 %` lignes).
+- [x] Ruff, formatage, mypy strict (`kadi/io`, `kadi/processing`), import-linter (5/5 contrats), complexité cyclomatique `C901 <= 10` (0 violation), docstrings publiques (100 %), doctests (36/36), tests ciblés et suite générale (`1130 passed, 1 skipped, 4 deselected`) passent sur `96bd8a5`.
+- [x] Les tests passent sur Python 3.12, 3.13 et 3.14 dans la CI ; le job bloquant `offline-integration` (`24 passed`) et `Excel optional extra` réussissent (le job réseau réel `tests/integrations/test_weather_integration.py` reste séparé et non bloquant `continue-on-error: true`).
+- [x] Tous les consommateurs de `kadi.kidas` ont été migrés ; `kadi/kidas/` et `tests/test_kidas/` sont supprimés sans shim v1.x (PR #343, `3f9718c`).
+- [x] Aucun mécanisme de désérialisation `pickle` ne subsiste dans le code de production ; le scan AST (`tests/security/test_deserialization_security.py`, 117 tests sur 167 tests `tests/security`) porte sur l'ensemble de `kadi/`.
+- [x] Les fichiers `kadi/_sources/`, `kadi/_legacy/` et `kadi/exceptions.py` sont explicitement documentés comme dépendances différées des Phases 4 et 5 (T11, PR #343/#344), sans supprimer les composants encore utilisés par `weather` et `market`.
+- [x] Le registre (`docs/audit/quality/module-migration-registry.json`) et le rapport de migration (`docs/audit/quality/module-migration-status.md`) reflètent les statuts réels (`kadi.core` et `kadi.io` : `quality_validated` ; `kadi.processing` maintenu à `in_progress` tant que `G4`/`DE-3` reste ouvert, conformément à la décision Option A du mainteneur ; `kadi/kidas` consigné dans `retired_paths`).
+- [ ] La revue du mainteneur et la revue CI de la PR de clôture documentaire sont terminées et validées (en attente sur `docs/phase3-closure` ; aucune porte de qualité bloquante n'a été ignorée sur les PR #329 à #347).
 
 ## 14. Gestion des écarts et demandes de changement
 
@@ -530,33 +530,34 @@ Si un test révèle un défaut par rapport à un contrat accepté, corriger le d
 
 Les exemples et notebooks ne font pas partie des livrables de cette phase ; ils seront reconstruits pendant la Phase 6.
 
-## 16. Rapport de clôture — à compléter après exécution
+## 16. Rapport de clôture - complété après exécution sur `96bd8a5`
 
-**Statut :** Non commencé.
+**Statut :** Clôturé sous réserves explicites (`G4`/`DE-3`, `QU-5`, `D6`, `SPEC-006`), en attente d'approbation mainteneur et fusion de la PR de clôture documentaire (`docs/phase3-closure`).
 
 | Élément | Résultat / preuve |
 |---|---|
-| SHA de départ de `refactor/v2.0.0` | À renseigner |
-| PR de la Phase 3 | À renseigner |
-| Décisions G1 à G5 | À renseigner |
-| `kadi.io` — CSV / Excel / JSON / NetCDF / API | À renseigner |
-| `write`, `info`, `ping` | À renseigner |
-| `kadi.processing` — clean / validate / normalize / crops / pipeline | À renseigner |
-| Tests unitaires et de propriétés | À renseigner |
-| UC-1 | À renseigner |
-| UC-7 | À renseigner |
-| UC-10 | À renseigner |
-| Comparaison aux références/oracles | À renseigner |
-| Ruff / format / mypy strict / import-linter | À renseigner |
-| Couverture `kadi.io` et `kadi.processing` | À renseigner |
-| Couverture globale | À renseigner |
-| Scan global de désérialisation | À renseigner |
-| Matrice Python et CI | À renseigner |
-| Statut final du registre de migration | À renseigner |
-| Réserves restantes et DC associées | À renseigner |
-| Approbation du mainteneur | À renseigner |
+| SHA de départ de `refactor/v2.0.0` | `dc302a3205ca3ec7ad870a8b695881bd43b1c01c` (`dc302a3`, clôture Phase 2, PR #328) |
+| SHA de clôture Phase 3 (`refactor/v2.0.0`) | `96bd8a59986be19e837e108417e9b229904e1d4a` (`96bd8a5`, fusion PR #347) |
+| PR de la Phase 3 (19 PR fusionnées dans `refactor/v2.0.0`) | `#329` (`40e18f5`, T0 audit initial), `#330` (`34017a0`) et `#332` (`313d992`, T1 contrats & ADR-0007 à ADR-0009), `#331` (`863a9a3`, T2 CSV), `#333` (`a30d761`, T3 Excel), `#334` (`6722af2`, T4 JSON), `#335` (`061cfc3`, T5 NetCDF), `#336` (`44e9fb3`) et `#337` (`ce5ae50`, T6 API & dispatch), `#338` (`983974d`, T7 clean), `#339` (`98d94f8`, T8 validate), `#340` (`f30bbcd`, T9 normalize), `#341` (`d2e3005`, T10 pipeline & adaptateur cache), `#342` (`ab6637f`, synchro plans T0-T10), `#343` (`3f9718c`) et `#344` (`1ce1e95`, T11 retrait `kadi.kidas` & scan AST global), `#345` (`6279dce`, T12 validation UC-1/UC-7/UC-10 & CI `offline-integration`), `#346` (`f2cb351`, audit 09 matrice/couverture), `#347` (`96bd8a5`, normalisation `OSError` `_resolve_info_target` & +3 tests `info()` portant `kadi.io` >= `90,00 %`) |
+| Décisions G1 à G5 | `G1` (`ADR-0007` Accepted : découplage `kadi.io` / `kadi._http` par Protocols `HttpRequester` / `HttpResponseLike`) ; `G2` (`ADR-0008` Accepted : `PipelineCachePort` + `CacheStorePipelineAdapter` Arrow IPC / JSON `orient="table"`, zéro `pickle`) ; `G3` (`ADR-0009` Accepted : imports paresseux `xls`/`geospatial`/NetCDF, renommage `geo` différé à `D6`) ; `G4` (`DE-3` Open : `kadi.processing.crops` et table officielle des contenants différés, `mapping` explicite requis) ; `G5` (contrats `io-contracts.md`, `processing-contracts.md`, `dataframe-contracts.md` approuvés en T1, PR #330/#332) |
+| `kadi.io` - CSV / Excel / JSON / NetCDF / API | Livrés et validés : `kadi/io/csv.py`, `excel.py`, `json.py`, `netcdf.py`, `api.py` (28/29 exigences `FR-IO-*` vérifiées en CI bloquante ; `FR-IO-30` partielle sous porte `D6` / `UC-9`) |
+| `write`, `info`, `ping` | Livrés dans `kadi/io/__init__.py` (`FR-IO-50` à `FR-IO-52`, `CC-14`, streaming CSV sans `pandas.read_csv`, normalisation `OSError` Python 3.12/3.13/3.14 vérifiée en PR #347) |
+| `kadi.processing` - clean / validate / normalize / crops / pipeline | Livrés et validés : `kadi/processing/clean.py`, `validate.py`, `normalize.py`, `pipeline.py` + `CacheStorePipelineAdapter` (25/30 `FR-DA-*` vérifiées en CI bloquante, 4 partielles sous portes ouvertes `G4`/`DE-3`/`QU-5`/`D6`, 1 `à clarifier` `FR-DA-30` ; `crops.py` explicitement différé tant que `G4`/`DE-3` reste ouvert) |
+| Tests unitaires, de propriétés et doctests | Suite hors ligne complète sur `96bd8a5` : `1130 passed, 1 skipped, 4 deselected` (`tests/unit/io`, `tests/unit/processing`, `tests/property/io`, `tests/property/processing`, socle et suites existantes) ; doctests `kadi/io` + `kadi/processing` : `36 passed` (`14` io, `22` processing) |
+| UC-1 | Validé en CI bloquante (`tests/integration/io_processing/v2/test_uc1_price_survey.py`, `test_uc1_uc10_e2e.py`, `tests/integration/processing/test_normalize_uc1.py` : CSV/Excel multi-feuilles A1/A2, validation négative A3, erreurs `UC-E1-a..e`, non-mutation `CC-13`, mappings explicites de fixtures) |
+| UC-7 | Validé en CI bloquante (`tests/integration/io_processing/v2/test_uc7_pipeline_cache.py`, `test_uc7_pipeline_cache.py` : round-trip `to_dict`/`from_dict`, schéma `"2.0.0"`, cache froid/chaud, invalidation SHA-256, TTL, isolation feuilles Excel, HTTPS simulé via réel `HttpClient`, zéro fuite `CC-15`, récupération cache corrompu sans `pickle`) |
+| UC-10 | Validé en CI bloquante (`tests/integration/io_processing/v2/test_uc10_file_quality.py`, `test_uc1_uc10_e2e.py`, `tests/integration/processing/test_validate_uc10.py` : `info` streaming CSV, `ping` et court-circuit `A1`, score pondéré 40/35/25, anomalies coordonnées A2/doublons, DataFrame vide, passage `Pipeline`) |
+| Comparaison aux références/oracles | 8/8 invariants exacts sur l'oracle gelé `UC-1` (`price_survey_dirty.csv` vs `price_survey_invariants_oracle.json` : `12435` brutes, `5` doublons, `368` outliers IQR `c_maize`, `12062` nettoyées, `0` null `c_maize`, `4` doublons clé) ; 3 écarts contractuels `ADR-0004` documentés (`docs/audit/phase-3/t12-use-case-validation-report.md`) ; `tests/reference/` strictement intact |
+| Ruff / format / mypy strict / import-linter / complexité / docstrings | Vérifiés sur `96bd8a5` : `ruff check` `0` erreur, `ruff format --check` conforme, `C901 <= 10` `0` violation sur `kadi/io` et `kadi/processing`, `mypy` strict (`11` fichiers) `0` erreur, `lint-imports` `5/5` contrats (`43` fichiers, `85` dépendances), docstrings API publique `100 %`, `uv lock --check` valide (`93` paquets) |
+| Couverture `kadi.io` et `kadi.processing` | Mesurée sur `96bd8a5` sans `xlrd` (`pytest -m "not integration" --cov=kadi --cov-branch`) : `kadi.io` **`90,40 %`** combiné (`90,82 %` lignes ; 1 841 stmts / 169 miss, 774 branches / 58 partielles, seuil >= `90,00 %` atteint) ; `kadi.processing` **`96,42 %`** combiné (`97,26 %` lignes ; 1 897 stmts / 52 miss, 816 branches / 43 partielles, seuil >= `90,00 %` atteint) ; `kadi.core` `91,96 %` combiné (`92,46 %` lignes) |
+| Couverture globale | Mesurée sur `96bd8a5` : **`87,23 %`** combiné (`88,10 %` lignes ; 7 581 stmts / 902 miss, 2 650 branches / 287 partielles sur 43 fichiers, seuil >= `85,00 %` atteint) |
+| Scan global de désérialisation et sécurité | `tests/security` : `167 passed` (dont `117` tests AST globaux `tests/security/test_deserialization_security.py` confirmant `0` usage de `pickle`, `shelve`, `marshal` ou désérialiseur non sûr dans tout `kadi/`) ; `kadi/kidas/` et `tests/test_kidas/` supprimés (PR #343) ; CI `Secrets Scan` (`Gitleaks`) vert |
+| Matrice Python et CI | CI bloquante verte sur PR #345, #346 et #347 (`96bd8a5`) : matrices Python 3.12, 3.13 et 3.14 (`1130 passed, 1 skipped, 4 deselected`), job bloquant `offline-integration` (`24 passed` sous `tests/integration/io_processing/` et `tests/integration/processing/`, sans `continue-on-error`), `Excel optional extra` (`xlrd<2.0`), `Quality` (7/7 jobs) et `Secrets Scan`. Job réseau réel (`tests/integrations/test_weather_integration.py`) conservé séparément et non bloquant (`continue-on-error: true`, sujet CHIRPS suivi en Phase 4 / `D6`) |
+| Statut final du registre de migration | `docs/audit/quality/module-migration-registry.json` et `module-migration-status.md` : `kadi.core` = `quality_validated`, `kadi.io` = `quality_validated`, `kadi.processing` maintenu à `in_progress` tant que `G4`/`DE-3` reste ouvert (décision Option A du mainteneur), `kadi/kidas` retiré (`retired_paths`) |
+| Réserves restantes et portes ouvertes | `G4`/`DE-3` (référentiel officiel `kadi.processing.crops` et poids de contenants, `FR-DA-31`/`FR-DA-34`) ; `QU-5` (gouvernance table marchés, `FR-DA-35`) ; `D6` (CHIRPS et renommage éventuel `geospatial` -> `geo`, porte avant Phase 4 `kadi.weather`) ; `D7` (porte avant Phase 5 `kadi.market`) ; `SPEC-006` (`CC-01`, `CC-02`, `FR-DA-30` `à clarifier`) ; `kadi/_legacy/`, `kadi/_sources/`, `kadi/exceptions.py` préservés pour Phases 4/5 ; `examples/kidas/` différé en Phase 6 ; `tests/reference/` gelé et intact ; `mutmut` non activé en Phase 3 ; traçabilité complète détaillée dans `docs/audit/phase-3/requirements-tests-coverage-report.md` et `docs/audit/specifications/traceability-matrix.csv` |
+| Approbation du mainteneur | PR #329 à #347 approuvées et fusionnées ; approbation finale de clôture documentaire en attente sur la branche `docs/phase3-closure` |
 
-**La Phase 3 ne sera déclarée clôturée qu’après vérification et approbation de l’ensemble des critères de sortie de la section 13.**
+**La Phase 3 est clôturée sous les réserves explicites listées ci-dessus ; la levée des portes `G4`/`DE-3`, `QU-5`, `D6` et `SPEC-006` fera l'objet de décisions dédiées avant promotion finale de `kadi.processing` et démarrage de la Phase 4.**
 
 ---
 
