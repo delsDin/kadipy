@@ -1,10 +1,12 @@
 """Offline deterministic generator for ``kadi/weather/_benin_boundary.py``.
 
 Downloads or reads the official UN SALB / HDX COD-AB Benin ADM0 GeoJSON
-(``ben_admin0.geojson``, CRS84, CC BY 3.0 IGO), validates its topology and
-metadata, and emits compiled pure-Python tuple constants so runtime
-coordinate checks perform zero filesystem I/O and require no ``shapely``
-dependency.
+(``ben_admin0.geojson``, CRS84, CC BY 3.0 IGO), validates its structure,
+metadata, and OGC polygon topology (non-zero area, no self-intersections,
+and hole containment via Shapely/GEOS with a pure-Python fallback), and emits
+compiled pure-Python tuple constants plus a static latitude-strip edge index
+so runtime coordinate checks perform zero filesystem I/O and require no
+``shapely`` dependency.
 
 This script is strictly an offline build/maintenance tool and must never be
 imported from the runtime ``kadi`` package.
@@ -30,9 +32,115 @@ SOURCE_ATTRIBUTION = (
     "UN SALB / FAO GAUL edge-matched via HDX OCHA COD-AB Benin (cod-ab-ben)"
 )
 
+Y_STRIP_COUNT = 256
+_STRIP_PAD = 1e-9
+_AREA_EPS = 1e-18
+_SEGMENT_EPS = 1e-12
+
 type Point2D = tuple[float, float]
 type Ring2D = tuple[Point2D, ...]
 type PolygonParts = tuple[tuple[Ring2D, tuple[Ring2D, ...]], ...]
+type YStripTable = tuple[tuple[int, ...], ...]
+
+
+def _ring_signed_area(ring: Ring2D) -> float:
+    """Return the signed planar area of a closed ring via the shoelace formula."""
+    area2 = 0.0
+    for idx in range(len(ring) - 1):
+        ax, ay = ring[idx]
+        bx, by = ring[idx + 1]
+        area2 += ax * by - bx * ay
+    return 0.5 * area2
+
+
+def _cross2d(o: Point2D, a: Point2D, b: Point2D) -> float:
+    """Return the 2D cross product ``(a - o) x (b - o)``."""
+    return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+
+def _on_segment_bbox(p: Point2D, a: Point2D, b: Point2D) -> bool:
+    """Return ``True`` when collinear point ``p`` lies inside segment ``ab`` bbox."""
+    return min(a[0], b[0]) <= p[0] <= max(a[0], b[0]) and min(a[1], b[1]) <= p[
+        1
+    ] <= max(a[1], b[1])
+
+
+def _segments_intersect(a: Point2D, b: Point2D, c: Point2D, d: Point2D) -> bool:
+    """Return ``True`` when closed segments ``ab`` and ``cd`` intersect."""
+    if (
+        max(a[0], b[0]) < min(c[0], d[0])
+        or max(c[0], d[0]) < min(a[0], b[0])
+        or max(a[1], b[1]) < min(c[1], d[1])
+        or max(c[1], d[1]) < min(a[1], b[1])
+    ):
+        return False
+    d1 = _cross2d(c, d, a)
+    d2 = _cross2d(c, d, b)
+    d3 = _cross2d(a, b, c)
+    d4 = _cross2d(a, b, d)
+    if ((d1 > 0.0) != (d2 > 0.0)) and ((d3 > 0.0) != (d4 > 0.0)):
+        return True
+    return (
+        (d1 == 0.0 and _on_segment_bbox(a, c, d))
+        or (d2 == 0.0 and _on_segment_bbox(b, c, d))
+        or (d3 == 0.0 and _on_segment_bbox(c, a, b))
+        or (d4 == 0.0 and _on_segment_bbox(d, a, b))
+    )
+
+
+def _edges_are_adjacent(idx_a: int, idx_b: int, n_edges: int) -> bool:
+    """Return ``True`` when two edge indices share a ring endpoint."""
+    diff = abs(idx_a - idx_b)
+    return diff <= 1 or diff == n_edges - 1
+
+
+def _find_ring_self_intersection(ring: Ring2D) -> tuple[int, int] | None:
+    """Detect non-adjacent edge intersections in a closed ring via an x-sweep."""
+    n_edges = len(ring) - 1
+    edges = sorted(
+        (
+            min(ring[i][0], ring[i + 1][0]),
+            max(ring[i][0], ring[i + 1][0]),
+            i,
+        )
+        for i in range(n_edges)
+    )
+    for pos_i, (_, max_x_i, idx_i) in enumerate(edges):
+        a, b = ring[idx_i], ring[idx_i + 1]
+        for pos_j in range(pos_i + 1, n_edges):
+            min_x_j, _, idx_j = edges[pos_j]
+            if min_x_j > max_x_i:
+                break
+            if _edges_are_adjacent(idx_i, idx_j, n_edges):
+                continue
+            if _segments_intersect(a, b, ring[idx_j], ring[idx_j + 1]):
+                return (idx_i, idx_j)
+    return None
+
+
+def _point_covered_by_ring(px: float, py: float, ring: Ring2D) -> bool:
+    """Pure-Python ``covers`` check used for fallback hole containment validation."""
+    inside = False
+    for idx in range(len(ring) - 1):
+        ax, ay = ring[idx]
+        bx, by = ring[idx + 1]
+        if (
+            min(ax, bx) - _SEGMENT_EPS <= px <= max(ax, bx) + _SEGMENT_EPS
+            and min(ay, by) - _SEGMENT_EPS <= py <= max(ay, by) + _SEGMENT_EPS
+        ):
+            dx, dy = bx - ax, by - ay
+            len_sq = dx * dx + dy * dy
+            if len_sq == 0.0:
+                if math.hypot(px - ax, py - ay) <= _SEGMENT_EPS:
+                    return True
+            else:
+                cross = dx * (py - ay) - dy * (px - ax)
+                if cross * cross <= _SEGMENT_EPS * _SEGMENT_EPS * len_sq:
+                    return True
+        if (ay > py) != (by > py):
+            if px < ax + (py - ay) * (bx - ax) / (by - ay):
+                inside = not inside
+    return inside
 
 
 def _validate_ring(raw_ring: list[list[float]]) -> Ring2D:
@@ -54,7 +162,85 @@ def _validate_ring(raw_ring: list[list[float]]) -> Ring2D:
         points.append((lon, lat))
     if points[0] != points[-1]:
         points.append(points[0])
-    return tuple(points)
+    ring = tuple(points)
+    if abs(_ring_signed_area(ring)) <= _AREA_EPS:
+        raise ValueError("Linear ring is degenerate (zero enclosed area).")
+    return ring
+
+
+def _validate_topology_shapely(parts: PolygonParts) -> bool:
+    """Validate polygon parts using Shapely/GEOS when installed.
+
+    Returns:
+        ``True`` if Shapely performed validation, ``False`` if Shapely is absent.
+    """
+    try:
+        from shapely.geometry import MultiPolygon, Polygon
+        from shapely.validation import explain_validity
+    except ImportError:
+        return False
+
+    polygons: list[Any] = []
+    for part_idx, (exterior, holes) in enumerate(parts):
+        ext_poly = Polygon(exterior)
+        if not ext_poly.is_valid:
+            reason = explain_validity(ext_poly)
+            raise ValueError(
+                f"Invalid exterior ring topology in part {part_idx}: {reason}"
+            )
+        for hole_idx, hole in enumerate(holes):
+            hole_poly = Polygon(hole)
+            if not hole_poly.is_valid:
+                reason = explain_validity(hole_poly)
+                raise ValueError(
+                    f"Invalid hole {hole_idx} topology in part {part_idx}: {reason}"
+                )
+            if not ext_poly.covers(hole_poly):
+                raise ValueError(
+                    f"Invalid polygon topology in part {part_idx}: "
+                    f"hole {hole_idx} is not contained within exterior ring."
+                )
+        poly = Polygon(exterior, holes)
+        if not poly.is_valid:
+            reason = explain_validity(poly)
+            raise ValueError(f"Invalid polygon topology in part {part_idx}: {reason}")
+        polygons.append(poly)
+
+    geom = MultiPolygon(polygons)
+    if geom.is_empty or not geom.is_valid:
+        reason = explain_validity(geom)
+        raise ValueError(f"Invalid MultiPolygon topology: {reason}")
+    return True
+
+
+def _validate_topology_pure_python(parts: PolygonParts) -> None:
+    """Validate ring simplicity and hole containment without external libraries."""
+    for part_idx, (exterior, holes) in enumerate(parts):
+        ext_hit = _find_ring_self_intersection(exterior)
+        if ext_hit is not None:
+            raise ValueError(
+                f"Invalid exterior ring topology in part {part_idx}: "
+                f"self-intersection between edges {ext_hit[0]} and {ext_hit[1]}."
+            )
+        for hole_idx, hole in enumerate(holes):
+            hole_hit = _find_ring_self_intersection(hole)
+            if hole_hit is not None:
+                raise ValueError(
+                    f"Invalid hole {hole_idx} topology in part {part_idx}: "
+                    f"self-intersection between edges {hole_hit[0]} and {hole_hit[1]}."
+                )
+            if not all(_point_covered_by_ring(px, py, exterior) for px, py in hole):
+                raise ValueError(
+                    f"Invalid polygon topology in part {part_idx}: "
+                    f"hole {hole_idx} lies outside exterior ring."
+                )
+
+
+def _validate_topology(parts: PolygonParts, *, use_shapely: bool = True) -> None:
+    """Validate OGC polygon topology using Shapely/GEOS or the pure-Python fallback."""
+    if use_shapely and _validate_topology_shapely(parts):
+        return
+    _validate_topology_pure_python(parts)
 
 
 def _extract_polygon_parts(geometry: dict[str, Any]) -> PolygonParts:
@@ -84,6 +270,32 @@ def _compute_bbox(parts: PolygonParts) -> tuple[float, float, float, float]:
     return (min(lons), min(lats), max(lons), max(lats))
 
 
+def _build_y_strips(
+    ring: Ring2D,
+    *,
+    min_lat: float,
+    max_lat: float,
+    n_strips: int = Y_STRIP_COUNT,
+) -> YStripTable:
+    """Build a static horizontal latitude-strip edge index for ``ring``."""
+    lat_span = max_lat - min_lat
+    if lat_span <= 0.0:
+        raise ValueError(
+            "Polygon bounding box must have strictly positive latitude span."
+        )
+    strips: list[list[int]] = [[] for _ in range(n_strips)]
+    for idx in range(len(ring) - 1):
+        ay = ring[idx][1]
+        by = ring[idx + 1][1]
+        lo = min(ay, by) - _STRIP_PAD
+        hi = max(ay, by) + _STRIP_PAD
+        s0 = max(0, min(n_strips - 1, int((lo - min_lat) / lat_span * n_strips)))
+        s1 = max(0, min(n_strips - 1, int((hi - min_lat) / lat_span * n_strips)))
+        for strip_idx in range(s0, s1 + 1):
+            strips[strip_idx].append(idx)
+    return tuple(tuple(bucket) for bucket in strips)
+
+
 def _format_ring_lines(ring: Ring2D, *, indent: str) -> list[str]:
     """Format a tuple of ``(lon, lat)`` points deterministically for Ruff compliance."""
     lines = [f"{indent}("]
@@ -94,7 +306,29 @@ def _format_ring_lines(ring: Ring2D, *, indent: str) -> list[str]:
     return lines
 
 
-def render_boundary_module(geojson_bytes: bytes) -> str:
+def _format_strip_table_lines(table: YStripTable, *, indent: str) -> list[str]:
+    """Format a static Y-strip edge-index tuple deterministically."""
+    lines = [f"{indent}("]
+    inner = indent + "    "
+    chunk_indent = inner + "    "
+    for bucket in table:
+        if not bucket:
+            lines.append(f"{inner}(),")
+            continue
+        lines.append(f"{inner}(")
+        for offset in range(0, len(bucket), 12):
+            chunk = ", ".join(str(idx) for idx in bucket[offset : offset + 12])
+            lines.append(f"{chunk_indent}{chunk},")
+        lines.append(f"{inner}),")
+    lines.append(f"{indent}),")
+    return lines
+
+
+def render_boundary_module(
+    geojson_bytes: bytes,
+    *,
+    use_shapely: bool = True,
+) -> str:
     """Render deterministic Python source for ``kadi/weather/_benin_boundary.py``."""
     source_sha256 = hashlib.sha256(geojson_bytes).hexdigest()
     payload = json.loads(geojson_bytes.decode("utf-8"))
@@ -119,7 +353,12 @@ def render_boundary_module(geojson_bytes: bytes) -> str:
         raise ValueError(f"Expected adm0_pcode='BEN', got {props.get('adm0_pcode')!r}.")
 
     parts = _extract_polygon_parts(feature["geometry"])
+    _validate_topology(parts, use_shapely=use_shapely)
     bbox = _compute_bbox(parts)
+    y_strip_tables = tuple(
+        _build_y_strips(exterior, min_lat=bbox[1], max_lat=bbox[3])
+        for exterior, _ in parts
+    )
     vertex_count = sum(
         len(exterior) + sum(len(hole) for hole in holes) for exterior, holes in parts
     )
@@ -180,6 +419,13 @@ def render_boundary_module(geojson_bytes: bytes) -> str:
             for hole in holes:
                 lines.extend(_format_ring_lines(hole, indent="        "))
             lines.append("    ),")
+    lines.append(")")
+    lines.append("")
+    lines.append(
+        "BENIN_ADM0_Y_STRIPS: Final[tuple[tuple[tuple[int, ...], ...], ...]] = ("
+    )
+    for table in y_strip_tables:
+        lines.extend(_format_strip_table_lines(table, indent="    "))
     lines.append(")")
     lines.append("")
     return "\n".join(lines)

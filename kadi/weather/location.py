@@ -19,6 +19,7 @@ from kadi.weather._benin_boundary import (
     BENIN_ADM0_BBOX,
     BENIN_ADM0_HOLES,
     BENIN_ADM0_RINGS,
+    BENIN_ADM0_Y_STRIPS,
 )
 
 __all__ = [
@@ -87,17 +88,25 @@ def _point_on_segment(
     return (cross * cross) <= (_SEGMENT_EPS * _SEGMENT_EPS * seg_len_sq)
 
 
-def _classify_point_in_ring(px: float, py: float, ring: _Ring2D) -> int:
-    """Classify a point relative to a closed linear ring.
+def _classify_point_against_edges(
+    px: float,
+    py: float,
+    ring: _Ring2D,
+    edge_indices: range | tuple[int, ...],
+) -> int:
+    """Classify a point against selected edges of a closed linear ring.
 
     Returns:
         ``0`` if strictly outside, ``1`` if on the boundary, ``2`` if strictly inside.
     """
     inside = False
-    n_vertices = len(ring)
-    for idx in range(n_vertices - 1):
+    py_lo = py - _SEGMENT_EPS
+    py_hi = py + _SEGMENT_EPS
+    for idx in edge_indices:
         ax, ay = ring[idx]
         bx, by = ring[idx + 1]
+        if (ay < py_lo and by < py_lo) or (ay > py_hi and by > py_hi):
+            continue
         if _point_on_segment(px, py, ax, ay, bx, by):
             return 1
         if (ay > py) != (by > py):
@@ -107,14 +116,29 @@ def _classify_point_in_ring(px: float, py: float, ring: _Ring2D) -> int:
     return 2 if inside else 0
 
 
+def _classify_point_in_ring(px: float, py: float, ring: _Ring2D) -> int:
+    """Classify a point relative to a closed linear ring.
+
+    Returns:
+        ``0`` if strictly outside, ``1`` if on the boundary, ``2`` if strictly inside.
+    """
+    return _classify_point_against_edges(px, py, ring, range(len(ring) - 1))
+
+
 def _polygon_covers_point(
     lon: float,
     lat: float,
     exterior: _Ring2D,
     holes: tuple[_Ring2D, ...],
+    *,
+    edge_indices: tuple[int, ...] | None = None,
 ) -> bool:
     """Return ``True`` when a single polygon part covers ``(lon, lat)``."""
-    ext_state = _classify_point_in_ring(lon, lat, exterior)
+    ext_state = (
+        _classify_point_against_edges(lon, lat, exterior, edge_indices)
+        if edge_indices is not None
+        else _classify_point_in_ring(lon, lat, exterior)
+    )
     if ext_state == 0:
         return False
     if ext_state == 1:
@@ -127,10 +151,19 @@ def _is_within_benin_adm0(lon: float, lat: float) -> bool:
     min_lon, min_lat, max_lon, max_lat = BENIN_ADM0_BBOX
     if lon < min_lon or lon > max_lon or lat < min_lat or lat > max_lat:
         return False
-    return any(
-        _polygon_covers_point(lon, lat, exterior, holes)
-        for exterior, holes in zip(BENIN_ADM0_RINGS, BENIN_ADM0_HOLES, strict=True)
-    )
+    lat_span = max_lat - min_lat
+    for exterior, holes, y_strips in zip(
+        BENIN_ADM0_RINGS, BENIN_ADM0_HOLES, BENIN_ADM0_Y_STRIPS, strict=True
+    ):
+        strip_idx = min(
+            int((lat - min_lat) / lat_span * len(y_strips)),
+            len(y_strips) - 1,
+        )
+        if _polygon_covers_point(
+            lon, lat, exterior, holes, edge_indices=y_strips[strip_idx]
+        ):
+            return True
+    return False
 
 
 def _classify_zone_and_regime(lat: float) -> tuple[AgroclimaticZone, RainfallRegime]:

@@ -37,6 +37,7 @@ from kadi.weather._benin_boundary import (
     BENIN_ADM0_BBOX,
     BENIN_ADM0_HOLES,
     BENIN_ADM0_RINGS,
+    BENIN_ADM0_Y_STRIPS,
     CRS,
     DATASET_URL,
     LICENSE,
@@ -50,6 +51,7 @@ from kadi.weather._benin_boundary import (
     VERTEX_COUNT,
 )
 from kadi.weather.location import (
+    _classify_point_in_ring,
     _is_within_benin_adm0,
     _point_on_segment,
     _polygon_covers_point,
@@ -260,12 +262,16 @@ def test_benin_boundary_parity_with_shapely_when_available() -> None:
 
     rng = random.Random(20261227)
     min_lon, min_lat, max_lon, max_lat = BENIN_ADM0_BBOX
+    assert len(BENIN_ADM0_Y_STRIPS) == len(BENIN_ADM0_RINGS)
+    assert len(BENIN_ADM0_Y_STRIPS[0]) == 256
     for _ in range(200):
         lon = rng.uniform(min_lon - 0.1, max_lon + 0.1)
         lat = rng.uniform(min_lat - 0.1, max_lat + 0.1)
-        assert _is_within_benin_adm0(lon, lat) == bool(
-            polygon.covers(shapely_geom.Point(lon, lat))
-        )
+        indexed = _is_within_benin_adm0(lon, lat)
+        assert indexed == bool(polygon.covers(shapely_geom.Point(lon, lat)))
+        if min_lon <= lon <= max_lon and min_lat <= lat <= max_lat:
+            full_scan = _classify_point_in_ring(lon, lat, BENIN_ADM0_RINGS[0]) > 0
+            assert indexed == full_scan
 
 
 @pytest.mark.unit
@@ -520,6 +526,45 @@ def test_boundary_generator_is_deterministic_and_validates_inputs() -> None:
     bad_pcode["features"][0]["properties"]["adm0_pcode"] = "TGO"
     with pytest.raises(ValueError, match="adm0_pcode"):
         gen.render_boundary_module(json.dumps(bad_pcode).encode("utf-8"))
+
+    # Valid polygon with interior hole succeeds under both Shapely and pure-Python checks.
+    valid_with_hole = json.loads(raw)
+    valid_with_hole["features"][0]["geometry"]["coordinates"].append(
+        [[1.2, 7.2], [1.8, 7.2], [1.8, 7.8], [1.2, 7.8], [1.2, 7.2]]
+    )
+    valid_hole_bytes = json.dumps(valid_with_hole).encode("utf-8")
+    assert gen.render_boundary_module(
+        valid_hole_bytes, use_shapely=True
+    ) == gen.render_boundary_module(valid_hole_bytes, use_shapely=False)
+    assert "BENIN_ADM0_Y_STRIPS" in out1
+
+    # Asymmetric self-intersecting bowtie (non-zero signed area) must fail topology check.
+    bowtie = json.loads(raw)
+    bowtie["features"][0]["geometry"]["coordinates"] = [
+        [[1.0, 7.0], [2.5, 8.0], [2.5, 7.0], [1.0, 7.5], [1.0, 7.0]]
+    ]
+    bowtie_bytes = json.dumps(bowtie).encode("utf-8")
+    for use_shapely in (True, False):
+        with pytest.raises(ValueError, match="(?i)self-intersection|topology"):
+            gen.render_boundary_module(bowtie_bytes, use_shapely=use_shapely)
+
+    # Degenerate zero-area collinear ring must be rejected.
+    collinear = json.loads(raw)
+    collinear["features"][0]["geometry"]["coordinates"] = [
+        [[1.0, 7.0], [1.5, 7.0], [2.0, 7.0], [1.0, 7.0]]
+    ]
+    with pytest.raises(ValueError, match="degenerate"):
+        gen.render_boundary_module(json.dumps(collinear).encode("utf-8"))
+
+    # Hole placed outside exterior ring must be rejected by both validators.
+    hole_outside = json.loads(raw)
+    hole_outside["features"][0]["geometry"]["coordinates"].append(
+        [[3.0, 9.0], [3.5, 9.0], [3.5, 9.5], [3.0, 9.5], [3.0, 9.0]]
+    )
+    hole_outside_bytes = json.dumps(hole_outside).encode("utf-8")
+    for use_shapely in (True, False):
+        with pytest.raises(ValueError, match="(?i)hole|topology"):
+            gen.render_boundary_module(hole_outside_bytes, use_shapely=use_shapely)
 
 
 @pytest.mark.unit
