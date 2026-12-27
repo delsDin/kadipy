@@ -2,9 +2,9 @@
 
 Importing ``kadi.weather`` performs zero filesystem, environment, or network I/O
 and loads neither legacy modules nor optional ``geo`` dependencies (``CC-07``).
-Unmigrated v1.2.2 domain classes (including the ``Weather`` facade scheduled
-for lot T8) remain lazily resolvable via static local imports until their
-scheduled Phase 4 lots (T3 to T8).
+Unmigrated v1.2.2 domain classes remain lazily resolvable via static local
+imports until their scheduled Phase 4 lots (T3 to T8); ``WeatherSession`` has
+been removed per ``ADR-0004``.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from kadi.weather.providers import (
     WeatherProvider,
     WeatherSourceName,
 )
+from kadi.weather.session import Weather
 
 __all__ = [
     "AgroclimaticZone",
@@ -27,12 +28,12 @@ __all__ = [
     "RainfallRegime",
     "SoilClass",
     "SoilProvider",
+    "Weather",
     "WeatherProvider",
     "WeatherSourceName",
 ]
 
 _DEPRECATED_LEGACY_MAP: dict[str, str] = {
-    "WeatherSession": "Weather",
     "WeatherData": "WeatherLoader",
     "RiskIndicators": "Risk",
 }
@@ -40,10 +41,6 @@ _DEPRECATED_LEGACY_MAP: dict[str, str] = {
 
 def _resolve_legacy_class(name: str) -> object | None:
     """Resolve an unmigrated Phase 4 legacy class via static lazy import."""
-    if name == "Weather":
-        from kadi.weather.session import Weather
-
-        return Weather
     if name == "WeatherLoader":
         from kadi.weather.data import WeatherLoader
 

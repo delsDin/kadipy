@@ -1,9 +1,8 @@
-"""Unit tests for ``kadi.weather.location`` and T2 provider protocol contracts.
+"""Unit tests for ``kadi.weather.location`` and ``Weather`` T2 initialization.
 
-Covers ``FR-WE-01``, ``FR-WE-02``, ``FR-WE-03``, ``FR-WE-04``, ``CC-07``,
+Covers ``FR-WE-01``, ``FR-WE-02``, ``FR-WE-03``, ``FR-WE-04``, ``FR-WE-70``,
 ``ADR-0004``, ``ADR-0010``, ``CR-0001`` (``DC-WE-01``), ``CR-0002`` (``DC-WE-02``),
 and independent scientific/geometric oracles ``OR-WE-01`` and ``OR-WE-02``.
-The ``Weather`` facade migration (``kadi/weather/session.py``) is scheduled for T8.
 """
 
 from __future__ import annotations
@@ -13,12 +12,15 @@ import importlib
 import json
 import math
 import random
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
 
+import kadi
 import kadi.weather
+import kadi.weather.session
+from kadi.config import Settings
 from kadi.errors import ValidationError
 from kadi.weather import (
     AgroclimaticZone,
@@ -27,6 +29,7 @@ from kadi.weather import (
     RainfallRegime,
     SoilClass,
     SoilProvider,
+    Weather,
     WeatherProvider,
     WeatherSourceName,
 )
@@ -329,8 +332,9 @@ def test_location_is_frozen_and_slotted() -> None:
 
 @pytest.mark.unit
 @pytest.mark.requirement("FR-WE-01")
-def test_legacy_v1_location_aliases_are_removed() -> None:
-    """Legacy Location v1 aliases and methods are removed per ADR-0004."""
+@pytest.mark.requirement("FR-WE-70")
+def test_legacy_v1_location_and_weather_session_aliases_are_removed() -> None:
+    """Legacy Location aliases/methods and WeatherSession are removed per ADR-0004."""
     with pytest.raises(TypeError):
         Location(latitude=6.5, longitude=2.0)  # type: ignore[call-arg]
 
@@ -346,11 +350,29 @@ def test_legacy_v1_location_aliases_are_removed() -> None:
     ):
         assert not hasattr(loc, removed)
 
+    removed_alias = "WeatherSession"
+    for module in (kadi, kadi.weather, kadi.weather.session):
+        assert not hasattr(module, removed_alias)
+        with pytest.raises(AttributeError):
+            getattr(module, removed_alias)
+
+    with pytest.raises(TypeError):
+        Weather(latitude=9.3372, longitude=2.6303)  # type: ignore[call-arg]
+
+    with pytest.raises(TypeError):
+        Weather(lat=9.3372, lon=2.6303, cache_dir="/tmp/x")  # type: ignore[call-arg]
+
+    with pytest.raises(TypeError):
+        Weather(lat=9.3372, lon=2.6303, simulated=True)  # type: ignore[call-arg]
+
 
 @pytest.mark.unit
-@pytest.mark.requirement("ADR-0010")
-def test_provider_protocols_accept_conforming_implementations() -> None:
-    """Lightweight T2 provider protocols validate conforming stubs without I/O."""
+@pytest.mark.requirement("FR-WE-70")
+@pytest.mark.use_case("UC-2")
+def test_weather_constructor_stores_injected_dependencies_without_calling_them(
+    tmp_path: Path,
+) -> None:
+    """Weather stores explicit dependencies lazily and defaults to open-meteo (ADR-0010)."""
     calls: list[str] = []
 
     class _SpyHistoryProvider:
@@ -392,14 +414,59 @@ def test_provider_protocols_accept_conforming_implementations() -> None:
             calls.append("soil")
             return ("ferruginous", object())
 
+    def _spy_clock() -> datetime:
+        calls.append("clock")
+        return datetime(2026, 12, 27, tzinfo=UTC)
+
     history_prov = _SpyHistoryProvider()
     forecast_prov = _SpyForecastProvider()
     soil_prov = _SpySoilProvider()
+    settings = Settings(
+        cache_dir=tmp_path,
+        cache_db_path=tmp_path / "cache.db",
+        http_timeout_s=15.0,
+    )
 
     assert isinstance(history_prov, WeatherProvider)
     assert isinstance(forecast_prov, ForecastProvider)
     assert isinstance(soil_prov, SoilProvider)
+
+    weather = Weather(
+        lat=9.3372,
+        lon=2.6303,
+        name="Parakou",
+        settings=settings,
+        cache=None,
+        http_client=None,
+        history_provider=history_prov,
+        forecast_provider=forecast_prov,
+        soil_provider=soil_prov,
+        clock=_spy_clock,
+    )
+
     assert calls == []
+    assert weather.location == Location(lat=9.3372, lon=2.6303, name="Parakou")
+    assert weather.default_source == "open-meteo"
+    assert weather.cache is None
+    assert weather._resolve_settings() is settings
+    assert calls == []
+
+    with pytest.raises(AttributeError):
+        weather.location = Location(lat=6.3654, lon=2.4183)  # type: ignore[misc]
+
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        settings.http_timeout_s = 99.0  # type: ignore[misc]
+
+    lazy_weather = Weather(lat=6.3654, lon=2.4183, name="Cotonou")
+    assert lazy_weather._settings is None
+    resolved_first = lazy_weather._resolve_settings()
+    resolved_second = lazy_weather._resolve_settings()
+    assert isinstance(resolved_first, Settings)
+    assert resolved_second is resolved_first
+    # Resolving defaults on a second instance must never mutate the first instance.
+    assert weather._resolve_settings() is settings
+    assert weather.location == Location(lat=9.3372, lon=2.6303, name="Parakou")
+    assert weather.default_source == "open-meteo"
 
 
 @pytest.mark.unit
@@ -466,6 +533,7 @@ def test_weather_package_exports_and_unknown_attribute_behavior() -> None:
         "RainfallRegime",
         "SoilClass",
         "SoilProvider",
+        "Weather",
         "WeatherProvider",
         "WeatherSourceName",
     ]

@@ -213,16 +213,14 @@ def test_removed_io_deprecated_aliases_raise_attribute_error() -> None:
 
 
 def test_deprecated_aliases_warning() -> None:
-    """Phase 4/5 transitional Weather/Market aliases still emit DeprecationWarning."""
-    deprecated_mapping = [
-        ("WeatherSession", kadi.Weather),
-        ("MarketSession", kadi.Market),
-    ]
+    """Phase 5 transitional Market alias emits DeprecationWarning; WeatherSession is removed."""
+    removed_alias = "WeatherSession"
+    with pytest.raises(AttributeError):
+        getattr(kadi, removed_alias)
 
-    for old_name, expected_cls in deprecated_mapping:
-        with pytest.deprecated_call():
-            cls = getattr(kadi, old_name)
-            assert cls is expected_cls
+    with pytest.deprecated_call():
+        cls = kadi.MarketSession
+        assert cls is kadi.Market
 
 
 def test_invalid_attribute_error() -> None:

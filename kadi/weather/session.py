@@ -1,104 +1,138 @@
-"""
-Module session.py
+"""Weather facade for KadiPy 2.0.0.
 
-Façade principale du module kadi.weather.
-Orchestre les classes Location, WeatherLoader, Phenology, Hydrology et Risk
-pour exposer une API simple, concise et unifiée des fonctions météorologiques.
+Provides the :class:`Weather` entrypoint with zero-I/O initialization
+(``FR-WE-70``, ``CC-07``) and explicit dependency injection for settings, cache,
+HTTP client, weather/forecast/soil providers, and clock. Operational domain
+methods remain transitional until their scheduled Phase 4 migration lots
+(T3 to T8) and lazily load legacy components only when invoked.
 """
+
+from __future__ import annotations
 
 import warnings
-from typing import Optional, Union
+from collections.abc import Callable
+from datetime import datetime
+from typing import TYPE_CHECKING, Optional, Union
 
-import pandas as pd
+from kadi.weather.location import Location
+from kadi.weather.providers import (
+    ForecastProvider,
+    SoilProvider,
+    WeatherProvider,
+    WeatherSourceName,
+)
 
-from kadi._legacy.config import CONFIG
-from .location import Location
-from .data import WeatherLoader
-from .phenology import Phenology
-from .hydrology import Hydrology
-from .risk import Risk
+if TYPE_CHECKING:
+    import pandas as pd
+
+    from kadi._http import HttpClient
+    from kadi.cache import CacheStore
+    from kadi.config import Settings
+    from kadi.weather.data import WeatherLoader
+    from kadi.weather.hydrology import Hydrology
+    from kadi.weather.phenology import Phenology
+    from kadi.weather.risk import Risk
+
+__all__ = ["Weather"]
+
+_DEFAULT_SOURCE: WeatherSourceName = "open-meteo"
+_DEFAULT_FORECAST_DAYS = 7
+_MAX_FORECAST_DAYS = 16
 
 
 class Weather:
-    """
-    Façade météorologique : point d'entrée principal pour l'utilisateur.
+    """Agroclimatic weather facade for a validated Benin locality.
 
-    Orchestre les composants Location, WeatherLoader, Phenology, Hydrology et
-    Risk pour exposer une API simple et unifiée.
-
-    Attributs:
-        location (Location): Localisation associée à la façade météo.
-        cache (str): Répertoire de cache (conservé pour la compatibilité).
-        loader (WeatherLoader): Gestionnaire de données météorologiques.
-        phenology (Phenology): Composant phénologique (chargé à la demande).
-        hydrology (Hydrology): Composant hydrologique (chargé à la demande).
-        risk (Risk): Composant des indicateurs de risque (chargé à la demande).
+    Constructing :class:`Weather` validates ``(lat, lon)`` against the Benin
+    national ADM0 boundary via :class:`Location` and stores injected
+    dependencies without performing any filesystem, SQLite, environment, or
+    network I/O (``FR-WE-70``, ``CC-07``). No simulation flag is exposed on
+    the production constructor (``QU-4-B``).
     """
 
     def __init__(
         self,
-        lat: float = None,
-        lon: float = None,
-        name: str = None,
-        cache: str = None,
-        latitude: float = None,
-        longitude: float = None,
-        cache_dir: str = None,
-    ):
-        """
-        Initialise une nouvelle façade météo pour une localisation.
+        lat: float,
+        lon: float,
+        name: str | None = None,
+        *,
+        settings: Settings | None = None,
+        cache: CacheStore | None = None,
+        http_client: HttpClient | None = None,
+        history_provider: WeatherProvider | None = None,
+        forecast_provider: ForecastProvider | None = None,
+        soil_provider: SoilProvider | None = None,
+        clock: Callable[[], datetime] | None = None,
+    ) -> None:
+        """Initialize the weather facade without any I/O side effects.
 
         Args:
-            lat (float): Latitude en degrés décimaux.
-            lon (float): Longitude en degrés décimaux.
-            name (str): Nom de la localité (optionnel).
-            cache (str): Répertoire de cache (optionnel).
-            latitude (float): Ancien nom du paramètre lat.
-            longitude (float): Ancien nom du paramètre lon.
-            cache_dir (str): Ancien nom du paramètre cache.
+            lat: Locality latitude in WGS84 decimal degrees.
+            lon: Locality longitude in WGS84 decimal degrees.
+            name: Optional human-readable locality label.
+            settings: Optional immutable :class:`kadi.config.Settings` instance.
+                When ``None``, settings are resolved lazily on the first
+                operational call that requires them.
+            cache: Optional :class:`kadi.cache.CacheStore` instance.
+            http_client: Optional :class:`kadi._http.HttpClient` instance.
+            history_provider: Optional historical weather provider.
+            forecast_provider: Optional short-term forecast provider.
+            soil_provider: Optional soil classification provider.
+            clock: Optional UTC clock callable for deterministic TTL handling.
         """
-        # Prise en charge des anciens noms de paramètres d'initialisation
-        if latitude is not None:
-            warnings.warn(
-                "Le paramètre 'latitude' est obsolète et sera supprimé dans "
-                "KadiPy v2.0. Utilisez 'lat' à la place.",
-                category=DeprecationWarning,
-                stacklevel=2,
-            )
-            lat = latitude
+        self._location = Location(lat=lat, lon=lon, name=name)
+        self._settings: Settings | None = settings
+        self._cache: CacheStore | None = cache
+        self._http_client: HttpClient | None = http_client
+        self._history_provider: WeatherProvider | None = history_provider
+        self._forecast_provider: ForecastProvider | None = forecast_provider
+        self._soil_provider: SoilProvider | None = soil_provider
+        self._clock: Callable[[], datetime] | None = clock
+        self._default_source: WeatherSourceName = _DEFAULT_SOURCE
 
-        if longitude is not None:
-            warnings.warn(
-                "Le paramètre 'longitude' est obsolète et sera supprimé dans "
-                "KadiPy v2.0. Utilisez 'lon' à la place.",
-                category=DeprecationWarning,
-                stacklevel=2,
-            )
-            lon = longitude
+        # Transitional lazy state for unmigrated Phase 4 lots (T3 to T8).
+        # Never instantiated during __init__ (FR-WE-70).
+        self._loader: WeatherLoader | None = None
+        self.phenology: Phenology | None = None
+        self.hydrology: Hydrology | None = None
+        self.risk: Risk | None = None
 
-        if cache_dir is not None:
-            warnings.warn(
-                "Le paramètre 'cache_dir' est obsolète et sera supprimé dans "
-                "KadiPy v2.0. Utilisez 'cache' à la place.",
-                category=DeprecationWarning,
-                stacklevel=2,
-            )
-            cache = cache_dir
+    @property
+    def location(self) -> Location:
+        """Return the validated immutable locality for this weather facade."""
+        return self._location
 
-        if lat is None or lon is None:
-            raise TypeError("Les coordonnées 'lat' et 'lon' sont obligatoires.")
+    @property
+    def cache(self) -> CacheStore | None:
+        """Return the injected cache store without triggering initialization."""
+        return self._cache
 
-        self.location = Location(lat, lon, name)
-        # Conservé pour la compatibilité de signature
-        self.cache = cache
+    @property
+    def default_source(self) -> WeatherSourceName:
+        """Return the default weather data source (``"open-meteo"``, ADR-0010)."""
+        return self._default_source
 
-        # Initialisation du gestionnaire de données
-        self.loader = WeatherLoader(self.location, cache)
+    def _resolve_settings(self) -> Settings:
+        """Return injected settings or load defaults lazily on operational use."""
+        if self._settings is None:
+            from kadi.config import load as load_settings
 
-        # Composants métiers (initialisés à la demande)
-        self.phenology: Optional[Phenology] = None
-        self.hydrology: Optional[Hydrology] = None
-        self.risk: Optional[Risk] = None
+            self._settings = load_settings()
+        return self._settings
+
+    @property
+    def loader(self) -> WeatherLoader:
+        """Lazily initialize the legacy ``WeatherLoader`` for unmigrated methods."""
+        if self._loader is None:
+            from kadi.weather.data import WeatherLoader
+
+            self._loader = WeatherLoader(self._location)
+        return self._loader
+
+    @loader.setter
+    def loader(self, value: WeatherLoader) -> None:
+        """Allow legacy tests to inject a transitional ``WeatherLoader``."""
+        self._loader = value
 
     def _load_data(
         self,
@@ -147,6 +181,8 @@ class Weather:
                 'hydrology' ou 'risk'.
         """
         if component == "phenology" and self.phenology is None:
+            from kadi.weather.phenology import Phenology
+
             self._load_data(historical=True)
             hist = self.loader.historical
             self.phenology = Phenology(
@@ -156,6 +192,8 @@ class Weather:
             )
 
         elif component == "hydrology" and self.hydrology is None:
+            from kadi.weather.hydrology import Hydrology
+
             self._load_data(historical=True)
             hist = self.loader.historical
             self.hydrology = Hydrology(
@@ -165,6 +203,8 @@ class Weather:
             )
 
         elif component == "risk" and self.risk is None:
+            from kadi.weather.risk import Risk
+
             self._load_data(forecast=True, historical=True)
             self.risk = Risk(
                 self.location,
@@ -198,12 +238,14 @@ class Weather:
             dict: Dictionnaire des prévisions avec la localisation, les données
                 brutes, la source et l'horodatage de mise à jour.
         """
-        if days is None:
-            days = CONFIG["weather"]["forecast_days_default"]
+        import pandas as pd
 
-        # Plafonnement au maximum autorisé par la configuration
-        if days > CONFIG["weather"]["max_forecast_days"]:
-            days = CONFIG["weather"]["max_forecast_days"]
+        if days is None:
+            days = _DEFAULT_FORECAST_DAYS
+
+        # Cap at the maximum horizon supported by Open-Meteo (FR-WE-11)
+        if days > _MAX_FORECAST_DAYS:
+            days = _MAX_FORECAST_DAYS
 
         df = self.loader.get_forecast(days=days)
         # Invalider le composant de risque pour relire les nouvelles prévisions
@@ -507,108 +549,5 @@ class Weather:
         )
         self._setup()
 
-    # ----------------------------------------------------------------
-    # Attributs et propriétés dépréciés (anciens noms)
-    # ----------------------------------------------------------------
 
-    @property
-    def cache_dir(self) -> Optional[str]:
-        """Ancien nom de ``cache``. Déprécié depuis v1.2.0."""
-        warnings.warn(
-            "Weather.cache_dir est obsolète et sera supprimé dans "
-            "KadiPy v2.0. Utilisez Weather.cache à la place.",
-            category=DeprecationWarning,
-            stacklevel=2,
-        )
-        return self.cache
-
-    @cache_dir.setter
-    def cache_dir(self, value: Optional[str]) -> None:
-        """Ancien setter de ``cache``. Déprécié depuis v1.2.0."""
-        warnings.warn(
-            "Weather.cache_dir est obsolète et sera supprimé dans "
-            "KadiPy v2.0. Utilisez Weather.cache à la place.",
-            category=DeprecationWarning,
-            stacklevel=2,
-        )
-        self.cache = value
-
-    @property
-    def weather_data(self) -> WeatherLoader:
-        """Ancien nom de ``loader``. Déprécié depuis v1.2.0."""
-        warnings.warn(
-            "Weather.weather_data est obsolète et sera supprimé dans "
-            "KadiPy v2.0. Utilisez Weather.loader à la place.",
-            category=DeprecationWarning,
-            stacklevel=2,
-        )
-        return self.loader
-
-    @weather_data.setter
-    def weather_data(self, value: WeatherLoader) -> None:
-        """Ancien setter de ``loader``. Déprécié depuis v1.2.0."""
-        warnings.warn(
-            "Weather.weather_data est obsolète et sera supprimé dans "
-            "KadiPy v2.0. Utilisez Weather.loader à la place.",
-            category=DeprecationWarning,
-            stacklevel=2,
-        )
-        self.loader = value
-
-    @property
-    def risk_indicators(self) -> Optional[Risk]:
-        """Ancien nom de ``risk``. Déprécié depuis v1.2.0."""
-        warnings.warn(
-            "Weather.risk_indicators est obsolète et sera supprimé dans "
-            "KadiPy v2.0. Utilisez Weather.risk à la place.",
-            category=DeprecationWarning,
-            stacklevel=2,
-        )
-        return self.risk
-
-    @risk_indicators.setter
-    def risk_indicators(self, value: Optional[Risk]) -> None:
-        """Ancien setter de ``risk``. Déprécié depuis v1.2.0."""
-        warnings.warn(
-            "Weather.risk_indicators est obsolète et sera supprimé dans "
-            "KadiPy v2.0. Utilisez Weather.risk à la place.",
-            category=DeprecationWarning,
-            stacklevel=2,
-        )
-        self.risk = value
-
-
-# ----------------------------------------------------------------
-# Rétrocompatibilité au niveau du module : WeatherSession -> Weather
-# ----------------------------------------------------------------
-
-_DEPRECATED = {
-    "WeatherSession": ("Weather", Weather),
-}
-
-
-def __getattr__(name: str):
-    """
-    Intercepte les anciens noms exportés depuis ce module.
-
-    Args:
-        name (str): Nom du symbole demandé.
-
-    Returns:
-        object: La cible correspondant au nouveau nom.
-
-    Raises:
-        AttributeError: Si le nom n'est ni courant ni un ancien nom connu.
-    """
-    if name in _DEPRECATED:
-        new_name, target = _DEPRECATED[name]
-        warnings.warn(
-            f"kadi.weather.session.{name} est obsolète et sera supprimé dans "
-            f"KadiPy v2.0. Utilisez {new_name} à la place.",
-            category=DeprecationWarning,
-            stacklevel=2,
-        )
-        return target
-    raise AttributeError(
-        f"Le module 'kadi.weather.session' n'a pas d'attribut '{name}'."
-    )
+# WeatherSession alias removed in Phase 4 T2 per ADR-0004.
