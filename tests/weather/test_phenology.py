@@ -19,7 +19,7 @@ from kadi.exceptions import DataError
 @pytest.fixture
 def nord_setup():
     """Données pour la zone Nord (régime unimodal, Sivakumar)."""
-    location = Location(latitude=9.3041, longitude=2.0890)
+    location = Location(lat=9.3041, lon=2.0890)
     dates = pd.date_range(start='2026-05-01', periods=60)
 
     # Simule une période déclenchante : 25 mm sur les 3 premiers jours,
@@ -39,7 +39,7 @@ def nord_setup():
 @pytest.fixture
 def sud_bimodal_setup():
     """Données pour la zone Sud (régime bimodal, Walter-Anyadike)."""
-    location = Location(latitude=6.5, longitude=2.0)
+    location = Location(lat=6.5, lon=2.0)
     dates = pd.date_range(start='2026-01-01', periods=365)
 
     # Deux saisons de pluies : mars-mai (S1) et sept-oct (S2)

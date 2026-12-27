@@ -19,7 +19,7 @@ from kadi.exceptions import DataError
 @pytest.fixture
 def hydrology_setup():
     """Jeu de données minimal pour les tests hydrologiques (10 jours, zone Centre)."""
-    location = Location(latitude=9.3041, longitude=2.0890)
+    location = Location(lat=9.3041, lon=2.0890)
     dates = pd.date_range(start='2026-06-01', periods=10)
     precip_data = pd.Series([10, 0, 5, 20, 0, 0, 0, 30, 10, 0], index=dates)
     temp_data = pd.DataFrame({

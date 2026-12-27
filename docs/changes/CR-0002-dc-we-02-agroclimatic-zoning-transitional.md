@@ -75,9 +75,9 @@
 - [x] `git diff --check`
 - [x] `uv lock --check` (aucune dépendance modifiée)
 - [x] `uv run --locked lint-imports`
-- [ ] `uv run --locked ruff check <cibles>` et `ruff format --check <cibles>` (à exécuter sur le code T2 et T5)
-- [ ] `uv run --locked mypy <cibles>` (à exécuter sur le code T2 et T5)
-- [ ] `uv run --locked python -m pytest <tests_concernés>` (à exécuter sur les tests T2 `OR-WE-02` et T5 `OR-WE-04`)
+- [ ] `uv run --locked ruff check <cibles>` et `ruff format --check <cibles>` (vérifiés localement en T2 pour `location.py` ; T5 `season.py` en attente)
+- [ ] `uv run --locked mypy <cibles>` (vérifié localement en T2 pour `location.py` ; T5 `season.py` en attente)
+- [ ] `uv run --locked python -m pytest <tests_concernés>` (`OR-WE-02` vérifié localement en T2 ; `OR-WE-04` T5 en attente)
 - [x] Mise à jour des documents normatifs (`EXIGENCE.md`, `USE-CASE.md`) et de la matrice de traçabilité (`traceability-matrix.csv`)
 
 ## 7. Décision du mainteneur

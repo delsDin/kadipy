@@ -18,7 +18,7 @@ from kadi.exceptions import DataError, ValidationError
 @pytest.fixture
 def risk_setup():
     """Jeu de données de base pour les tests de risque (120 jours, pluie uniforme)."""
-    location = Location(latitude=9.3041, longitude=2.0890)
+    location = Location(lat=9.3041, lon=2.0890)
     dates = pd.date_range(start='2026-01-01', periods=120)
     precip_data = pd.Series([2.0] * 120, index=dates)
     return location, precip_data
@@ -27,7 +27,7 @@ def risk_setup():
 @pytest.fixture
 def risk_long_setup():
     """Série pluviométrique plus longue (365 jours) pour Hurst et Markov."""
-    location = Location(latitude=6.5, longitude=2.0)
+    location = Location(lat=6.5, lon=2.0)
     # Alterne jours secs et jours humides avec un cycle de 7 jours
     dates = pd.date_range(start='2025-01-01', periods=365)
     precip = np.where(np.arange(365) % 7 < 3, 8.0, 0.0)
@@ -60,7 +60,7 @@ def test_spi_retourne_float(risk_setup):
 
 def test_spi_positif_sur_serie_humide():
     """SPI doit être positif si le dernier cumul est nettement supérieur à la moyenne historique."""
-    location = Location(latitude=9.3041, longitude=2.0890)
+    location = Location(lat=9.3041, lon=2.0890)
     dates = pd.date_range(start='2022-01-01', periods=400)
     # 380 jours à faible pluie puis 20 jours très humides
     precip = [1.0] * 380 + [30.0] * 20
@@ -72,7 +72,7 @@ def test_spi_positif_sur_serie_humide():
 
 def test_spi_negatif_sur_serie_seche():
     """SPI doit être négatif si le dernier cumul est nettement inférieur à la moyenne historique."""
-    location = Location(latitude=9.3041, longitude=2.0890)
+    location = Location(lat=9.3041, lon=2.0890)
     dates = pd.date_range(start='2022-01-01', periods=400)
     # 380 jours très humides puis 20 jours quasi secs
     precip = [20.0] * 380 + [0.5] * 20
@@ -95,7 +95,7 @@ def test_drought_index_serie_trop_courte(risk_setup):
 
 def test_spi_leve_si_trop_peu_de_non_nuls():
     """DataError doit être levée si les valeurs non nulles sont insuffisantes (< 10)."""
-    location = Location(latitude=9.3041, longitude=2.0890)
+    location = Location(lat=9.3041, lon=2.0890)
     # Série de 100 jours, presque tous à 0 (seulement 5 jours avec pluie)
     dates = pd.date_range(start='2025-01-01', periods=100)
     precip = [0.0] * 95 + [5.0] * 5
