@@ -910,23 +910,46 @@ class RainProbResult(RainProbabilityResult):
     experimental: bool = True
 
     def __post_init__(self) -> None:
-        """Validate bounds, derive markov_event from min_mm, and enforce alignment invariants."""
-        super().__post_init__()
-        if isinstance(self.min_mm, bool) or not math.isfinite(self.min_mm) or self.min_mm <= 0.0:
-            raise ValueError(f"RainProbResult.min_mm must be finite and > 0.0, got {self.min_mm}.")
+        """Validate bounds, derive markov_event, and enforce alignment invariants."""
+        RainProbabilityResult.__post_init__(self)
+        if (
+            isinstance(self.min_mm, bool)
+            or not math.isfinite(self.min_mm)
+            or self.min_mm <= 0.0
+        ):
+            raise ValueError(
+                f"RainProbResult.min_mm must be finite and > 0.0, got {self.min_mm}."
+            )
         derived_markov_event = f"daily_sum_ge_{float(self.min_mm)}mm"
         object.__setattr__(self, "markov_event", derived_markov_event)
         if self.event_aligned and self.forecast_event != derived_markov_event:
             raise ValueError(
                 "RainProbResult.event_aligned=True requires forecast_event == markov_event "
-                f"(got forecast_event={self.forecast_event!r}, markov_event={derived_markov_event!r})."
+                f"(got forecast_event={self.forecast_event!r}, "
+                f"markov_event={derived_markov_event!r})."
             )
 ```
+
+> **Slots compatibility note:** Because `RainProbResult` uses `@dataclass(frozen=True, slots=True)`, calling `RainProbabilityResult.__post_init__(self)` explicitly (rather than zero-argument `super().__post_init__()`) guarantees portable execution of the base validation across Python 3.12, 3.13, and 3.14, followed by `RainProbResult`'s own invariants, while preserving dataclass immutability via `object.__setattr__`.
 
 Examples of deterministic `markov_event` synchronization with `min_mm`:
 - `min_mm = 1.0` -> `markov_event == "daily_sum_ge_1.0mm"`
 - `min_mm = 2.5` -> `markov_event == "daily_sum_ge_2.5mm"`
 - `min_mm = 5.0` -> `markov_event == "daily_sum_ge_5.0mm"`
+
+#### Error Contract: Public Input Validation (`ValidationError`) vs Direct Construction Invariants (`ValueError`)
+
+- **`ValidationError` (public API input validation):** Raised by `drought.rain_probability(...)` and `Weather.rain_probability(...)` **before** constructing `RainProbResult` whenever any caller-supplied argument or input frame is invalid or inconsistent, including:
+  - `min_mm` non-finite, `<= 0.0`, or `bool`;
+  - `days` outside `1..7` or `bool`;
+  - `daily_prob_threshold_mm` missing or `!= min_mm` when `event_aligned=True`;
+  - missing `daily_precip_prob_pct` column when `event_aligned=True`;
+  - missing or non-daily `provenance`, or an Open-Meteo `v1/forecast` max-hourly source when `event_aligned=True`;
+  - invalid `forecast_weights`.
+- **`ValueError` (defensive dataclass construction invariants):** Raised on direct `RainProbResult(...)` construction whenever structural invariants fail:
+  - base `RainProbabilityResult` invariants (`tomorrow` outside `[0.0, 1.0]` or `days < 1`, checked via `RainProbabilityResult.__post_init__(self)`);
+  - `min_mm` non-finite, `<= 0.0`, or `bool`;
+  - `event_aligned=True` with `forecast_event != markov_event`.
 
 ### 12.2 Scientific Semantics, `event_aligned` Requirements, and Guarantees (`DE-6-A`)
 
@@ -944,7 +967,7 @@ Examples of deterministic `markov_event` synchronization with `min_mm`:
      - **Explicit matching threshold:** `daily_prob_threshold_mm` MUST be provided as a finite float `> 0.0` matching `min_mm` (`math.isclose(daily_prob_threshold_mm, min_mm, rel_tol=0.0, abs_tol=1e-9)`).
      - **Documented provenance:** `provenance` MUST be non-empty, identify the daily-sum ensemble or calibrated daily forecast source (for example `"open-meteo-ensemble-daily"` or a caller-provided calibrated source), and MUST NOT claim an Open-Meteo `v1/forecast` max-hourly source (`"open-meteo"`, `"open-meteo-forecast"`).
      - **Derived event labels:** `forecast_event` is constructed automatically as `f"daily_sum_ge_{float(daily_prob_threshold_mm)}mm"`, guaranteed equal to `markov_event = f"daily_sum_ge_{float(min_mm)}mm"`.
-   - **Rejection on non-compliant inputs:** If any requirement above is missing or inconsistent (missing `daily_precip_prob_pct`, `daily_prob_threshold_mm is None` or `!= min_mm`, empty `provenance`, or max-hourly Open-Meteo source), `drought.rain_probability(..., event_aligned=True)` MUST raise `ValidationError` and MUST NEVER silently emit `event_aligned=True`. Even when `event_aligned=True`, `calibrated` remains `False` and `experimental` remains `True` until empirical calibration is validated (Section 19.2).
+   - **Rejection on non-compliant inputs (`ValidationError` before result construction):** If any requirement above is missing or inconsistent (missing `daily_precip_prob_pct`, `daily_prob_threshold_mm is None` or `!= min_mm`, empty `provenance`, or max-hourly Open-Meteo source), `drought.rain_probability(..., event_aligned=True)` MUST raise `ValidationError` before instantiating `RainProbResult` and MUST NEVER silently emit `event_aligned=True`. Direct invalid construction of `RainProbResult(...)` independently enforces defensive invariants with `ValueError` (Section 12.1). Even when `event_aligned=True`, `calibrated` remains `False` and `experimental` remains `True` until empirical calibration is validated (Section 19.2).
 4. **Strict horizons (`days` in `1..7`):** `days < 1` or `days > 7` raises `ValidationError(..., argument="days")`. Horizon `k` corresponds strictly to `issue_date + timedelta(days=k)` (`J+1` = tomorrow, never `J+0` today).
 5. **Missing forecast values (`FR-WE-67`):** If a day's forecast probability is `NaN`/non-finite, it is excluded (`forecast_prob=None`) and never inflates risk to `1.0` (that day falls back explicitly to `markov_prob` with `forecast_weight=0.0`, while keeping `forecast_prob=None` visible in `DailyRainProb`).
 6. **Pure Markov propagation:** Computes transition matrix `P` via `markov_transitions(historical_precip_mm, threshold_mm=min_mm)` and propagates pure multi-step probabilities `p_markov(k) = (p_0 @ P**k)[wet]` from the last valid observed day. Never feeds the blended score back into `current_p_wet`. Never uses a silent `0.5/0.5` fallback (`DataError` if historical transitions `< 30`).
