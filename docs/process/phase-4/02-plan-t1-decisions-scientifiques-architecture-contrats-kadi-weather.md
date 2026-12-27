@@ -7,7 +7,7 @@
 | Phase | 4 - Agroclimatologie et météo |
 | Lot | T1 - Décisions scientifiques, architecture et contrats |
 | Environnement de référence | `.kadi_venv` |
-| Statut | T1.0 à T1.9 réalisés sur `docs/phase4-t1-decisions-contracts` (`D6`/`ADR-0010`, `DE-1`, `DE-2`, `DE-6` provisoire, `QU-1`, `QU-4` et `weather-contracts.md` arbitrés par le mainteneur le `2026-12-27`) ; prêt pour revue finale et fusion PR vers `refactor/v2.0.0` |
+| Statut | Fusionné dans `refactor/v2.0.0` (PR #352, SHA `c75576b329f77e2ebc60da27a4deb234ff1d679d`) ; raffinement de nomenclature API publique suivi sur `docs/phase4-weather-api-naming-refinement` ; `DC-WE-01` à `DC-WE-05` non ouvertes/non appliquées (portes avant T2/T3/T5/T7/T8) |
 | Type de travail | Analyse, consultation, décisions et documentation ; aucune réécriture fonctionnelle |
 | Branche de travail | `docs/phase4-t1-decisions-contracts` (créée depuis `38acd477c559afd7a0d612099da29f903b727342`) |
 | Livrable principal | `docs/process/phase-4/02-plan-t1-decisions-scientifiques-architecture-contrats-kadi-weather.md` |
@@ -770,14 +770,14 @@ Les autres réserves antérieures relevées dans les revues précédentes resten
 - [x] `ADR-0010` rédigé et indexé (`docs/adr/README.md`) ; 5 demandes de changement (`DC-WE-01` à `DC-WE-05`) recensées avec orientation mainteneur approuvée en T1, au statut `not_opened` / `not_applied` (à ouvrir, approuver formellement et appliquer dans les documents normatifs avant le démarrage de chaque lot concerné : `DC-WE-01` avant T2, `DC-WE-02` avant T2/T5, `DC-WE-05` avant T3, `DC-WE-03` avant T7, `DC-WE-04` avant T8).
 - [x] Réserves `G4 / DE-3`, `QU-5`, `SPEC-006` et `D7` toujours ouvertes.
 - [x] Aucun code de production, test d'implémentation, dépendance ou oracle gelé modifié dans le lot T1.
-- [ ] Revue PR et approbation finale de fusion T1 enregistrées sur `refactor/v2.0.0`.
+- [x] Revue PR et approbation finale de fusion T1 enregistrées sur `refactor/v2.0.0` (PR #352, SHA `c75576b329f77e2ebc60da27a4deb234ff1d679d`).
 
 | Validation | Décision | Date | Preuve |
 |---|---|---|---|
-| Mainteneur | `approved` (arbitrages T1) / `pending` (fusion PR) | `2026-12-27` | `ADR-0010`, `t1-decisions-and-contracts-review.md`, `weather-contracts.md` |
+| Mainteneur | `approved` (arbitrages T1 et fusion PR #352) | `2026-12-27` | PR #352 (`c75576b`), `ADR-0010`, `t1-decisions-and-contracts-review.md`, `weather-contracts.md` |
 | Expert agronomie-climat | `pending` (suivi avant T4/T5/T7) | À renseigner | Relecture `DE-2`, `DE-6` (calibration), paramètres `PARAM-WE-01..04` |
 | Expert géomatique | `pending` (réexamen optionnel) | À renseigner | Vérification export direct IGN Bénin si disponible (`DE-1`) |
 | Conseiller de terrain (`QU-1`) | `pending` (suivi post-v2.0.0) | À renseigner | Retour terrain sur besoin futur HTML/PDF |
 | Formateur (`QU-4`) | `pending` (suivi avant T8) | À renseigner | Retour usage `kadi.weather.simulation` |
 
-**Décision de clôture T1 :** `pending` (en attente de revue et fusion de la PR #352 dans `refactor/v2.0.0`). `D6` est formellement acceptée par le mainteneur (`ADR-0010`), mais aucun lot fonctionnel Phase 4 ne démarre avant fusion de T1 et avant l'ouverture, l'approbation formelle et l'application effective dans les documents normatifs (`EXIGENCE.md`, `USE-CASE.md`, `traceability-matrix.csv`) des demandes de changement requises par ce lot (`DC-WE-01` avant T2, `DC-WE-02` avant T2/T5, `DC-WE-05` avant T3, `DC-WE-03` avant T7, `DC-WE-04` avant T8) ; les validations externes d'experts (agronome/climatologue, géomaticien, conseiller de terrain, formateur) restent explicitement suivies comme conditions de suivi des lots concernés.
+**Décision de clôture T1 :** `approved` (PR #352 fusionnée dans `refactor/v2.0.0` au SHA `c75576b329f77e2ebc60da27a4deb234ff1d679d`, avec raffinement de nomenclature API publique suivi sur `docs/phase4-weather-api-naming-refinement`). `D6` est formellement acceptée par le mainteneur (`ADR-0010`), mais aucun lot fonctionnel Phase 4 ne démarre avant l'ouverture, l'approbation formelle et l'application effective dans les documents normatifs (`EXIGENCE.md`, `USE-CASE.md`, `traceability-matrix.csv`) des demandes de changement requises par ce lot (`DC-WE-01` avant T2, `DC-WE-02` avant T2/T5, `DC-WE-05` avant T3, `DC-WE-03` avant T7, `DC-WE-04` avant T8) ; les validations externes d'experts (agronome/climatologue, géomaticien, conseiller de terrain, formateur) restent explicitement suivies comme conditions de suivi des lots concernés.

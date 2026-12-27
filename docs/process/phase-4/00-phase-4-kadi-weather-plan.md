@@ -7,8 +7,8 @@
 | Phase | 4 - Agroclimatologie et météo |
 | Module principal | `kadi.weather` |
 | Environnement | `.kadi_venv` |
-| Statut | T0 fusionné dans `refactor/v2.0.0` (PR #350 `7aed7d1`, PR #351 `38acd47`) ; T1 en revue PR #352 sur `docs/phase4-t1-decisions-contracts` (`D6`/`ADR-0010`, `DE-1`, `DE-2`, `DE-6` score expérimental, `QU-1`, `QU-4` et `weather-contracts.md` approuvés en orientation par le mainteneur ; validations externes d'experts maintenues en suivi ; fiches `DC-WE-01` à `DC-WE-05` non ouvertes et non appliquées en T1, requises avant le démarrage de chaque lot concerné ; aucun lot fonctionnel démarré). |
-| Branche de travail proposée | `docs/phase4-t1-decisions-contracts` (lot T1) ; branches dédiées par lot à partir de T2 |
+| Statut | T0 fusionné dans `refactor/v2.0.0` (PR #350 `7aed7d1`, PR #351 `38acd47`) ; T1 fusionné dans `refactor/v2.0.0` (PR #352 `c75576b`) ; raffinement de nomenclature publique (`WeatherSeries`, `min_mm`, `__all__`, `CropGrowthParams`, `.to_dataframe()`) sur `docs/phase4-weather-api-naming-refinement` ; validations externes d'experts maintenues en suivi ; fiches `DC-WE-01` à `DC-WE-05` non ouvertes et non appliquées, requises avant le démarrage de chaque lot concerné ; aucun lot fonctionnel démarré. |
+| Branche de travail proposée | `docs/phase4-weather-api-naming-refinement` (synchro post-PR #352 et nomenclature API) ; branches dédiées par lot à partir de T2 |
 | Références | `REACTORISATION.md`, `EXIGENCE.md`, `USE-CASE.md`, `DEMARCHE-REFACTORISATION.md`, `CORE-CONTRACTS.md`, `docs/specifications/contracts/weather-contracts.md`, ADR-0001 à ADR-0010 et registre des décisions |
 
 > **Règle de démarrage :** la Phase 4 peut commencer par l'inventaire T0 et la préparation des décisions. Aucun lot de réécriture fonctionnelle dépendant de CHIRPS ou de l'architecture géospatiale ne doit commencer avant une décision explicite sur `D6`. Les autres décisions métier et scientifiques requises doivent être approuvées avant de figer les algorithmes concernés.
@@ -184,7 +184,7 @@ Les modules météo ne doivent plus importer `kadi._legacy`, `kadi.exceptions`, 
 - [x] Ajouter les décisions approuvées au registre (`decision-register.md`) et à l'index ADR (`docs/adr/README.md`).
 - [x] Définir les dépendances optionnelles finales et leurs tests d'absence (`ADR-0010` et `weather-contracts.md` §16).
 
-**Sortie T1 :** orientations arbitrées par le mainteneur (`docs/phase4-t1-decisions-contracts`, PR #352 vers `refactor/v2.0.0`), signatures publiques et schémas de données figés, critères de comparaison aux oracles acceptés ; `DC-WE-01` à `DC-WE-05` (`not_opened` / `not_applied`) à ouvrir, approuver et appliquer dans les documents normatifs avant le démarrage de chaque lot concerné.
+**Sortie T1 :** dossier T1 fusionné dans `refactor/v2.0.0` (PR #352, SHA `c75576b329f77e2ebc60da27a4deb234ff1d679d`), nomenclature publique affinée (`WeatherSeries`, `min_mm` unifié, `CropGrowthParams`, `.to_dataframe()`), signatures publiques et schémas de données figés, critères de comparaison aux oracles acceptés ; `DC-WE-01` à `DC-WE-05` (`not_opened` / `not_applied`) à ouvrir, approuver et appliquer dans les documents normatifs avant le démarrage de chaque lot concerné.
 
 ### T2 - Localisation et configuration météo
 
