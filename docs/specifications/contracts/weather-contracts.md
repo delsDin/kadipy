@@ -939,17 +939,41 @@ Examples of deterministic `markov_event` synchronization with `min_mm`:
 
 #### Error Contract: Public Input Validation (`ValidationError`) vs Direct Construction Invariants (`ValueError`)
 
-- **`ValidationError` (public API input validation):** Raised by `drought.rain_probability(...)` and `Weather.rain_probability(...)` **before** constructing `RainProbResult` whenever any caller-supplied argument or input frame is invalid or inconsistent, including:
-  - `min_mm` non-finite, `<= 0.0`, or `bool`;
-  - `days` outside `1..7` or `bool`;
-  - `daily_prob_threshold_mm` missing or `!= min_mm` when `event_aligned=True`;
-  - missing `daily_precip_prob_pct` column when `event_aligned=True`;
-  - missing or non-daily `provenance`, or an Open-Meteo `v1/forecast` max-hourly source when `event_aligned=True`;
-  - invalid `forecast_weights`.
-- **`ValueError` (defensive dataclass construction invariants):** Raised on direct `RainProbResult(...)` construction whenever structural invariants fail:
-  - base `RainProbabilityResult` invariants (`tomorrow` outside `[0.0, 1.0]` or `days < 1`, checked via `RainProbabilityResult.__post_init__(self)`);
-  - `min_mm` non-finite, `<= 0.0`, or `bool`;
-  - `event_aligned=True` with `forecast_event != markov_event`.
+The validation responsibilities are strictly partitioned according to the parameters actually exposed by each public interface, while `RainProbResult` independently enforces defensive dataclass invariants:
+
+1. **`drought.rain_probability(...)` (`ValidationError`, full functional interface):**
+   Validates caller-supplied arguments and input data **before** constructing `RainProbResult`, raising `ValidationError` on any violation:
+   - `days`: integer in `1..7` (rejecting `bool`);
+   - `min_mm`: finite numeric value `> 0.0` (rejecting `bool`);
+   - `forecast_weights` (when provided): keys covering `1..days`, finite non-negative numeric values in `[0.0, 1.0]` (rejecting `bool`);
+   - forecast probability values (in `precip_prob_pct` in default mode, or `daily_precip_prob_pct` when `event_aligned=True`): finite values must lie in `[0.0, 100.0]` (out-of-range finite values raise `ValidationError`; missing / `NaN` / non-finite entries are excluded per `FR-WE-67` without inflating risk to `1.0`);
+   - when `event_aligned=True` (exclusively on `drought.rain_probability(...)`):
+     - `daily_prob_threshold_mm` must be provided as a finite numeric value `> 0.0` (rejecting `bool`) and equal to `min_mm` (`math.isclose(daily_prob_threshold_mm, min_mm, rel_tol=0.0, abs_tol=1e-9)`);
+     - `daily_precip_prob_pct` column must be present in `forecast`;
+     - `provenance` must be non-empty, document a daily-sum ensemble or calibrated daily forecast source, and must not be an Open-Meteo `v1/forecast` max-hourly source (`"open-meteo"`, `"open-meteo-forecast"`);
+     - forecast event and Markov event must be demonstrably compatible (`forecast_event == markov_event`); any input frame or metadata that cannot demonstrate event alignment is rejected with `ValidationError`.
+2. **`Weather.rain_probability(...)` (`ValidationError`, facade interface):**
+   Signature remains unchanged:
+   `(self, days: int = 1, *, min_mm: float = 1.0, forecast_weights: Mapping[int, float] | None = None, source: WeatherSourceName = "open-meteo") -> RainProbResult`.
+   Validates **exclusively** its four exposed parameters before delegating, raising `ValidationError` on any violation:
+   - `days`: integer in `1..7` (rejecting `bool`);
+   - `min_mm`: finite numeric value `> 0.0` (rejecting `bool`);
+   - `forecast_weights` (when provided): keys covering `1..days`, finite non-negative numeric values in `[0.0, 1.0]` (rejecting `bool`);
+   - `source`: must be an allowed `WeatherSourceName` (`"open-meteo"`, `"chirps"`, or `"merged"`).
+   - `Weather.rain_probability(...)` does **not** expose and is **not** responsible for validating `daily_prob_threshold_mm`, `daily_precip_prob_pct`, daily-sum forecast provenance, or `event_aligned`.
+   - **Mandatory facade invariant:** `Weather.rain_probability(...)` **always** returns a `RainProbResult` with `event_aligned=False` (alongside `experimental=True`, `calibrated=False`). It never implicitly enables aligned mode or claims a daily-sum probability that was not explicitly supplied and validated.
+3. **`RainProbResult(...)` direct construction (`ValueError`, defensive dataclass invariants):**
+   Protects its structural invariants independently of the caller:
+   - base `RainProbabilityResult` invariants (`tomorrow` outside `[0.0, 1.0]` or `days < 1`), explicitly enforced via `RainProbabilityResult.__post_init__(self)`;
+   - `min_mm` non-finite, `<= 0.0`, or `bool`;
+   - `event_aligned=True` with incompatible events (`forecast_event != markov_event`, where `markov_event` is always derived from `min_mm`).
+
+| Situation | Expected exception |
+|---|---|
+| Invalid argument or non-compliant forecast input in `drought.rain_probability(...)` | `ValidationError` |
+| Invalid exposed argument (`days`, `min_mm`, `forecast_weights`, `source`) in `Weather.rain_probability(...)` | `ValidationError` |
+| Direct `RainProbResult(...)` construction with invalid `min_mm` (or invalid base `tomorrow` / `days`) | `ValueError` |
+| Direct `RainProbResult(...)` construction with `event_aligned=True` and `forecast_event != markov_event` | `ValueError` |
 
 ### 12.2 Scientific Semantics, `event_aligned` Requirements, and Guarantees (`DE-6-A`)
 
@@ -957,24 +981,24 @@ Examples of deterministic `markov_event` synchronization with `min_mm`:
    - Open-Meteo `v1/forecast` daily `precipitation_probability_max` (column `precip_prob_pct`, `%` in `[0.0, 100.0]`) represents $\max_{h \in \{0..23\}} P(\text{rain}_h > 0.1\text{ mm})$, the maximum across the 24 hours of a day of the probability that a **single hour** receives $> 0.1\text{ mm}$.
    - The Markov chain evaluates the **daily accumulation event** $P\left(\sum_{h=0}^{23} \text{rain}_h \ge \text{min\_mm}\right)$ (default agronomic wet-day threshold `min_mm = 1.0` mm, finite and `> 0.0`, else `ValidationError`), systematically encoded on every result as `markov_event = f"daily_sum_ge_{float(min_mm)}mm"`.
    - **Critical probability-theory limitation:** Even if `min_mm` were set to `0.1 mm`, matching the numeric threshold does **not** make the two probabilistic events equivalent: $\max_{h} P(\text{rain}_h > 0.1\text{ mm}) \le P(\bigcup_h \{\text{rain}_h > 0.1\text{ mm}\}) \le P(\sum_h \text{rain}_h \ge 0.1\text{ mm})$, and hourly rain events are temporally correlated across convective storms. Consequently, `precip_prob_pct` from `v1/forecast` MUST NEVER be treated as equivalent to a daily-sum exceedance probability.
-2. **Default experimental mode (`event_aligned=False`, `experimental=True`, `calibrated=False`):**
-   - Because `Weather.rain_probability(...)` consumes Open-Meteo `v1/forecast` (`precip_prob_pct`), it **always** runs in experimental mode (`event_aligned=False`, `experimental=True`, `calibrated=False`) and does not expose an `event_aligned` switch.
-   - Its output is explicitly classified as an **experimental bounded rain-risk score in `[0.0, 1.0]`**, **not** a calibrated joint probability over a single event, carrying `forecast_event="max_hourly_gt_0.1mm"` and `markov_event=f"daily_sum_ge_{float(min_mm)}mm"` (for example `"daily_sum_ge_1.0mm"` when `min_mm=1.0`, `"daily_sum_ge_5.0mm"` when `min_mm=5.0`).
+2. **Default experimental mode and facade invariant (`event_aligned=False`, `experimental=True`, `calibrated=False`):**
+   - `Weather.rain_probability(days=1, *, min_mm=1.0, forecast_weights=None, source="open-meteo")` consumes Open-Meteo `v1/forecast` (`precip_prob_pct`), validates **only** its four exposed parameters (`days`, `min_mm`, `forecast_weights`, `source`) with `ValidationError`, does **not** accept `daily_prob_threshold_mm`, `daily_precip_prob_pct`, daily forecast provenance, or `event_aligned`, and **always** returns a result with `event_aligned=False`, `experimental=True`, and `calibrated=False`. It never implicitly activates aligned mode or claims a daily-sum probability.
+   - Its output (as well as `drought.rain_probability(..., event_aligned=False)`) is explicitly classified as an **experimental bounded rain-risk score in `[0.0, 1.0]`**, **not** a calibrated joint probability over a single event, carrying `forecast_event="max_hourly_gt_0.1mm"` and `markov_event=f"daily_sum_ge_{float(min_mm)}mm"` (for example `"daily_sum_ge_1.0mm"` when `min_mm=1.0`, `"daily_sum_ge_5.0mm"` when `min_mm=5.0`).
    - `RainProbResult.tomorrow` (`horizons[0].prob`) remains strictly bounded in `[0.0, 1.0]`, satisfying the structural `RainForecast` contract (`FR-MA-39`) while allowing downstream consumers (`kadi.market`) to inspect `experimental`, `calibrated`, `event_aligned`, `forecast_event`, and `markov_event`.
-3. **Strict requirements for `event_aligned=True` (functional API `drought.rain_probability(...)` only):**
-   - Activating `event_aligned=True` is permitted **only** when ALL of the following input requirements are verified:
-     - **Input variable and unit:** `forecast` MUST contain the dedicated column **`daily_precip_prob_pct`** (Section 6, `float64`, `%` in `[0.0, 100.0]`, finite or `NaN`), NOT the Open-Meteo max-hourly column `precip_prob_pct`.
-     - **Explicit matching threshold:** `daily_prob_threshold_mm` MUST be provided as a finite float `> 0.0` matching `min_mm` (`math.isclose(daily_prob_threshold_mm, min_mm, rel_tol=0.0, abs_tol=1e-9)`).
-     - **Documented provenance:** `provenance` MUST be non-empty, identify the daily-sum ensemble or calibrated daily forecast source (for example `"open-meteo-ensemble-daily"` or a caller-provided calibrated source), and MUST NOT claim an Open-Meteo `v1/forecast` max-hourly source (`"open-meteo"`, `"open-meteo-forecast"`).
-     - **Derived event labels:** `forecast_event` is constructed automatically as `f"daily_sum_ge_{float(daily_prob_threshold_mm)}mm"`, guaranteed equal to `markov_event = f"daily_sum_ge_{float(min_mm)}mm"`.
-   - **Rejection on non-compliant inputs (`ValidationError` before result construction):** If any requirement above is missing or inconsistent (missing `daily_precip_prob_pct`, `daily_prob_threshold_mm is None` or `!= min_mm`, empty `provenance`, or max-hourly Open-Meteo source), `drought.rain_probability(..., event_aligned=True)` MUST raise `ValidationError` before instantiating `RainProbResult` and MUST NEVER silently emit `event_aligned=True`. Direct invalid construction of `RainProbResult(...)` independently enforces defensive invariants with `ValueError` (Section 12.1). Even when `event_aligned=True`, `calibrated` remains `False` and `experimental` remains `True` until empirical calibration is validated (Section 19.2).
-4. **Strict horizons (`days` in `1..7`):** `days < 1` or `days > 7` raises `ValidationError(..., argument="days")`. Horizon `k` corresponds strictly to `issue_date + timedelta(days=k)` (`J+1` = tomorrow, never `J+0` today).
-5. **Missing forecast values (`FR-WE-67`):** If a day's forecast probability is `NaN`/non-finite, it is excluded (`forecast_prob=None`) and never inflates risk to `1.0` (that day falls back explicitly to `markov_prob` with `forecast_weight=0.0`, while keeping `forecast_prob=None` visible in `DailyRainProb`).
+3. **Strict requirements for `event_aligned=True` (exclusively on functional API `drought.rain_probability(...)`):**
+   - Validating `daily_prob_threshold_mm`, `daily_precip_prob_pct`, daily-sum provenance, and event compatibility belongs **exclusively** to `drought.rain_probability(...)`. Activating `event_aligned=True` is permitted **only** when ALL of the following input requirements are verified:
+     - **Input variable and range:** `forecast` MUST contain the dedicated column **`daily_precip_prob_pct`** (Section 6, `float64`, `%` with finite values validated in `[0.0, 100.0]`, `NaN` handled per item 5), NOT the Open-Meteo max-hourly column `precip_prob_pct`.
+     - **Explicit matching threshold:** `daily_prob_threshold_mm` MUST be provided as a finite float `> 0.0` (rejecting `bool`) matching `min_mm` (`math.isclose(daily_prob_threshold_mm, min_mm, rel_tol=0.0, abs_tol=1e-9)`).
+     - **Documented daily provenance:** `provenance` MUST be non-empty, identify the daily-sum ensemble or calibrated daily forecast source (for example `"open-meteo-ensemble-daily"` or a caller-provided calibrated source), and MUST NOT claim an Open-Meteo `v1/forecast` max-hourly source (`"open-meteo"`, `"open-meteo-forecast"`).
+     - **Derived event labels and compatibility:** `forecast_event` is constructed automatically as `f"daily_sum_ge_{float(daily_prob_threshold_mm)}mm"`, verified equal to `markov_event = f"daily_sum_ge_{float(min_mm)}mm"`.
+   - **Rejection on non-compliant inputs (`ValidationError` before result construction):** If any requirement above is missing, inconsistent, or fails to demonstrate event alignment (missing `daily_precip_prob_pct`, finite probability outside `[0.0, 100.0]`, `daily_prob_threshold_mm is None` or `!= min_mm`, empty `provenance`, or max-hourly Open-Meteo source), `drought.rain_probability(..., event_aligned=True)` MUST raise `ValidationError` before instantiating `RainProbResult` and MUST NEVER silently emit `event_aligned=True`. Direct invalid construction of `RainProbResult(...)` independently enforces defensive invariants with `ValueError` (Section 12.1). Even when `event_aligned=True`, `calibrated` remains `False` and `experimental` remains `True` until empirical calibration is validated (Section 19.2).
+4. **Strict horizons (`days` in `1..7`):** `days < 1`, `days > 7`, or `isinstance(days, bool)` raises `ValidationError(..., argument="days")`. Horizon `k` corresponds strictly to `issue_date + timedelta(days=k)` (`J+1` = tomorrow, never `J+0` today).
+5. **Missing forecast values (`FR-WE-67`):** Finite forecast probability values outside `[0.0, 100.0]` raise `ValidationError`. If a day's forecast probability is `NaN`/non-finite, it is excluded (`forecast_prob=None`) and never inflates risk to `1.0` (that day falls back explicitly to `markov_prob` with `forecast_weight=0.0`, while keeping `forecast_prob=None` visible in `DailyRainProb`).
 6. **Pure Markov propagation:** Computes transition matrix `P` via `markov_transitions(historical_precip_mm, threshold_mm=min_mm)` and propagates pure multi-step probabilities `p_markov(k) = (p_0 @ P**k)[wet]` from the last valid observed day. Never feeds the blended score back into `current_p_wet`. Never uses a silent `0.5/0.5` fallback (`DataError` if historical transitions `< 30`).
 7. **Provisional horizon-decaying weights (`DE-6-A`):**
    - `PROVISIONAL_FORECAST_WEIGHTS: Mapping[int, float]` defaults to `w_fc(k) = 0.85 - 0.075 * (k - 1)`:
      `{1: 0.85, 2: 0.775, 3: 0.70, 4: 0.625, 5: 0.55, 6: 0.475, 7: 0.40}`, with `w_markov(k) = 1.0 - w_fc(k)`.
-   - Caller may override via `forecast_weights` (validated: keys covering `1..days`, finite values in `[0.0, 1.0]`).
+   - Caller may override via `forecast_weights` (validated with `ValidationError`: keys covering `1..days`, finite non-negative numeric values in `[0.0, 1.0]`, rejecting `bool`).
    - **Path to `event_aligned=True` and `calibrated=True`:** Replacing `v1/forecast` `precip_prob_pct` with `daily_precip_prob_pct` derived from daily ensemble members (for example Open-Meteo Ensemble API `P_ens(daily_sum >= min_mm)`), followed by chronological horizon-by-horizon calibration (Brier score, ECE, log-loss) against paired Beninese rain-gauge observations and climatologist sign-off (Section 19.2).
 
 ---
