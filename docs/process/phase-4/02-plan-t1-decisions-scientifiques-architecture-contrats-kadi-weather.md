@@ -679,10 +679,10 @@ T1 est acceptable seulement lorsque les conditions suivantes sont réunies :
 
 - [x] Le dossier d'entrée est lié aux merge commits T0 (`7aed7d1`, `38acd47`) et les faits sensibles au temps ont été vérifiés en direct (`2026-12-27`).
 - [x] `D6` est approuvée par le mainteneur (`ADR-0010`, Option `D6-C`, extra unifié `geo`, séparation SoilGrids).
-- [x] `DE-1` est appuyée par une source cartographique (`UN SALB / HDX cod-ab-ben`, `CC BY 3.0 IGO`) et une règle `covers` Python pur approuvées par le mainteneur (relecture géomaticien externe suivie si export direct IGN Bénin).
-- [x] `DE-2` contient les seuils, les conventions de frontière, les références scientifiques et la décision sur les 7 classes SPI McKee + OMM stratifié approuvées par le mainteneur (relecture agronome/climatologue suivie).
-- [x] `DE-6` contient le protocole de calibration reproductible et une méthode provisoire explicitement marquée `experimental=True`, `calibrated=False` approuvée par le mainteneur (calibration empirique maintenue ouverte).
-- [x] `QU-1` et `QU-4` disposent d'une décision explicite du mainteneur (`QU-1-A`, `QU-4-B`) consignant explicitement l'absence de consultation terrain/formateur en direct.
+- [x] `DE-1` est appuyée par une source cartographique (`UN SALB / HDX cod-ab-ben`, `CC BY 3.0 IGO`) et une règle `covers` Python pur compilée dans `_benin_boundary.py` (zéro lecture de fichier au constructeur `FR-WE-70`) approuvées par le mainteneur (avis géomaticien externe maintenu en suivi optionnel).
+- [x] `DE-2` contient les seuils, les conventions de frontière, les références scientifiques et la décision sur les 7 classes SPI McKee/OMM (dont `very_wet`) + OMM stratifié approuvées par le mainteneur (validation agronome/climatologue externe maintenue en condition de suivi avant T5/T7).
+- [x] `DE-6` contient le protocole de calibration reproductible, l'harmonisation stricte du seuil de pluie (`0,1 mm`) entre Open-Meteo et Markov, et une méthode provisoire explicitement marquée `experimental=True`, `calibrated=False` approuvée par le mainteneur (calibration empirique et avis climatologue maintenus ouverts).
+- [x] `QU-1` et `QU-4` disposent d'une décision explicite du mainteneur (`QU-1-A`, `QU-4-B`) ; les consultations externes (conseiller de terrain, formateur) restent explicitement consignées comme non réalisées en direct et suivies.
 - [x] `weather-contracts.md` spécifie les noms publics, signatures, données, unités, provenance, erreurs, simulation, constructeur et dépendances (19 sections).
 - [x] Les contrats existants dans `kadi._types` sont repris sans modification (`RainProbResult(RainProbabilityResult)` conforme à `RainForecast`).
 - [x] Les oracles et critères de validation des calculs scientifiques (`OR-WE-01` à `OR-WE-12`) sont indépendants et traçables.
@@ -739,17 +739,17 @@ Les autres réserves antérieures relevées dans les revues précédentes resten
 
 ## 12. Checklist de clôture et approbation
 
-### Dossier scientifique
+### Dossier scientifique (arbitrages mainteneur ; validations externes suivies avant les lots concernés)
 
-- [x] `DE-1` : source géographique (`UN SALB / HDX cod-ab-ben`), licence (`CC BY 3.0 IGO`), CRS (`CRS84`), frontières et règle `covers` Python pur approuvés (`DC-WE-01` tracée).
-- [x] `DE-2` : seuils, régime `transitional`, méthodes, 7 classes SPI McKee et SPI OMM calendaire approuvés (`DC-WE-02`, `DC-WE-03` tracées).
-- [x] `DE-6` : protocole de calibration, métriques et méthode provisoire `experimental=True, calibrated=False` à poids décroissants approuvés (calibration empirique maintenue ouverte).
+- [x] `DE-1` : source géographique (`UN SALB / HDX cod-ab-ben`), licence (`CC BY 3.0 IGO`), CRS (`CRS84`), module de constantes Python pur `_benin_boundary.py` (zéro lecture fichier `FR-WE-70`) et règle `covers` approuvés par le mainteneur (`DC-WE-01` tracée ; suivi géomaticien externe ouvert).
+- [x] `DE-2` : seuils, régime `transitional`, méthodes, 7 classes SPI McKee/OMM (dont `very_wet`) et SPI OMM calendaire approuvés par le mainteneur (`DC-WE-02`, `DC-WE-03` tracées ; validation agronome/climatologue en attente avant T5/T7).
+- [x] `DE-6` : protocole de calibration, métriques, événement harmonisé au seuil `0,1 mm` et méthode provisoire `experimental=True, calibrated=False` à poids décroissants approuvés par le mainteneur (calibration empirique et avis climatologue maintenus ouverts).
 
 ### Dossier architecture
 
-- [x] `D6` : stratégie CHIRPS v3.0 optionnel, extra unifié `geo`, séparation SoilGrids et comportement sans extra approuvés (`ADR-0010`).
+- [x] `D6` : stratégie CHIRPS v3.0 optionnel, extra unifié `geo`, séparation SoilGrids et comportement sans extra approuvés par le mainteneur (`ADR-0010` ; suivi agronome avant T4).
 - [x] Frontières entre `weather`, `market`, `cache`, `_http`, `io` et `_types` documentées.
-- [x] Absence d'I/O à l'import (`CC-07`) et au constructeur (`FR-WE-70`) distinguée et contractualisée.
+- [x] Absence d'I/O à l'import (`CC-07`) et au constructeur (`FR-WE-70`, y compris zéro lecture de fichier pour la géométrie du Bénin via `_benin_boundary.py`) distinguée et contractualisée.
 
 ### Dossier produit
 
@@ -780,4 +780,4 @@ Les autres réserves antérieures relevées dans les revues précédentes resten
 | Conseiller de terrain (`QU-1`) | `pending` (suivi post-v2.0.0) | À renseigner | Retour terrain sur besoin futur HTML/PDF |
 | Formateur (`QU-4`) | `pending` (suivi avant T8) | À renseigner | Retour usage `kadi.weather.simulation` |
 
-**Décision de clôture T1 :** `pending` (en attente de revue et fusion de la PR T1 dans `refactor/v2.0.0`). `D6` est formellement acceptée (`ADR-0010`), mais aucun lot fonctionnel Phase 4 ne démarre avant fusion de T1 et approbation des demandes de changement `DC-WE-01` à `DC-WE-05` requises par chaque lot.
+**Décision de clôture T1 :** `pending` (en attente de revue et fusion de la PR #352 dans `refactor/v2.0.0`). `D6` est formellement acceptée par le mainteneur (`ADR-0010`), mais aucun lot fonctionnel Phase 4 ne démarre avant fusion de T1 et approbation des demandes de changement `DC-WE-01` à `DC-WE-05` requises par chaque lot ; les validations externes d'experts (agronome/climatologue, géomaticien, conseiller de terrain, formateur) restent explicitement suivies comme conditions de suivi des lots concernés.

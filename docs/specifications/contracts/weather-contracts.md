@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Accepted by maintainer (Phase 4, T1, 2026-12-27; implements approved decisions `D6`, `DE-1`, `DE-2`, `DE-6` provisional, `QU-1`, `QU-4`, and `FR-WE-21` Option B; subject to formal approval of Change Requests `DC-WE-01` to `DC-WE-05` before affected implementation lots) |
+| Status | Approved by maintainer (`2026-12-27`, Phase 4 T1; implements maintainer decisions `D6`, `DE-1`, `DE-2`, provisional `DE-6`, `QU-1`, `QU-4`, and `FR-WE-21` Option B; external expert reviews remain tracked as follow-up conditions in Section 19.2; subject to formal approval of Change Requests `DC-WE-01` to `DC-WE-05` before affected implementation lots) |
 | Target branch | `refactor/v2.0.0` |
 | Input baseline SHA | `38acd477c559afd7a0d612099da29f903b727342` (PR #350 `7aed7d1` and PR #351 `38acd47`) |
 | Governing ADRs | `ADR-0001`, `ADR-0004`, `ADR-0005`, `ADR-0006`, `ADR-0010` (`D6`) |
@@ -29,12 +29,12 @@
 
 | Decision | Approved choice | Normative impact |
 |---|---|---|
-| `D6` | `D6-C` (Open-Meteo default, CHIRPS v3.0 explicit behind `extra="geo"`, SoilGrids outside `geo`) | `ADR-0010`; `pyproject.toml` updated post-T1 |
-| `DE-1` | `DE-1-A` (full unsimplified UN SALB / HDX `cod-ab-ben` ADM0 polygon, `CRS84`, pure-Python `covers`, `0` deg buffer, zero `shapely`, later `kadi.processing.check_coordinates` alignment planned) | Satisfies `FR-WE-02`; requires `DC-WE-01` on `EXIGENCE.md` §1 line 24 |
-| `DE-2` | `DE-2A-2` (`transitional` regime for `centre`), Sivakumar + progressive cumulative Walter-Anyadike + `cessation >= onset` + `reliable >= 30y`, `DE-2C-3` (7 McKee SPI classes), `DE-2D-1` (WMO-No. 1090 calendar-month SPI), GDD no-cap default + `t_upper` | Requires `DC-WE-02` (`FR-WE-03`, `FR-WE-31`) and `DC-WE-03` (`FR-WE-62`); new WMO SPI-3 oracle |
-| `DE-6` | `DE-6-A` (provisional `experimental=True, calibrated=False`, `J+1..J+7`, native `precipitation_probability_max`, pure Markov $p_0 P^k$, provisional horizon-decaying weights, frozen subclass `RainProbResult`) | Satisfies `FR-WE-66`, `FR-WE-67`, `FR-MA-39`; calibration protocol tracked |
-| `QU-1` | `QU-1-A` (CSV and JSON only in v2.0.0 via `LocalityReport` + `kadi.io.write`; HTML/PDF deferred) | Satisfies `FR-X-01`, `FR-X-05` |
-| `QU-4` | `QU-4-B` (dedicated offline module `kadi.weather.simulation`, no `simulated` argument on production `Weather(...)`) | Requires `DC-WE-04` (`FR-WE-73`, `UC-8`) |
+| `D6` | `D6-C` (Open-Meteo default, CHIRPS v3.0 explicit behind `extra="geo"`, SoilGrids outside `geo`) | `ADR-0010` (maintainer `Accepted`; agronomist follow-up before T4); `pyproject.toml` updated post-T1 |
+| `DE-1` | `DE-1-A` (full unsimplified UN SALB / HDX `cod-ab-ben` ADM0 polygon compiled in pure-Python constant module `_benin_boundary.py`, `CRS84`, pure-Python `covers`, `0` deg buffer, zero `shapely`, zero constructor file I/O; later `kadi.processing.check_coordinates` alignment planned) | Maintainer approved (geomatician follow-up optional); satisfies `FR-WE-02` & `FR-WE-70`; requires `DC-WE-01` on `EXIGENCE.md` §1 line 24 |
+| `DE-2` | `DE-2A-2` (`transitional` regime for `centre`), Sivakumar + progressive cumulative Walter-Anyadike + `cessation >= onset` + `reliable >= 30y`, `DE-2C-3` (7 McKee SPI classes using `very_wet`), `DE-2D-1` (WMO-No. 1090 calendar-month SPI), GDD no-cap default + `t_upper` | Maintainer approved (agronomist/climatologist follow-up before T5/T7); requires `DC-WE-02` (`FR-WE-03`, `FR-WE-31`) and `DC-WE-03` (`FR-WE-62`); new WMO SPI-3 oracle |
+| `DE-6` | `DE-6-A` (provisional `experimental=True, calibrated=False`, `J+1..J+7`, unified `0.1 mm` rain-event threshold aligned between Open-Meteo `precipitation_probability_max` and pure Markov $p_0 P^k$, provisional horizon-decaying weights, frozen subclass `RainProbResult`) | Maintainer approved provisional (empirical calibration & climatologist sign-off open); satisfies `FR-WE-66`, `FR-WE-67`, `FR-MA-39` |
+| `QU-1` | `QU-1-A` (CSV and JSON only in v2.0.0 via `LocalityReport` + `kadi.io.write`; HTML/PDF deferred) | Maintainer approved (field advisor follow-up post-v2.0.0); satisfies `FR-X-01`, `FR-X-05` |
+| `QU-4` | `QU-4-B` (dedicated offline module `kadi.weather.simulation`, no `simulated` argument on production `Weather(...)`) | Maintainer approved (trainer follow-up before T8); requires `DC-WE-04` (`FR-WE-73`, `UC-8`) |
 
 ---
 
@@ -45,6 +45,7 @@
 ```text
 kadi/weather/
 ├── __init__.py      # Public API re-exports (no I/O or heavy third-party imports at import time)
+├── _benin_boundary.py  # Internal compiled pure-Python tuple constants for UN SALB Benin ADM0 (zero runtime file I/O)
 ├── location.py      # Location, AgroclimaticZone, RainfallRegime, Benin ADM0 pure-Python covers check
 ├── providers.py     # WeatherProvider, ForecastProvider, SoilProvider protocols; OpenMeteoProvider, ChirpsProvider, SoilGridsProvider
 ├── series.py        # build_daily_series, merge_precipitation_series, validate_weather_series, WeatherSeriesResult
@@ -157,7 +158,7 @@ type SoilClass = Literal["ferruginous", "ferrallitic", "sandy", "loamy"]
 type DroughtMethod = Literal["spi", "markov", "hurst", "combined"]
 type DroughtSeverity = Literal[
     "extremely_wet",
-    "severely_wet",
+    "very_wet",
     "moderately_wet",
     "near_normal",
     "moderately_dry",
@@ -372,7 +373,8 @@ def rain_probability(
     historical_precip_mm: pd.Series,
     *,
     days: int = 1,
-    min_mm: float = 1.0,
+    min_mm: float = 0.1,
+    forecast_prob_threshold_mm: float = 0.1,
     forecast_weights: Mapping[int, float] | None = None,
     issue_date: DateInput | None = None,
     issued_at_utc: datetime | None = None,
@@ -456,7 +458,7 @@ class Weather:
         self,
         days: int = 1,
         *,
-        min_mm: float = 1.0,
+        min_mm: float = 0.1,
         forecast_weights: Mapping[int, float] | None = None,
         source: WeatherSourceName = "open-meteo",
     ) -> RainProbResult: ...
@@ -508,9 +510,10 @@ class Weather:
 ### 3.1 Distinction Between `CC-07` and `FR-WE-70`
 
 - **Import guarantee (`CC-07`):** Importing `kadi` or `kadi.weather` MUST perform zero network calls, zero filesystem reads/writes, zero environment reads, zero SQLite initialization, and zero eager imports of optional `geo` packages (`xarray`, `netCDF4`, `shapely`, `rioxarray`, `rasterio`).
-- **Constructor guarantee (`FR-WE-70`):** Calling `Weather(lat, lon, name=None, ...)` validates `(lat, lon)` via `Location(lat, lon, name)` (using the pure-Python embedded Benin ADM0 geometry loaded strictly in memory on demand or as pure-Python data without filesystem writes) and stores injected references. It MUST perform:
+- **Constructor guarantee (`FR-WE-70`):** Calling `Weather(lat, lon, name=None, ...)` validates `(lat, lon)` via `Location(lat, lon, name)` against immutable in-memory Python tuple constants from `kadi/weather/_benin_boundary.py` and stores injected references. Neither `Location(...)` nor `Weather(...)` opens, reads, or writes any file on disk. It MUST perform:
+  - zero file reads (`open`, `Path.open`, `Path.read_text`, `json.load`, `importlib.resources`) and zero file writes;
   - zero HTTP requests;
-  - zero SQLite database creation or directory creation (never creating `~/.kadi/cache.db`);
+  - zero SQLite database creation, cache initialization, or directory creation (never creating `~/.kadi/cache.db`);
   - zero SoilGrids queries;
   - zero environment variable lookups unless `settings` is lazily resolved on the first operational call.
 
@@ -534,8 +537,8 @@ class Weather:
 2. Validate global WGS84 range (`lat` in `[-90.0, 90.0]`, `lon` in `[-180.0, 180.0]`), raising `ValidationError(..., argument="lat" | "lon")` otherwise.
 3. Validate study-area membership against the frozen **full unsimplified Benin national ADM0 boundary** (`DE-1-A`):
    - **Authoritative source:** HDX OCHA COD-AB Benin (`cod-ab-ben`, `ben_admin0.geojson`, source UN SALB / FAO GAUL edge-matched, `valid_from: 2023-06-01`, `updated: 2026-12-18`, `version: 1`).
-   - **License:** Creative Commons Attribution 3.0 IGO (`CC BY 3.0 IGO`), embedded with an explicit attribution notice and provenance metadata (`source`, `version`, `updated`, `license`, `sha256`) frozen in lot T2.
-   - **CRS and axis order:** `urn:ogc:def:crs:OGC:1.3:CRS84` (WGS84 `EPSG:4326`), stored in `(longitude, latitude)` order in the embedded JSON ring file; `Location(lat, lon)` accepts `(latitude, longitude)` and passes `(lon, lat)` to the spatial predicate.
+   - **Packaging and zero runtime file I/O (`FR-WE-70`, `CC-07`):** Generated offline from `ben_admin0.geojson` in lot T2 and frozen as an internal pure-Python constant module `kadi/weather/_benin_boundary.py` exposing compiled immutable tuple rings (`BENIN_ADM0_RINGS: tuple[tuple[tuple[float, float], ...], ...]`) alongside attribution and provenance constants (`SOURCE`, `VERSION`, `UPDATED`, `LICENSE`, `SOURCE_SHA256`). Because coordinates live as compiled Python constants rather than a runtime data file read with `open()`/`json.load()`, both `Location(...)` and `Weather(...)` guarantee strictly zero file reads, zero writes, zero cache initialization, and zero network calls.
+   - **CRS and axis order:** `urn:ogc:def:crs:OGC:1.3:CRS84` (WGS84 `EPSG:4326`), stored in `(longitude, latitude)` order inside `BENIN_ADM0_RINGS`; `Location(lat, lon)` accepts `(latitude, longitude)` and passes `(lon, lat)` to the spatial predicate.
    - **Geometry and predicate:** Full unsimplified `MultiPolygon` (`1` part, `0` holes, `8,864` vertices, valid, area `115,436.09 km^2`, envelope `lat [6.234061, 12.408611]`, `lon [0.774570, 3.851700]`), evaluated by a **pure-Python ray-casting + exact segment-inclusion predicate (`covers` semantics)** preceded by an envelope fast-reject check, with **zero buffer (`0.0 deg`)** and **zero `shapely` dependency**.
    - **Error diagnostic (`FR-WE-02`):** Out-of-study-area coordinates (including Paris, Lome, Aneho, Badagry, Lagos, Gaya, Diapaga, Gulf of Guinea, and swapped Benin coordinates such as `(2.4183, 6.3654)`) raise `ValidationError` naming `"lat"` / `"lon"` and stating that coordinates must lie inside the Benin national boundary (`WGS84`).
 
@@ -696,7 +699,7 @@ Every weather tabular payload uses a daily `DatetimeIndex` named `"date"` (sorte
 | `DroughtSeverity` | Mathematical interval | Boundary behavior |
 |---|---|---|
 | `"extremely_wet"` | `SPI >= 2.0` | `2.0 -> "extremely_wet"` |
-| `"severely_wet"` | `1.5 <= SPI < 2.0` | `1.5 -> "severely_wet"` |
+| `"very_wet"` | `1.5 <= SPI < 2.0` | `1.5 -> "very_wet"` |
 | `"moderately_wet"` | `1.0 <= SPI < 1.5` | `1.0 -> "moderately_wet"` |
 | `"near_normal"` | `-1.0 < SPI < 1.0` | `0.0 -> "near_normal"` |
 | `"moderately_dry"` | `-1.5 < SPI <= -1.0` | `-1.0 -> "moderately_dry"` |
@@ -895,7 +898,7 @@ class DailyRainProb:
 @dataclass(frozen=True, slots=True)
 class RainProbResult(RainProbabilityResult):
     horizons: tuple[DailyRainProb, ...] = ()
-    min_mm: float = 1.0
+    min_mm: float = 0.1
     issued_at_utc: datetime | None = None
     method: str = "provisional_horizon_weighted_open_meteo_markov"
     calibrated: bool = False
@@ -904,15 +907,18 @@ class RainProbResult(RainProbabilityResult):
 
 ### 12.2 Algorithm and Guarantees (`DE-6-A`)
 
-1. **Target event:** Daily rainfall `precip_mm >= min_mm` (default `1.0 mm`, must be finite and `> 0.0`, else `ValidationError`).
+1. **Harmonized target event (same threshold for forecast and Markov):** Both the forecast probability component and the Markov chain component MUST represent the **exact same precipitation event `precip_mm >= min_mm`**.
+   - With Open-Meteo's native `precipitation_probability_max` (which Open-Meteo defines strictly as measurable precipitation `> 0.1 mm`, `0.1 mm` resolution), the canonical default is **`min_mm = 0.1` mm** for both `OpenMeteo` (`precip_prob_pct / 100.0`) and `markov_transitions(historical_precip_mm, threshold_mm=0.1)`.
+   - **Strict threshold-consistency guard:** On `Weather.rain_probability(..., min_mm=0.1)` backed by Open-Meteo daily `precipitation_probability_max`, passing any `min_mm != 0.1` raises `ValidationError(..., argument="min_mm")` rather than silently blending a `0.1 mm` forecast probability with a different Markov threshold. On the functional API `drought.rain_probability(..., min_mm=0.1, forecast_prob_threshold_mm=0.1)`, callers MUST satisfy `forecast_prob_threshold_mm == min_mm` (otherwise `ValidationError(..., argument="min_mm")`), so higher thresholds (such as `1.0 mm`) are allowed only when the caller provides forecast probabilities defined at that exact threshold.
+   - Note: standalone `markov_transitions(precip_mm, *, threshold_mm=1.0)` retains its agronomic wet-day default of `1.0 mm` when called independently.
 2. **Strict horizons (`days` in `1..7`):** `days < 1` or `days > 7` raises `ValidationError(..., argument="days")`. Horizon `k` corresponds strictly to `issue_date + timedelta(days=k)` (`J+1` = tomorrow, never `J+0` today). `tomorrow` equals `horizons[0].prob`.
-3. **Native Open-Meteo probability:** Extracts `precip_prob_pct / 100.0` (Open-Meteo `precipitation_probability_max`, ensemble probability of `> 0.1 mm`; threshold offset vs `min_mm = 1.0 mm` explicitly documented). If a day's forecast probability is `NaN`/non-finite (`FR-WE-67`), it is excluded (`forecast_prob=None`) and does not inflate risk to `1.0` (that day falls back explicitly to `markov_prob` with `forecast_weight=0.0` while keeping the missing forecast documented in `DailyRainProb`).
-4. **Pure Markov propagation:** Computes transition matrix `P` via `markov_transitions(historical_precip_mm, threshold_mm=min_mm)` and propagates pure multi-step probabilities `p_markov(k) = (p_0 @ P**k)[wet]` from the last valid observed day. Never feeds `prob_combined` back into `current_p_wet`. Never uses a silent `0.5/0.5` fallback (`DataError` if historical transitions are insufficient).
+3. **Missing forecast values (`FR-WE-67`):** If a day's forecast probability is `NaN`/non-finite, it is excluded (`forecast_prob=None`) and never inflates risk to `1.0` (that day falls back explicitly to `markov_prob` evaluated at the same `min_mm` threshold with `forecast_weight=0.0`, while keeping `forecast_prob=None` visible in `DailyRainProb`).
+4. **Pure Markov propagation:** Computes transition matrix `P` via `markov_transitions(historical_precip_mm, threshold_mm=min_mm)` (using the exact same `min_mm` threshold as the forecast probability) and propagates pure multi-step probabilities `p_markov(k) = (p_0 @ P**k)[wet]` from the last valid observed day. Never feeds `prob_combined` back into `current_p_wet`. Never uses a silent `0.5/0.5` fallback (`DataError` if historical transitions are insufficient).
 5. **Provisional horizon-decaying weights (`DE-6-A`):**
    - `PROVISIONAL_FORECAST_WEIGHTS: Mapping[int, float]` defaults to `w_fc(k) = 0.85 - 0.075 * (k - 1)`:
      `{1: 0.85, 2: 0.775, 3: 0.70, 4: 0.625, 5: 0.55, 6: 0.475, 7: 0.40}`, with `w_markov(k) = 1.0 - w_fc(k)`.
    - Caller may override via `forecast_weights` (validated: keys covering `1..days`, finite values in `[0.0, 1.0]`).
-   - Result always carries `calibrated=False, experimental=True` until calibrated against paired rain-gauge observations and archived `precipitation_probability_max` lead-time forecasts (Section 19).
+   - Result always carries `calibrated=False, experimental=True` until calibrated empirically against paired rain-gauge observations and archived `precipitation_probability_max` lead-time forecasts (Section 19; extending to agronomic `1.0 mm` thresholds will require ensemble-member precipitation distributions or calibrated threshold-specific forecasts).
 
 ---
 
@@ -1053,4 +1059,4 @@ Every migrated `kadi.weather` submodule (T2 to T8) must satisfy all mandatory qu
 - **`D7` (`open`):** Price forecasting experimental gate belongs strictly to Phase 5 (`kadi.market`).
 - **`FR-X-07` (cross-module locality/market coherence):** Spans `kadi.weather` and `kadi.market`; `Location` provides validated WGS84 `(lat, lon)` coordinates in Phase 4, while the cross-module distance-coherence check with market coordinates is completed in Phase 5.
 - **`DE-6` calibration (`open` re-examination condition):** `rain_probability` remains flagged `calibrated=False, experimental=True` until a versioned paired dataset (Benin rain-gauge observations + archived daily `precipitation_probability_max` for J+1..J+7 across at least one full monsoon cycle) is evaluated chronologically by horizon (Brier score, ECE, log-loss) and signed off by a climate specialist.
-- **External expert reviews (`pending`):** Direct sign-offs from a Beninese agronomist/climatologist (`DE-2`, `DE-6`, soil/crop parameters), geomatician (`DE-1` IGN Benin direct export check), field advisor (`QU-1` future HTML/PDF need), and trainer (`QU-4`) remain tracked transparently in `docs/audit/phase-4/t1-decisions-and-contracts-review.md`.
+- **External expert reviews (explicitly distinct from maintainer decisions, `pending`):** Maintainer approval of T1 records the governance and architecture decisions for KadiPy 2.0.0, but does **not** substitute for external domain validation. Direct reviews by a Beninese agronomist/climatologist (`DE-2`, `DE-6` calibration, `PARAM-WE-01..04`, CHIRPS v3.0 access mode before T4/T5/T7), geomatician (`DE-1` optional direct IGN Benin export check), field advisor (`QU-1` post-v2.0.0 HTML/PDF need), and trainer (`QU-4` before T8) remain tracked as explicit follow-up conditions in `docs/audit/phase-4/t1-decisions-and-contracts-review.md`.

@@ -7,7 +7,7 @@
 | Phase | 4 - Agroclimatologie et météo |
 | Module principal | `kadi.weather` |
 | Environnement | `.kadi_venv` |
-| Statut | T0 fusionné dans `refactor/v2.0.0` (PR #350 `7aed7d1`, PR #351 `38acd47`) ; T1 terminé et prêt pour revue/fusion PR sur `docs/phase4-t1-decisions-contracts` (`D6`/`ADR-0010`, `DE-1`, `DE-2`, `DE-6` provisoire, `QU-1`, `QU-4` et `weather-contracts.md` arbitrés par le mainteneur ; `DC-WE-01` à `DC-WE-05` à approuver formellement avant les lots concernés ; aucun lot fonctionnel démarré). |
+| Statut | T0 fusionné dans `refactor/v2.0.0` (PR #350 `7aed7d1`, PR #351 `38acd47`) ; T1 en revue PR #352 sur `docs/phase4-t1-decisions-contracts` (`D6`/`ADR-0010`, `DE-1`, `DE-2`, `DE-6` provisoire, `QU-1`, `QU-4` et `weather-contracts.md` approuvés par le mainteneur ; validations externes d'experts maintenues en suivi avant les lots concernés ; `DC-WE-01` à `DC-WE-05` à approuver formellement avant les lots concernés ; aucun lot fonctionnel démarré). |
 | Branche de travail proposée | `docs/phase4-t1-decisions-contracts` (lot T1) ; branches dédiées par lot à partir de T2 |
 | Références | `REACTORISATION.md`, `EXIGENCE.md`, `USE-CASE.md`, `DEMARCHE-REFACTORISATION.md`, `CORE-CONTRACTS.md`, `docs/specifications/contracts/weather-contracts.md`, ADR-0001 à ADR-0010 et registre des décisions |
 
@@ -77,14 +77,14 @@ La Phase 4 doit satisfaire au minimum les objectifs suivants :
 
 ### 3.1 Décisions préalables à la migration
 
-| ID | Sujet | État actuel | Décision / action |
+| ID | Sujet | État actuel | Décision / suivi |
 |---|---|---|---|
-| `D6` | CHIRPS et architecture géospatiale | **`approved`** (`2026-12-27`, `ADR-0010`) | Option `D6-C` : Open-Meteo par défaut, CHIRPS v3.0 optionnel explicite derrière l'extra unifié `geo`, SoilGrids strictement hors `geo`. Migration `pyproject.toml` planifiée post-T1. |
-| `DE-1` | Limites de la zone d'étude au Bénin | **`approved`** (`2026-12-27`, `DC-WE-01`) | Option `DE-1-A` : polygone national ADM0 complet non simplifié UN SALB / HDX `cod-ab-ben` (`CRS84`, `CC BY 3.0 IGO`), règle `covers` sans tampon en Python pur (0 `shapely`) ; alignement ultérieur de `check_coordinates` planifié. |
-| `DE-2` | Seuils agroclimatiques, phénologie et SPI | **`approved`** (`2026-12-27`, `DC-WE-02`, `DC-WE-03`) | Régime `transitional` pour `centre`, Sivakumar + Walter-Anyadike cumulatif + `cessation >= onset` + `reliable >= 30y`, 7 classes McKee (1993), SPI stratifié mois calendaire OMM (`WMO-No. 1090`), GDD sans plafond + `t_upper` optionnel. |
-| `DE-6` | Pondération prévision / Markov | **`approved` (provisoire)** (`2026-12-27`) | Option `DE-6-A` (`experimental=True, calibrated=False`) : `precipitation_probability_max` Open-Meteo + Markov pur $p_0 P^k$, horizons `J+1..J+7`, poids décroissants (`0,85` à `0,40`), sous-classe figée `RainProbResult`. Protocole de calibration empirique conservé ouvert. |
-| `QU-1` | Format imprimable de la fiche de localité UC-6 | **`approved`** (`2026-12-27`) | Option `QU-1-A` : CSV et JSON uniquement en v2.0.0 (`LocalityReport` + `kadi.io.write`) ; HTML/PDF différés ultérieurement. |
-| `QU-4` | Public et comportement du mode simulation UC-8 | **`approved`** (`2026-12-27`, `DC-WE-04`) | Option `QU-4-B` : module isolé `kadi.weather.simulation.simulated_weather(..., seed=None)`, sans argument `simulated` sur `Weather(...)`, strictement hors réseau et hors cache réel. |
+| `D6` | CHIRPS et architecture géospatiale | **`approved` (mainteneur ; avis agronome suivi avant T4)** (`2026-12-27`, `ADR-0010`) | Option `D6-C` : Open-Meteo par défaut, CHIRPS v3.0 optionnel explicite derrière l'extra unifié `geo`, SoilGrids strictement hors `geo`. Migration `pyproject.toml` planifiée post-T1. |
+| `DE-1` | Limites de la zone d'étude au Bénin | **`approved` (mainteneur ; suivi géomaticien optionnel)** (`2026-12-27`, `DC-WE-01`) | Option `DE-1-A` : polygone national ADM0 complet non simplifié UN SALB / HDX `cod-ab-ben` (`CRS84`, `CC BY 3.0 IGO`) compilé dans le module Python pur `_benin_boundary.py` (zéro lecture fichier au constructeur `FR-WE-70`), règle `covers` sans tampon (0 `shapely`) ; alignement ultérieur de `check_coordinates` planifié. |
+| `DE-2` | Seuils agroclimatiques, phénologie et SPI | **`approved` (mainteneur ; validation agronome/climatologue en attente avant T5/T7)** (`2026-12-27`, `DC-WE-02`, `DC-WE-03`) | Régime `transitional` pour `centre`, Sivakumar + Walter-Anyadike cumulatif + `cessation >= onset` + `reliable >= 30y`, 7 classes McKee / OMM (`extremely_wet`, `very_wet`, `moderately_wet`, `near_normal`, `moderately_dry`, `severely_dry`, `extremely_dry`), SPI stratifié mois calendaire OMM (`WMO-No. 1090`), GDD sans plafond + `t_upper` optionnel. |
+| `DE-6` | Pondération prévision / Markov | **`approved` (mainteneur, provisoire/expérimental ; calibration et avis climatologue en attente)** (`2026-12-27`) | Option `DE-6-A` (`experimental=True, calibrated=False`) : événement pluvieux harmonisé au même seuil **`0,1 mm`** entre `precipitation_probability_max` Open-Meteo et Markov pur $p_0 P^k$ (rejet `ValidationError` en cas d'écart de seuil), horizons `J+1..J+7`, poids décroissants (`0,85` à `0,40`), sous-classe figée `RainProbResult` (`DailyRainProb`). Protocole de calibration empirique conservé ouvert. |
+| `QU-1` | Format imprimable de la fiche de localité UC-6 | **`approved` (mainteneur ; consultation conseiller terrain post-v2.0.0)** (`2026-12-27`) | Option `QU-1-A` : CSV et JSON uniquement en v2.0.0 (`LocalityReport` + `kadi.io.write`) ; HTML/PDF différés ultérieurement. |
+| `QU-4` | Public et comportement du mode simulation UC-8 | **`approved` (mainteneur ; consultation formateur en attente avant T8)** (`2026-12-27`, `DC-WE-04`) | Option `QU-4-B` : module isolé `kadi.weather.simulation.simulated_weather(..., seed=None)`, sans argument `simulated` sur `Weather(...)`, strictement hors réseau et hors cache réel. |
 
 `D6` est désormais arbitrée dans [ADR-0010](../../adr/ADR-0010-chirps-and-geo-optional-extra.md) (qui remplacera la politique transitoire d'`ADR-0009` lors du lot d'implémentation post-T1). Les cinq demandes de changement `DC-WE-01` à `DC-WE-05` (incluant `FR-WE-21` Option B : zéro comblement par `0,0` des précipitations manquantes) doivent être formellement approuvées avant les lots d'implémentation correspondants.
 
@@ -105,25 +105,25 @@ La résolution de ces éléments doit être tracée dans le registre des décisi
 
 ## 4. Architecture cible
 
-L'architecture cible suit la séparation définie dans `REACTORISATION.md` :
+L'architecture cible suit la séparation définie dans `REACTORISATION.md` et contractualisée dans `docs/specifications/contracts/weather-contracts.md` :
 
 ```text
 kadi/weather/
-├── __init__.py          # façade publique Weather et exports approuvés
-├── location.py          # coordonnées, zone d'étude, zone agroclimatique
-├── providers/
-│   ├── __init__.py
-│   ├── open_meteo.py    # récupération Open-Meteo, aucun calcul métier
-│   ├── chirps.py        # récupération CHIRPS, si D6 est approuvée
-│   └── soilgrids.py     # récupération SoilGrids, si retenue après audit
-├── series.py            # validation, fusion et continuité des séries journalières
-├── season.py            # onset et cessation
-├── growth.py            # degrés-jours de croissance
-├── water.py             # ET0, ruissellement et bilan hydrique
-└── drought.py           # SPI, Markov, Hurst et probabilité de pluie
+├── __init__.py          # exports publics approuvés (sans I/O ni import lourd à l'import)
+├── _benin_boundary.py   # module interne Python pur des coordonnées ADM0 UN SALB (0 lecture fichier au constructeur)
+├── location.py          # Location, zones south/centre/north, régimes bimodal/transitional/unimodal, covers Python pur
+├── providers.py         # protocoles + OpenMeteoProvider (défaut), ChirpsProvider (extra geo), SoilGridsProvider (base)
+├── series.py            # validation, continuité, fusion et provenance jour par jour
+├── season.py            # onset (Sivakumar / Walter-Anyadike cumulatif) et cessation (>= onset)
+├── growth.py            # degrés-jours de croissance (GDD) et CROP_PARAMS
+├── water.py             # ET0 Hargreaves/Penman-Monteith, ruissellement SCS-CN, bilan hydrique et rapport multi-cultures
+├── drought.py           # SPI OMM calendaire (7 classes McKee), Markov, Hurst et probabilité de pluie (RainProbResult)
+├── report.py            # LocalityReport et export CSV/JSON (UC-6, QU-1-A)
+├── simulation.py        # point d'entrée isolé simulated_weather(..., seed=None) (UC-8, QU-4-B)
+└── session.py           # façade Weather conforme au Protocol RainForecast
 ```
 
-Les structures utilisées par plusieurs modules doivent rester dans `kadi._types`. Les structures propres à une fonctionnalité météo doivent rester dans le module qui les définit.
+Les structures utilisées par plusieurs modules restent dans `kadi._types` (`ProvenanceEntry`, `RainForecast`, `RainProbabilityResult`). Les structures propres à une fonctionnalité météo restent dans leur module propriétaire (`RainProbResult(RainProbabilityResult)` et `DailyRainProb` dans `kadi.weather.drought`).
 
 ### 4.1 Dépendances autorisées
 
@@ -141,15 +141,15 @@ Les modules météo ne doivent plus importer `kadi._legacy`, `kadi.exceptions`, 
 
 ### 4.2 Contrats transversaux
 
-- Aucun accès réseau, lecture de fichier ou initialisation du cache à l'import.
-- Aucun appel réseau ni lecture de fichier dans `Weather(...)`.
-- Aucun repli simulé implicite après échec d'un fournisseur.
-- Les résultats qui combinent des données réelles et simulées portent `simulated=True`.
-- Les résultats exposent `input_provenance` et l'identité des sources utilisées.
-- Les unités sont explicites dans les noms ou les champs : `precip_mm`, `temp_min_c`, `temp_max_c`, `et0_mm`, etc.
-- Les dates sont normalisées et les fuseaux horaires traités explicitement.
+- Aucun accès réseau, lecture de fichier ou initialisation du cache à l'import (`CC-07`).
+- Aucun appel réseau, lecture de fichier (`open`/`json.load`), écriture ni initialisation de `CacheStore` dans `Location(...)` ou `Weather(...)` (`FR-WE-70`) ; la géométrie du Bénin est chargée comme constantes Python pures compilées (`_benin_boundary.py`).
+- Aucun repli simulé implicite après échec d'un fournisseur (`CC-01`) ; la simulation est strictement isolée dans `kadi.weather.simulation.simulated_weather(..., seed=None)` (`QU-4-B`, `DC-WE-04`).
+- Les résultats qui combinent des données réelles et simulées portent `simulated=True` (`CC-05`).
+- Les résultats exposent `input_provenance` et l'identité des sources utilisées (`CC-06`).
+- Les unités sont explicites dans les noms ou les champs : `precip_mm`, `temp_min_c`, `temp_max_c`, `et0_mm`, etc. (`CC-13`).
+- Les dates sont normalisées et les fuseaux horaires traités explicitement (`CC-12`).
 - Les objets de résultat publics sont nommés, immuables et typés, conformément à `FR-WE-74`.
-- La construction de `Weather` ne doit pas charger les dépendances géospatiales optionnelles.
+- La construction de `Weather` ne doit pas charger les dépendances géospatiales optionnelles (`ADR-0010`).
 
 ## 5. Lots de travail
 
@@ -188,28 +188,28 @@ Les modules météo ne doivent plus importer `kadi._legacy`, `kadi.exceptions`, 
 
 ### T2 - Localisation et configuration météo
 
-**Objectif :** établir une localisation déterministe et immuable.
+**Objectif :** établir une localisation déterministe et immuable sans aucune lecture de fichier au constructeur (`FR-WE-70`).
 
-- [ ] Remplacer `Location` par une structure immuable avec annotations strictes.
-- [ ] Valider les coordonnées finies, les plages latitude/longitude et la zone d'étude selon `DE-1`.
-- [ ] Déterminer les zones `south`, `centre`, `north` et régimes `bimodal` / `unimodal` selon `DE-2`.
+- [ ] Remplacer `Location` par une structure immuable (`@dataclass(frozen=True, slots=True)`) avec annotations strictes.
+- [ ] Générer hors ligne `kadi/weather/_benin_boundary.py` (polygone ADM0 complet UN SALB / HDX `cod-ab-ben`, `CRS84`, `CC BY 3.0 IGO`, constantes Python pures compilées) et valider les coordonnées par `covers` Python pur sans tampon ni `shapely` (`DE-1-A`, `DC-WE-01`).
+- [ ] Déterminer les zones `south`, `centre`, `north` et régimes `bimodal`, `transitional` (`centre`), `unimodal` selon `DE-2` (`DC-WE-02`).
 - [ ] Supprimer l'usage de `kadi._legacy.config`.
 - [ ] Injecter explicitement les paramètres nécessaires ou les résoudre depuis `Settings`.
-- [ ] Tester les limites, valeurs NaN/inf, coordonnées frontalières et immutabilité.
+- [ ] Tester les limites, valeurs NaN/inf, coordonnées frontalières (dont Lomé, Gaya, Karimama), l'absence stricte de lecture de fichier au constructeur (`FR-WE-70`) et l'immutabilité.
 
-Exigences principales : `FR-WE-01` à `FR-WE-04`.
+Exigences principales : `FR-WE-01` à `FR-WE-04`, `FR-WE-70`, `CC-07`.
 
 ### T3 - Fournisseurs Open-Meteo et séries météo
 
 **Objectif :** récupérer, valider et normaliser les observations et prévisions quotidiennes.
 
-- [ ] Implémenter le fournisseur Open-Meteo derrière une interface injectable.
+- [ ] Implémenter le fournisseur Open-Meteo derrière une interface injectable (`OpenMeteoProvider`, source par défaut selon `ADR-0010`).
 - [ ] Utiliser exclusivement `kadi._http` pour le transport HTTP.
-- [ ] Gérer les prévisions de 1 à 16 jours et valider les horizons invalides.
+- [ ] Gérer les prévisions de 1 à 16 jours (incluant `precipitation_probability_max`) et valider les horizons invalides.
 - [ ] Définir les schémas de réponse et convertir les champs vers les unités canoniques.
 - [ ] Implémenter la validation et la continuité des séries journalières.
 - [ ] Interpoler les températures uniquement pour les trous autorisés de 1 à 3 jours.
-- [ ] Appliquer la règle documentée pour les précipitations et préserver les trous plus longs comme valeurs manquantes.
+- [ ] Appliquer `DC-WE-05` (`FR-WE-21` Option B) : ne jamais combler par `0,0` les précipitations manquantes (conserver `NaN` et compter `missing_precip_days`).
 - [ ] Ajouter la provenance par observation et par source.
 - [ ] Couvrir les TTL : 24 heures pour les prévisions et 365 jours pour l'historique par défaut, surchargeables par argument.
 - [ ] Tester les réponses malformées, les erreurs HTTP, le timeout, le retry, le cache froid, le cache chaud et l'expiration.
@@ -218,85 +218,84 @@ Exigences principales : `FR-WE-10`, `FR-WE-11`, `FR-WE-14` à `FR-WE-16`, `FR-WE
 
 ### T4 - CHIRPS, SoilGrids et dépendances géospatiales
 
-**Objectif :** intégrer les sources complémentaires uniquement dans le périmètre approuvé par `D6`.
+**Objectif :** intégrer CHIRPS v3.0 en fournisseur optionnel explicite derrière `extra="geo"` et SoilGrids hors `geo`, conformément à `ADR-0010` (`D6-C`).
 
-- [ ] Migrer CHIRPS uniquement si D6 confirme son maintien.
-- [ ] Placer les dépendances raster et géospatiales dans l'extra approuvé, sans les importer à l'import de `kadi.weather`.
-- [ ] Lever `ConfigurationError` avec la clé et l'extra attendus lorsque CHIRPS est demandé sans dépendances optionnelles.
-- [ ] Exclure les dates CHIRPS dont la publication n'est pas acquise et les signaler explicitement.
-- [ ] Ne jamais remplacer silencieusement des dates non publiées par des zéros ou des valeurs Open-Meteo.
-- [ ] Établir la règle de fusion CHIRPS / Open-Meteo et tracer la source retenue jour par jour.
-- [ ] Auditer le rôle de SoilGrids, sa dépendance réelle à l'extra géospatial, son cache et ses règles de repli.
-- [ ] Supprimer tout fallback de classe de sol non documenté ou le rendre explicitement signalé et configurable.
-- [ ] Prévoir des tests de fonctionnement avec l'extra installé et des tests d'absence de l'extra.
+- [ ] Implémenter `ChirpsProvider` sur l'arborescence officielle CHIRPS v3.0 (`https://data.chc.ucsb.edu/products/CHIRPS/v3.0/`), activé uniquement sur demande explicite (`source="chirps"` ou `source="merged"`), après suivi agronome du mode d'accès.
+- [ ] Basculer `pyproject.toml` et `uv.lock` vers l'extra unifié `geo` (`xarray`, `netCDF4`, `shapely`, `rioxarray`, `rasterio` hors base ; mise à jour coordonnée de `kadi.io.netcdf` et `kadi.processing.normalize` depuis `ADR-0009`), sans aucun import avide à l'import de `kadi.weather`.
+- [ ] Lever `ConfigurationError` avec `key=<pkg>` et `extra="geo"` lorsque CHIRPS est demandé sans dépendances optionnelles.
+- [ ] Exclure les dates CHIRPS dont la publication officielle Final (3e semaine du mois suivant) n'est pas acquise et les lister dans `unpublished_dates`.
+- [ ] Ne jamais remplacer silencieusement des dates non publiées par des zéros ou des valeurs Open-Meteo (`CC-01`).
+- [ ] Établir la règle de fusion explicite CHIRPS / Open-Meteo (`source="merged"`) et tracer la source retenue jour par jour (`FR-WE-23`).
+- [ ] Implémenter `SoilGridsProvider` strictement hors `geo` (`kadi._http` + `CacheStore`, TTL 365 j), sans aucun fallback silencieux `"ferrugineux"` (`SourceUnavailableError` si indisponible ou classe WRB non mappée).
+- [ ] Prévoir la matrice CI avec et sans `kadipy[geo]` ainsi que des tests d'absence de l'extra.
 - [ ] Distinguer les tests réseau réels, non bloquants, des tests de transport simulé bloquants.
 
-Exigences principales : `FR-WE-12`, `FR-WE-13`, `FR-WE-14`, `FR-WE-16`, `FR-WE-23`.
+Exigences principales : `FR-WE-12`, `FR-WE-13`, `FR-WE-14`, `FR-WE-16`, `FR-WE-23`, `FR-IO-30`, `FR-DA-36`.
 
 ### T5 - Phénologie et degrés-jours de croissance
 
-**Objectif :** transformer les séries météorologiques en indicateurs de saison et de croissance.
+**Objectif :** transformer les séries météorologiques en indicateurs de saison et de croissance (après avis agronome sur les paramètres `PARAM-WE-02`).
 
-- [ ] Implémenter l'algorithme Sivakumar pour le régime unimodal selon le contrat approuvé.
-- [ ] Implémenter Walter-Anyadike pour les régimes bimodaux selon le contrat approuvé.
-- [ ] Implémenter la cessation et garantir qu'elle n'est jamais antérieure à l'onset de la même saison.
+- [ ] Implémenter l'algorithme Sivakumar (1988) pour le régime `unimodal` selon le contrat approuvé.
+- [ ] Implémenter Walter-Anyadike cumulatif progressif pour les régimes `bimodal` et `transitional` (retournant `(S1, S2)`, `onset_2=None` autorisé).
+- [ ] Implémenter la cessation à rebours (`>= 20 mm`) et garantir qu'elle n'est jamais antérieure à l'onset de la même saison (`duration_days` calculé dans tous les régimes).
 - [ ] Signaler `reliable=False` lorsque la climatologie dispose de moins de 30 ans de données, sans empêcher le calcul exploratoire.
-- [ ] Implémenter les GDD journaliers avec `Tbase` et paramètres propres à chaque culture.
-- [ ] Documenter la provenance, l'unité et la version de chaque paramètre cultural.
+- [ ] Implémenter les GDD journaliers (`FR-WE-40` sans plafond par défaut + `t_upper: float | None = None`) avec `Tbase` et paramètres propres à chaque culture.
+- [ ] Documenter la provenance, l'unité et la version de chaque paramètre cultural (sans créer de table bloquée par `G4 / DE-3`).
 - [ ] Retourner le cumul, le pourcentage du cycle et le stade, avec plafonnement à 100 %.
-- [ ] Distinguer données de température absentes et température sous le seuil de base.
+- [ ] Distinguer données de température absentes (`DataError`) et température sous le seuil de base (`0,0`).
 - [ ] Supprimer les alias et paramètres dépréciés v1.x non retenus dans l'API v2.
 
 Exigences principales : `FR-WE-30` à `FR-WE-36` et `FR-WE-40` à `FR-WE-44`.
 
 ### T6 - Hydrologie et bilan hydrique
 
-**Objectif :** produire des indicateurs hydriques fondés sur des paramètres et unités vérifiables.
+**Objectif :** produire des indicateurs hydriques fondés sur des paramètres et unités vérifiables (après arbitrage agronome/pédologue sur `PARAM-WE-01`, `03`, `04`).
 
-- [ ] Implémenter ET0 Hargreaves-Samani et comparer aux exemples de référence FAO-56.
-- [ ] Implémenter ET0 FAO-56 Penman-Monteith et comparer à l'exemple de référence spécifié.
+- [ ] Implémenter ET0 Hargreaves-Samani et comparer aux exemples de référence FAO-56 (`OR-WE-07`).
+- [ ] Implémenter ET0 FAO-56 Penman-Monteith complet (`elevation_m`, `lat_deg`, `day_of_year`, `RHmean` ou `RHmin`/`RHmax`) et comparer à l'exemple 18 de la FAO-56 (`OR-WE-08` : `3,88` / `3,9 mm/j`).
 - [ ] Valider humidité, vent, rayonnement, températures et latitude.
-- [ ] Définir les classes de sol supportées, leurs paramètres et leurs références.
-- [ ] Implémenter le ruissellement SCS-CN avec ajustement de l'humidité antérieure.
-- [ ] Implémenter le bilan hydrique journalier et les coefficients culturaux par stade.
-- [ ] Vérifier les invariants : réserve et déficit bornés, conservation de la réserve utile maximale et absence de valeurs négatives impossibles.
-- [ ] Retourner une erreur explicite si les séries requises sont absentes.
+- [ ] Définir les classes de sol supportées en anglais (`ferruginous`, `ferrallitic`, `sandy`, `loamy`), leurs paramètres et leurs références.
+- [ ] Implémenter le ruissellement SCS-CN (`runoff`) avec ajustement de l'humidité antérieure.
+- [ ] Implémenter le bilan hydrique journalier (`water_balance`), le rapport multi-cultures (`water_balance_report`, `FR-X-02`) et les coefficients culturaux par stade (`initial`, `mid`, `end`).
+- [ ] Vérifier les invariants : réserve et déficit bornés, conservation de la réserve utile maximale (`reserve + deficit == taw`) et absence de valeurs négatives impossibles.
+- [ ] Retourner une erreur explicite (`DataError`) si les séries requises sont absentes.
 - [ ] Ajouter des tests de propriétés pour les invariants hydrologiques.
 
-Exigences principales : `FR-WE-50` à `FR-WE-58`.
+Exigences principales : `FR-WE-50` à `FR-WE-58`, `FR-X-02`.
 
 ### T7 - Sécheresse et risque de pluie
 
-**Objectif :** fournir des indicateurs statistiques corrects et reproductibles.
+**Objectif :** fournir des indicateurs statistiques conformes aux standards OMM/McKee et au contrat provisoire `DE-6-A`.
 
-- [ ] Implémenter le SPI avec ajustement gamma, correction des cumuls nuls et transformation normale.
-- [ ] Vérifier les minima de données : 30 fenêtres et au moins 10 cumuls positifs.
-- [ ] Implémenter les classes SPI avec les bornes exactes approuvées en `DE-2`.
-- [ ] Implémenter la matrice de transitions de Markov et ignorer les paires contenant des valeurs manquantes.
-- [ ] Implémenter l'exposant de Hurst par la méthode R/S et documenter ses limites.
-- [ ] Implémenter la probabilité de pluie en respectant la décision `DE-6`.
-- [ ] Ignorer les prévisions NaN/inf sans produire artificiellement un risque maximal.
-- [ ] Retourner une `RainProbabilityResult` typée, conforme au `Protocol` `RainForecast`.
+- [ ] Implémenter le SPI stratifié par mois calendaire OMM (`WMO-No. 1090`, Gamma MLE `floc=0`, correction masse nulle `H(x)=q+(1-q)G(x)` avec `H(0)=q`, exclusion des mois incomplets) et valider contre `OR-WE-10` (`-0,6503` OND / `-0,8218` DJF).
+- [ ] Vérifier les minima de données : 30 occurrences du mois cible et au moins 10 cumuls positifs (`DataError`).
+- [ ] Implémenter les 7 classes SPI exactes de McKee et al. (1993) / OMM (`extremely_wet`, `very_wet`, `moderately_wet`, `near_normal`, `moderately_dry`, `severely_dry`, `extremely_dry`, `DC-WE-03`).
+- [ ] Implémenter la matrice de transitions de Markov (`markov_transitions`) et ignorer les paires contenant des valeurs manquantes.
+- [ ] Implémenter l'exposant de Hurst (`hurst_exponent`) par la méthode R/S et documenter ses limites.
+- [ ] Implémenter `rain_probability` selon `DE-6-A` (provisoire `experimental=True, calibrated=False`, événement pluvieux harmonisé au même seuil **`0,1 mm`** entre `precipitation_probability_max` Open-Meteo et Markov pur $p_0 P^k$, rejet `ValidationError` sur écart de seuil, horizons `J+1..J+7`, poids décroissants `0,85` à `0,40`, zéro repli `0,5/0,5`).
+- [ ] Ignorer les prévisions NaN/inf sans produire artificiellement un risque maximal (`FR-WE-67`).
+- [ ] Retourner `RainProbResult(RainProbabilityResult)` (avec `DailyRainProb`), conforme au `Protocol` `RainForecast`.
 - [ ] Tracer toutes les sources et indiquer `simulated=True` dès qu'une entrée est simulée.
 
 Exigences principales : `FR-WE-60` à `FR-WE-67` et `FR-MA-39` pour le contrat météo consommé ultérieurement par Market.
 
-### T8 - Façade `Weather` et cas d'utilisation UC-2 / UC-3
+### T8 - Façade `Weather`, simulation isolée et cas d'utilisation UC-2 / UC-3 / UC-6 / UC-8
 
 **Objectif :** exposer une API cohérente, sans effets de bord et vérifiée de bout en bout.
 
-- [ ] Construire `Weather(lat, lon, name=None, ...)` sans appel réseau ni lecture de fichier.
+- [ ] Construire `Weather(lat, lon, name=None, ...)` sans appel réseau, sans lecture/écriture de fichier, sans initialisation `CacheStore` (`FR-WE-70`) et sans paramètre `simulated` (`QU-4-B`).
 - [ ] Charger les composants et les données uniquement à la première opération qui en a besoin.
-- [ ] Réutiliser les données historiques déjà chargées au sein d'une même instance.
-- [ ] Exposer les méthodes publiques définies par le contrat : `onset`, `cessation`, `growing_degree_days`, `drought`, `rain_probability`, `water_balance`, `forecast` et `history`.
-- [ ] Retourner des dataclasses nommées et typées pour les résultats publics.
-- [ ] Implémenter `simulated=True` uniquement si `QU-4` le confirme ; rendre les données synthétiques déterministes et marquées dans chaque résultat.
-- [ ] Vérifier UC-2 : localité, saison, GDD, SPI et classe de sécheresse.
+- [ ] Réutiliser les données historiques déjà chargées au sein d'une même instance (`FR-WE-72`).
+- [ ] Exposer les méthodes publiques définies par le contrat : `onset`, `cessation`, `growing_degree_days`, `drought`, `rain_probability`, `water_balance`, `water_balance_report`, `locality_report`, `forecast` et `history`.
+- [ ] Retourner des dataclasses nommées, immuables et typées pour les résultats publics (`FR-WE-74`).
+- [ ] Implémenter le point d'entrée de simulation isolé `kadi.weather.simulation.simulated_weather(lat, lon, name=None, *, seed=None, clock=None)` (`QU-4-B`, `DC-WE-04`), 100 % hors réseau et hors cache réel, déterministe à `seed` entier identique et propageant `simulated=True` dans tous les résultats et exports (`CC-05`).
+- [ ] Vérifier UC-2 : localité, saison, GDD, SPI OMM et classe de sécheresse (7 classes).
 - [ ] Vérifier UC-3 : ET0, ruissellement, pluie efficace, évapotranspiration culturale, déficit, réserve utile et jours de stress.
-- [ ] Préparer UC-6 uniquement dans le périmètre de format confirmé par `QU-1`.
-- [ ] Vérifier l'échange `RainForecast` avec un faux consommateur Market sans importer `kadi.market` depuis `kadi.weather`.
+- [ ] Implémenter et vérifier UC-6 (`LocalityReport` et `export_locality_report` en CSV et JSON uniquement via `kadi.io.write`, `QU-1-A`).
+- [ ] Vérifier l'échange `RainForecast` (`RainProbResult`) avec un faux consommateur Market sans importer `kadi.market` depuis `kadi.weather`.
 
-Exigences principales : `FR-WE-70` à `FR-WE-74`, `FR-X-01`, `FR-X-02`, `FR-X-05`, `CC-05`, `CC-06` et `CC-07`.
+Exigences principales : `FR-WE-70` à `FR-WE-74`, `FR-X-01`, `FR-X-02`, `FR-X-05`, `FR-X-06`, `CC-05`, `CC-06` et `CC-07`.
 
 ### T9 - Qualité, audit et clôture
 
