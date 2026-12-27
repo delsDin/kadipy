@@ -21,12 +21,12 @@
 
 | Terme | Définition |
 |---|---|
-| Zone d'étude | Boîte englobante du Bénin : latitude 6,0° à 12,5° N, longitude 0,7° à 3,9° E (valeurs à confirmer par un agronome, voir décision DE-1 en section 8). |
+| Zone d'étude | Territoire national du Bénin défini par le polygone administratif ADM0 complet non simplifié UN SALB / HDX `cod-ab-ben` (`ben_admin0.geojson`, `CRS84`, licence `CC BY 3.0 IGO`), évalué par le prédicat `covers` sans tampon (`0 deg`) et sans dépendance `shapely` (`CR-0001` / `DC-WE-01`, décision `DE-1-A` ; suivi géomaticien optionnel en attente). |
 | Source réelle | Donnée obtenue d'un fournisseur externe ou d'un fichier fourni par l'utilisateur. |
 | Donnée simulée | Donnée synthétique générée de façon déterministe, uniquement sur demande explicite (`simulated=True`). |
 | Provenance | Liste des sources et des drapeaux `simulated` ayant contribué à un résultat. |
 | Saison | Période de pluies utiles, délimitée par un début (`onset`) et une fin (`cessation`). |
-| Régime bimodal / unimodal | Régime pluviométrique à deux saisons de pluies / à une saison. |
+| Régime bimodal / transitionnel / unimodal | Régime pluviométrique à deux saisons de pluies (`bimodal`, `south` : `lat < 7,5° N`), régime de transition (`transitional`, `centre` : `7,5 <= lat < 9,0° N`, traité par Walter-Anyadike avec `onset_2=None` autorisé) ou à une saison (`unimodal`, `north` : `lat >= 9,0° N`) (`CR-0002` / `DC-WE-02`, décision `DE-2A-2`). |
 | Cas d'utilisation (UC) | Scénario de bout en bout défini dans `USE-CASE.md` (`UC-1` à `UC-10`, à couvrir intégralement à la fin du développement ; `UC-1` à `UC-5` formant le noyau de référence Phase 0). |
 
 ---
@@ -185,8 +185,8 @@ Calculs agro-climatiques pour une localité. Dépend de `kadi.io`, `kadi.cache` 
 | ID | Exigence | Critère de vérification |
 |---|---|---|
 | FR-WE-01 | `Location` doit accepter une latitude et une longitude en degrés décimaux et refuser toute valeur hors plage (latitude −90 à 90, longitude −180 à 180) avec `ValidationError`. | Test paramétré sur bornes. |
-| FR-WE-02 | `Location` doit refuser, avec `ValidationError`, toute coordonnée hors de la zone d'étude, en indiquant la zone attendue dans le message. | Test sur coordonnées de Paris et de Lomé. |
-| FR-WE-03 | `Location` doit déterminer la zone agro-climatique (`south`, `centre`, `north`) et le régime (`bimodal`, `unimodal`) à partir de la latitude, avec les seuils de 7,5° N et 9,0° N. | Test paramétré sur valeurs proches des seuils. |
+| FR-WE-02 | `Location` doit refuser, avec `ValidationError`, toute coordonnée hors de la zone d'étude (polygone national ADM0 du Bénin `CRS84`, prédicat `covers` sans tampon, `CR-0001` / `DC-WE-01`), en indiquant la zone attendue dans le message. | Test sur coordonnées intérieures, frontalières et hors territoire (Paris, Lomé, Aného, Badagry, Lagos, Gaya, Diapaga, golfe de Guinée, coordonnées inversées). |
+| FR-WE-03 | `Location` doit déterminer la zone agro-climatique (`south`, `centre`, `north`) et le régime (`bimodal` pour `south`, `transitional` pour `centre`, `unimodal` pour `north`) à partir de la latitude, avec les seuils de 7,5° N et 9,0° N (`CR-0002` / `DC-WE-02`). | Test paramétré sur valeurs immédiatement inférieures, égales et supérieures aux seuils 7,5° N et 9,0° N. |
 | FR-WE-04 | `Location` doit être immuable après création. | Test de tentative de modification : `FrozenInstanceError`. |
 
 Note : les noms de zones passent du français (`Sud`, `Centre`, `Nord`) à l'anglais. Cette correspondance doit figurer dans la documentation de migration.
@@ -218,7 +218,7 @@ Note : les noms de zones passent du français (`Sud`, `Centre`, `Nord`) à l'ang
 | ID | Exigence | Critère de vérification |
 |---|---|---|
 | FR-WE-30 | `onset` doit retourner la date de début de saison pour la zone unimodale selon Sivakumar : un cumul d'au moins 20 mm sur 3 jours consécutifs, sans période sèche de plus de 7 jours dans les 30 jours suivants, recherché à partir du 1er mai. | Test sur série construite à la main dont la date est connue. |
-| FR-WE-31 | `onset` doit retourner la date de début de saison pour les zones bimodales selon Walter-Anyadike, pour les deux saisons (janvier à juillet, puis août à décembre). | Test sur série bimodale de référence. |
+| FR-WE-31 | `onset` doit retourner la date de début de saison selon Walter-Anyadike cumulatif progressif pour les régimes `bimodal` (`south`) et `transitional` (`centre`), sur les deux fenêtres (janvier à juillet, puis août à décembre), `onset_2=None` étant autorisé (`CR-0002` / `DC-WE-02`). | Test sur série bimodale/transitionnelle de référence, y compris cas `onset_2=None`. |
 | FR-WE-32 | `onset` doit retourner `None` pour une saison sans déclencheur, et ne jamais retourner une date hors de la fenêtre de recherche. | Test sur série sèche. |
 | FR-WE-33 | `onset` doit retourner l'algorithme utilisé et la zone, en plus de la date. | Test de structure. |
 | FR-WE-34 | `cessation` doit retourner la date à partir de laquelle le cumul restant de pluie passe sous 20 mm, calculé à rebours. | Test sur série de référence. |
@@ -377,8 +377,8 @@ Ces fonctions combinent plusieurs modules. Elles sont définies ici car aucun mo
 
 | ID | Question | Proposition |
 |---|---|---|
-| DE-1 | Valeurs exactes de la zone d'étude (bornes du Bénin) | À faire valider par un agronome ou une source cartographique officielle. |
-| DE-2 | Seuils agro-climatiques (7,5° N, 9,0° N) | Confirmer la source. Documenter la valeur choisie. |
+| DE-1 | Valeurs exactes de la zone d'étude (bornes du Bénin) | Approuvé mainteneur via `CR-0001` / `DC-WE-01` (`DE-1-A` : polygone national ADM0 UN SALB / HDX `cod-ab-ben`, `CRS84`, prédicat `covers` sans tampon ; suivi géomaticien optionnel en attente). |
+| DE-2 | Seuils agro-climatiques (7,5° N, 9,0° N) | Approuvé mainteneur via `CR-0002` / `DC-WE-02` (`DE-2A-2` : `south -> bimodal`, `centre -> transitional`, `north -> unimodal` ; validation agronome/climatologue en suivi avant T5/T7). |
 | DE-3 | Source de la table des cultures et des poids de contenants | Choisir une source unique (FAO ou INSAE), avec référence. |
 | DE-4 | Format du fichier local de configuration du carburant | Proposer `fuel.toml` avec clés `price_xof_l` et `updated_on`. |
 | DE-5 | Coefficients de perte de qualité par culture | Valeurs à valider par un spécialiste de la post-récolte. |
