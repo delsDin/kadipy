@@ -7,7 +7,7 @@
 | Phase | 4 - Agroclimatologie et météo |
 | Module principal | `kadi.weather` |
 | Environnement | `.kadi_venv` |
-| Statut | Cadrage lancé. Migration fonctionnelle conditionnée par les décisions d'entrée de phase, notamment `D6`. |
+| Statut | T0 fusionné dans `refactor/v2.0.0` (PR #350, SHA `7aed7d171139f101c620475fd98fade70702b8ae`) ; T1 à lancer pour arbitrer les décisions d'entrée de phase, notamment `D6` (aucun lot fonctionnel autorisé). |
 | Branche de travail proposée | `feat/phase-4-weather` |
 | Références | `REACTORISATION.md`, `EXIGENCE.md`, `USE-CASE.md`, `DEMARCHE-REFACTORISATION.md`, `CORE-CONTRACTS.md`, ADR-0001 à ADR-0009 et registre des décisions |
 
@@ -168,7 +168,7 @@ Les modules météo ne doivent plus importer `kadi._legacy`, `kadi.exceptions`, 
 - [x] Vérifier les contrats des composants v2 existants : `Settings`, `CacheStore`, `_http`, `KadiError`, `ProvenanceEntry`, `RainForecast` et `RainProbabilityResult`.
 - [x] Inventorier les données d'oracle météo et leur provenance sans modifier aucun oracle existant de Phase 1 à 3 (`UC-2` GDD/SPI-3, `UC-3` ET0/bilan, FAO-56 Ex. 18).
 - [x] Produire `docs/audit/phase-4/t0-audit-initial.md` et la matrice exigence / code / test / oracle / statut (`docs/audit/phase-4/weather-requirements-tests-matrix.csv`, `70` exigences).
-- [ ] Revue formelle et approbation du dossier T0 par le mainteneur (en attente ; ne vaut pas acceptation de `D6` ni autorisation des lots fonctionnels).
+- [x] Revue formelle et approbation du dossier T0 par le mainteneur (PR #350 fusionnée dans `refactor/v2.0.0` au SHA `7aed7d171139f101c620475fd98fade70702b8ae` ; ne vaut pas acceptation de `D6` ni autorisation des lots fonctionnels).
 
 **Sortie T0 :** baseline archivée, inventaire d'imports, carte des consommateurs, écarts de contrats, risques et liste des décisions requises. Aucune suppression de code pendant T0.
 
