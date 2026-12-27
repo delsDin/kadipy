@@ -6,11 +6,11 @@
 | Dépôt | `delsDin/kadipy` |
 | Branche cible | `refactor/v2.0.0` |
 | Phase | 3 - I/O et préparation des données |
-| Statut du document | Clôturé sous réserves explicites (PR #329 à #347 fusionnées dans `refactor/v2.0.0`, SHA `96bd8a59986be19e837e108417e9b229904e1d4a` ; approbation finale de la PR de clôture en attente) |
+| Statut du document | Clôturé sous réserves explicites (PR #329 à #348 fusionnées dans `refactor/v2.0.0` ; SHA de code `96bd8a59986be19e837e108417e9b229904e1d4a`, SHA de clôture documentaire `44c89e5b06dff0e71678a607f2e3b2e663f8138b`) |
 | Références normatives | `REACTORISATION.md`, `EXIGENCE.md`, `USE-CASE.md`, `DEMARCHE-REFACTORISATION.md`, `CORE-CONTRACTS.md`, ADR-0002, ADR-0003, ADR-0004, ADR-0006, ADR-0007, ADR-0008 et ADR-0009 |
 | Environnement de développement | `.kadi_venv` |
 
-> **Suivi d'exécution :** ce plan directeur a été exécuté de bout en bout à travers les PR #329 à #347 fusionnées dans `refactor/v2.0.0` (du SHA de départ `dc302a3205ca3ec7ad870a8b695881bd43b1c01c` au SHA de clôture `96bd8a59986be19e837e108417e9b229904e1d4a`). Les sections 1 à 12 conservent le cadrage initial de la phase ; les sections 13 et 16 consignent les preuves vérifiées et les réserves explicitement maintenues ouvertes (`G4`/`DE-3`, `QU-5`, `D6`, `SPEC-006`). Conformément à la décision du mainteneur (Option A), `kadi.processing` reste au statut `in_progress` dans `docs/audit/quality/module-migration-registry.json` tant que la porte `G4`/`DE-3` (`kadi.processing.crops`) reste ouverte.
+> **Suivi d'exécution :** ce plan directeur a été exécuté de bout en bout à travers les PR #329 à #348 fusionnées dans `refactor/v2.0.0` (du SHA de départ `dc302a3205ca3ec7ad870a8b695881bd43b1c01c` au SHA de code `96bd8a59986be19e837e108417e9b229904e1d4a`, puis clôture documentaire fusionnée en PR #348 au SHA `44c89e5b06dff0e71678a607f2e3b2e663f8138b`). Les sections 1 à 12 conservent le cadrage initial de la phase ; les sections 13 et 16 consignent les preuves vérifiées et les réserves explicitement maintenues ouvertes (`G4`/`DE-3`, `QU-5`, `D6`, `SPEC-006`). Clôturer la Phase 3 sous réserves ne clôt aucune de ces réserves : conformément à la décision du mainteneur (Option A), `kadi.processing` reste au statut `in_progress` dans `docs/audit/quality/module-migration-registry.json` tant que la porte `G4`/`DE-3` (`kadi.processing.crops`) reste ouverte.
 
 ---
 
@@ -476,7 +476,7 @@ Au démarrage de T0 :
 
 ## 13. Critères d'acceptation et de sortie de la Phase 3
 
-La Phase 3 ne peut être déclarée terminée sans réserve que lorsque tous les critères applicables sont satisfaits. État vérifié sur `refactor/v2.0.0` au SHA `96bd8a59986be19e837e108417e9b229904e1d4a` (PR #329 à #347 fusionnées) :
+La Phase 3 ne peut être déclarée terminée sans réserve que lorsque tous les critères applicables sont satisfaits. État vérifié sur `refactor/v2.0.0` au SHA de code `96bd8a59986be19e837e108417e9b229904e1d4a` (PR #329 à #347) et acté en clôture documentaire par la PR #348 (SHA `44c89e5b06dff0e71678a607f2e3b2e663f8138b`) :
 
 - [x] Les décisions de conception G1 à G5 nécessaires aux lots livrés sont documentées et acceptées (`ADR-0007` G1, `ADR-0008` G2, `ADR-0009` G3, contrats de données G5 ; réserve explicite : `G4`/`DE-3` reste ouvert pour `kadi.processing.crops` et les tables officielles).
 - [x] Les signatures publiques et contrats de données de `kadi.io` et `kadi.processing` sont documentés (`docs/specifications/contracts/io-contracts.md`, `processing-contracts.md`, `dataframe-contracts.md`, PR #330 et #332).
@@ -498,7 +498,7 @@ La Phase 3 ne peut être déclarée terminée sans réserve que lorsque tous les
 - [x] Aucun mécanisme de désérialisation `pickle` ne subsiste dans le code de production ; le scan AST (`tests/security/test_deserialization_security.py`, 117 tests sur 167 tests `tests/security`) porte sur l'ensemble de `kadi/`.
 - [x] Les fichiers `kadi/_sources/`, `kadi/_legacy/` et `kadi/exceptions.py` sont explicitement documentés comme dépendances différées des Phases 4 et 5 (T11, PR #343/#344), sans supprimer les composants encore utilisés par `weather` et `market`.
 - [x] Le registre (`docs/audit/quality/module-migration-registry.json`) et le rapport de migration (`docs/audit/quality/module-migration-status.md`) reflètent les statuts réels (`kadi.core` et `kadi.io` : `quality_validated` ; `kadi.processing` maintenu à `in_progress` tant que `G4`/`DE-3` reste ouvert, conformément à la décision Option A du mainteneur ; `kadi/kidas` consigné dans `retired_paths`).
-- [ ] La revue du mainteneur et la revue CI de la PR de clôture documentaire sont terminées et validées (en attente sur `docs/phase3-closure` ; aucune porte de qualité bloquante n'a été ignorée sur les PR #329 à #347).
+- [x] La revue du mainteneur et la revue CI de la PR de clôture documentaire sont terminées et validées (PR #348 fusionnée dans `refactor/v2.0.0` au SHA `44c89e5b06dff0e71678a607f2e3b2e663f8138b` ; aucune porte de qualité bloquante n'a été ignorée sur les PR #329 à #348).
 
 ## 14. Gestion des écarts et demandes de changement
 
@@ -530,15 +530,15 @@ Si un test révèle un défaut par rapport à un contrat accepté, corriger le d
 
 Les exemples et notebooks ne font pas partie des livrables de cette phase ; ils seront reconstruits pendant la Phase 6.
 
-## 16. Rapport de clôture - complété après exécution sur `96bd8a5`
+## 16. Rapport de clôture - complété après exécution (PR #348, `44c89e5`)
 
-**Statut :** Clôturé sous réserves explicites (`G4`/`DE-3`, `QU-5`, `D6`, `SPEC-006`), en attente d'approbation mainteneur et fusion de la PR de clôture documentaire (`docs/phase3-closure`).
+**Statut :** Clôturé sous réserves explicites (PR #348 fusionnée dans `refactor/v2.0.0` au SHA `44c89e5b06dff0e71678a607f2e3b2e663f8138b` ; réserves ouvertes maintenues : `G4`/`DE-3`, `QU-5`, `D6`, `SPEC-006`).
 
 | Élément | Résultat / preuve |
 |---|---|
 | SHA de départ de `refactor/v2.0.0` | `dc302a3205ca3ec7ad870a8b695881bd43b1c01c` (`dc302a3`, clôture Phase 2, PR #328) |
-| SHA de clôture Phase 3 (`refactor/v2.0.0`) | `96bd8a59986be19e837e108417e9b229904e1d4a` (`96bd8a5`, fusion PR #347) |
-| PR de la Phase 3 (19 PR fusionnées dans `refactor/v2.0.0`) | `#329` (`40e18f5`, T0 audit initial), `#330` (`34017a0`) et `#332` (`313d992`, T1 contrats & ADR-0007 à ADR-0009), `#331` (`863a9a3`, T2 CSV), `#333` (`a30d761`, T3 Excel), `#334` (`6722af2`, T4 JSON), `#335` (`061cfc3`, T5 NetCDF), `#336` (`44e9fb3`) et `#337` (`ce5ae50`, T6 API & dispatch), `#338` (`983974d`, T7 clean), `#339` (`98d94f8`, T8 validate), `#340` (`f30bbcd`, T9 normalize), `#341` (`d2e3005`, T10 pipeline & adaptateur cache), `#342` (`ab6637f`, synchro plans T0-T10), `#343` (`3f9718c`) et `#344` (`1ce1e95`, T11 retrait `kadi.kidas` & scan AST global), `#345` (`6279dce`, T12 validation UC-1/UC-7/UC-10 & CI `offline-integration`), `#346` (`f2cb351`, audit 09 matrice/couverture), `#347` (`96bd8a5`, normalisation `OSError` `_resolve_info_target` & +3 tests `info()` portant `kadi.io` >= `90,00 %`) |
+| SHA de clôture Phase 3 (`refactor/v2.0.0`) | Code et tests vérifiés : `96bd8a59986be19e837e108417e9b229904e1d4a` (`96bd8a5`, fusion PR #347) ; clôture documentaire : `44c89e5b06dff0e71678a607f2e3b2e663f8138b` (`44c89e5`, fusion PR #348) |
+| PR de la Phase 3 (20 PR fusionnées dans `refactor/v2.0.0`) | `#329` (`40e18f5`, T0 audit initial), `#330` (`34017a0`) et `#332` (`313d992`, T1 contrats & ADR-0007 à ADR-0009), `#331` (`863a9a3`, T2 CSV), `#333` (`a30d761`, T3 Excel), `#334` (`6722af2`, T4 JSON), `#335` (`061cfc3`, T5 NetCDF), `#336` (`44e9fb3`) et `#337` (`ce5ae50`, T6 API & dispatch), `#338` (`983974d`, T7 clean), `#339` (`98d94f8`, T8 validate), `#340` (`f30bbcd`, T9 normalize), `#341` (`d2e3005`, T10 pipeline & adaptateur cache), `#342` (`ab6637f`, synchro plans T0-T10), `#343` (`3f9718c`) et `#344` (`1ce1e95`, T11 retrait `kadi.kidas` & scan AST global), `#345` (`6279dce`, T12 validation UC-1/UC-7/UC-10 & CI `offline-integration`), `#346` (`f2cb351`, audit 09 matrice/couverture), `#347` (`96bd8a5`, normalisation `OSError` `_resolve_info_target` & +3 tests `info()` portant `kadi.io` >= `90,00 %`), `#348` (`44c89e5`, clôture documentaire Phase 3 et actualisation couverture sur `96bd8a5`) |
 | Décisions G1 à G5 | `G1` (`ADR-0007` Accepted : découplage `kadi.io` / `kadi._http` par Protocols `HttpRequester` / `HttpResponseLike`) ; `G2` (`ADR-0008` Accepted : `PipelineCachePort` + `CacheStorePipelineAdapter` Arrow IPC / JSON `orient="table"`, zéro `pickle`) ; `G3` (`ADR-0009` Accepted : imports paresseux `xls`/`geospatial`/NetCDF, renommage `geo` différé à `D6`) ; `G4` (`DE-3` Open : `kadi.processing.crops` et table officielle des contenants différés, `mapping` explicite requis) ; `G5` (contrats `io-contracts.md`, `processing-contracts.md`, `dataframe-contracts.md` approuvés en T1, PR #330/#332) |
 | `kadi.io` - CSV / Excel / JSON / NetCDF / API | Livrés et validés : `kadi/io/csv.py`, `excel.py`, `json.py`, `netcdf.py`, `api.py` (28/29 exigences `FR-IO-*` vérifiées en CI bloquante ; `FR-IO-30` partielle sous porte `D6` / `UC-9`) |
 | `write`, `info`, `ping` | Livrés dans `kadi/io/__init__.py` (`FR-IO-50` à `FR-IO-52`, `CC-14`, streaming CSV sans `pandas.read_csv`, normalisation `OSError` Python 3.12/3.13/3.14 vérifiée en PR #347) |
@@ -555,9 +555,9 @@ Les exemples et notebooks ne font pas partie des livrables de cette phase ; ils 
 | Matrice Python et CI | CI bloquante verte sur PR #345, #346 et #347 (`96bd8a5`) : matrices Python 3.12, 3.13 et 3.14 (`1130 passed, 1 skipped, 4 deselected`), job bloquant `offline-integration` (`24 passed` sous `tests/integration/io_processing/` et `tests/integration/processing/`, sans `continue-on-error`), `Excel optional extra` (`xlrd<2.0`), `Quality` (7/7 jobs) et `Secrets Scan`. Job réseau réel (`tests/integrations/test_weather_integration.py`) conservé séparément et non bloquant (`continue-on-error: true`, sujet CHIRPS suivi en Phase 4 / `D6`) |
 | Statut final du registre de migration | `docs/audit/quality/module-migration-registry.json` et `module-migration-status.md` : `kadi.core` = `quality_validated`, `kadi.io` = `quality_validated`, `kadi.processing` maintenu à `in_progress` tant que `G4`/`DE-3` reste ouvert (décision Option A du mainteneur), `kadi/kidas` retiré (`retired_paths`) |
 | Réserves restantes et portes ouvertes | `G4`/`DE-3` (référentiel officiel `kadi.processing.crops` et poids de contenants, `FR-DA-31`/`FR-DA-34`) ; `QU-5` (gouvernance table marchés, `FR-DA-35`) ; `D6` (CHIRPS et renommage éventuel `geospatial` -> `geo`, porte avant Phase 4 `kadi.weather`) ; `D7` (porte avant Phase 5 `kadi.market`) ; `SPEC-006` (`CC-01`, `CC-02`, `FR-DA-30` `à clarifier`) ; `kadi/_legacy/`, `kadi/_sources/`, `kadi/exceptions.py` préservés pour Phases 4/5 ; `examples/kidas/` différé en Phase 6 ; `tests/reference/` gelé et intact ; `mutmut` non activé en Phase 3 ; traçabilité complète détaillée dans `docs/audit/phase-3/requirements-tests-coverage-report.md` et `docs/audit/specifications/traceability-matrix.csv` |
-| Approbation du mainteneur | PR #329 à #347 approuvées et fusionnées ; approbation finale de clôture documentaire en attente sur la branche `docs/phase3-closure` |
+| Approbation du mainteneur | Approuvé et fusionné dans `refactor/v2.0.0` (PR #329 à #348 ; clôture actée sous réserves explicites par la PR #348 au SHA `44c89e5b06dff0e71678a607f2e3b2e663f8138b`) |
 
-**La Phase 3 est clôturée sous les réserves explicites listées ci-dessus ; la levée des portes `G4`/`DE-3`, `QU-5`, `D6` et `SPEC-006` fera l'objet de décisions dédiées avant promotion finale de `kadi.processing` et démarrage de la Phase 4.**
+**La Phase 3 est clôturée sous les réserves explicites listées ci-dessus (PR #348, SHA `44c89e5`). Clôturer une phase sous réserves ne clôt aucune de ses réserves : `G4`/`DE-3`, `QU-5`, `D6` et `SPEC-006` devront être rappelées lors des prochaines phases, audits et revues de PR, et aucune ne sera considérée comme clôturée sans décision documentée et preuves suffisantes.**
 
 ---
 
