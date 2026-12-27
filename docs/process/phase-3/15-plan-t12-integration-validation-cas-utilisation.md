@@ -12,10 +12,10 @@
 | SHA de départ fonctionnel (fusion T11, PR #343) | `3f9718c5963a15761b7ff6ecb46b41f3ac9eeb2b` (`3f9718c`) |
 | SHA de branchement (après clôture doc T11, PR #344) | `1ce1e95` |
 | Environnement | `.kadi_venv`, uv, Python 3.12 / 3.13 / 3.14 (local : Python 3.14.4) |
-| Statut du plan | PR #345 ouverte (`9613edc` / `aaecc97` : CI bloquante verte, 0 P1 ; approbation mainteneur en attente) |
+| Statut du plan | Fusionné dans `refactor/v2.0.0` (PR #345, SHA `6279dceb54d4ad914630bf0c33037b8c298615ac`) |
 | Références normatives | `EXIGENCE.md`, `USE-CASE.md`, `DEMARCHE-REFACTORISATION.md`, `io-contracts.md`, `processing-contracts.md`, `dataframe-contracts.md`, ADR-0002, ADR-0003, ADR-0004, ADR-0008, CC-05, CC-07, CC-15 |
 
-> **Suivi d'exécution :** T11 (PR #343) a été fusionné dans `refactor/v2.0.0` au SHA `3f9718c5963a15761b7ff6ecb46b41f3ac9eeb2b`, suivi de sa clôture documentaire (PR #344, `1ce1e95`). La branche `test/phase3-t12-use-case-validation` conserve `3f9718c` comme SHA de référence fonctionnel de T12. Sur la PR #345, tous les contrôles CI bloquants sont verts sur `9613edc` et `aaecc97` : job bloquant `offline-integration` (`24 passed, 1 warning in 3.30s` sur `aaecc97`), matrices Python 3.12 / 3.13 / 3.14 (`1127 passed, 1 skipped, 4 deselected`), `Excel optional extra`, `Quality` (7/7 jobs) et `Secrets Scan` (`Gitleaks`). Le job réseau réel non bloquant (`continue-on-error: true`) sur `9613edc` s'est terminé le 2026-12-26 à 21:34 UTC avec `2 passed` (`test_forecast_integration`, `test_historical_integration`) et `2 failed` (`test_phenology_and_hydrology_integration`, `test_risk_indicators_integration` : timeouts pytest > 60 s et avertissements externes CHIRPS `HTTP 403`), strictement distincts des 24 tests hors ligne. La clôture formelle de T12 reste subordonnée à l'approbation du mainteneur et à la fusion de la PR #345.
+> **Suivi d'exécution :** T11 (PR #343) a été fusionné dans `refactor/v2.0.0` au SHA `3f9718c5963a15761b7ff6ecb46b41f3ac9eeb2b`, suivi de sa clôture documentaire (PR #344, `1ce1e95`). La branche `test/phase3-t12-use-case-validation` conserve `3f9718c` comme SHA de référence fonctionnel de T12. Sur la PR #345, tous les contrôles CI bloquants sont verts sur `9613edc` et `aaecc97` : job bloquant `offline-integration` (`24 passed, 1 warning in 3.30s` sur `aaecc97`), matrices Python 3.12 / 3.13 / 3.14 (`1127 passed, 1 skipped, 4 deselected`), `Excel optional extra`, `Quality` (7/7 jobs) et `Secrets Scan` (`Gitleaks`). Le job réseau réel non bloquant (`continue-on-error: true`) sur `9613edc` s'est terminé le 2026-12-26 à 21:34 UTC avec `2 passed` (`test_forecast_integration`, `test_historical_integration`) et `2 failed` (`test_phenology_and_hydrology_integration`, `test_risk_indicators_integration` : timeouts pytest > 60 s et avertissements externes CHIRPS `HTTP 403`), strictement distincts des 24 tests hors ligne. La PR #345 a été approuvée par le mainteneur et fusionnée dans `refactor/v2.0.0` au SHA `6279dceb54d4ad914630bf0c33037b8c298615ac` (`6279dce`).
 
 ## 1. Objectif
 
@@ -423,7 +423,7 @@ Les commandes finales doivent être alignées sur les workflows et marqueurs ré
 - [x] Ruff, formatage, Mypy strict, Import Contracts, doctests, tests ciblés et suite standard passent localement et en CI sur `9613edc` et `aaecc97` (`Quality` 7/7, `1127 passed, 1 skipped, 4 deselected`).
 - [x] Les matrices Python 3.12, 3.13 et 3.14 passent en CI sur `9613edc` et `aaecc97` ; `Excel optional extra`, `Gitleaks` et le job bloquant `offline-integration` sont verts.
 - [x] Les seuils de couverture du plan directeur sont atteints sans exclusion artificielle (`kadi.io` 90 %, `kadi.processing` 96 %, global 87 %).
-- [ ] La revue du mainteneur approuve les changements et la PR #345 est fusionnée dans `refactor/v2.0.0` (en attente).
+- [x] La revue du mainteneur a approuvé les changements et la PR #345 a été fusionnée dans `refactor/v2.0.0` au SHA `6279dceb54d4ad914630bf0c33037b8c298615ac`.
 
 ## 13. Réserves et décisions à ne pas masquer
 
@@ -437,14 +437,14 @@ Les commandes finales doivent être alignées sur les workflows et marqueurs ré
 | Écart aux oracles v1.2.2 | Analyser et faire approuver ; ne pas modifier les oracles gelés à la volée. |
 | Compatibilité v1.x | Aucun shim ni migration automatique de cache ne doit être ajouté. |
 
-## 14. Rapport de clôture T12 - état vérifié sur PR #345 (`9613edc` / `aaecc97`)
+## 14. Rapport de clôture T12 - état vérifié sur PR #345 (fusionné : `6279dce`)
 
-**Statut :** CI bloquante verte sur `9613edc` et `aaecc97` (0 P1), résultats réseau réels de `9613edc` consignés ; prêt pour approbation mainteneur et fusion.
+**Statut :** Fusionné dans `refactor/v2.0.0` (PR #345, commit `6279dceb54d4ad914630bf0c33037b8c298615ac`).
 
 | Élément | Résultat / preuve |
 |---|---|
 | SHA de départ fonctionnel (fusion T11, PR #343) | `3f9718c5963a15761b7ff6ecb46b41f3ac9eeb2b` (`3f9718c`) ; branche créée depuis `1ce1e95` (clôture doc T11, PR #344) |
-| Branche et PR T12 | `test/phase3-t12-use-case-validation`, [PR #345](https://github.com/delsDin/kadipy/pull/345) (SHA de code vérifié : `9613edc`, CI bloquante confirmée sur `aaecc97`, mergeable) |
+| Branche et PR T12 | `test/phase3-t12-use-case-validation`, [PR #345](https://github.com/delsDin/kadipy/pull/345) fusionnée dans `refactor/v2.0.0` au SHA `6279dceb54d4ad914630bf0c33037b8c298615ac` (SHA de code vérifié : `9613edc`, CI bloquante confirmée sur `aaecc97`) |
 | Tests existants inventoriés | 4 fichiers (consolidés sous `tests/integration/`), 9 tests existants + 15 nouveaux tests dans `tests/integration/io_processing/v2/` = **24 tests hors ligne** (`24 passed` en local et en CI) |
 | UC-1 - scénario principal | Validé en CI (`test_uc1_price_survey.py` : CSV auto-détecté, `clean`, `normalize`, `validate` clé composite, `write` idempotent, non-mutation) |
 | UC-1 - alternatives et erreurs | Validé en CI (Excel multi-feuilles A1/A2 avec en-tête et cellules fusionnées, validation négative A3, `UC-E1-a` à `UC-E1-e`) |
@@ -464,7 +464,7 @@ Les commandes finales doivent être alignées sur les workflows et marqueurs ré
 | Scanner sécurité / Gitleaks | Local : `tests/security` `167 passed` (117 tests AST) ; CI `Secrets Scan` (`Gitleaks`) : **réussi sur `9613edc` et `aaecc97`** |
 | Statut des portes G4 / DE-3 / QU-5 | Tous conservés `open` (`kadi.processing` maintenu à `in_progress`, `crops.py` absent) |
 | Réserves restantes | `G4`/`DE-3`, `QU-5`, `D6`, `kadi/_legacy/`, `kadi/_sources/`, `kadi.exceptions`, sensibilité réseau externe du job `integration` toléré, étape optionnelle Codecov sans token (`fail_ci_if_error: false`, artefact `coverage.xml` conservé) |
-| Approbation du mainteneur | Prêt pour approbation finale et fusion de la PR #345 dans `refactor/v2.0.0` |
+| Approbation du mainteneur | Approuvé et fusionné dans `refactor/v2.0.0` (PR #345, commit `6279dceb54d4ad914630bf0c33037b8c298615ac`) |
 
 **T12 ne sera déclaré terminé qu'après validation de tous les critères applicables, vérification des preuves sur le SHA final et approbation du mainteneur.**
 
