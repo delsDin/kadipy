@@ -6,7 +6,7 @@
 | Branche cible | `refactor/v2.0.0` |
 | Phase | Phase 4 - `kadi.weather` |
 | Lot | T0 - Audit initial et caractérisation |
-| Statut | Audit exécuté sur `ec0af4a` ; revue mainteneur et PR T0 en attente |
+| Statut | Fusionné dans `refactor/v2.0.0` (PR #350, SHA `7aed7d171139f101c620475fd98fade70702b8ae` ; audit exécuté sur `ec0af4a` ; portes `D6` et T1 toujours ouvertes) |
 | Branche de travail | `docs/phase4-t0-weather-audit` (créée depuis `ec0af4ad459c4cd08ce191d9972d6f1e1fa05c49`, Option 1A approuvée) |
 | Environnement | `.kadi_venv` |
 | Version Python minimale | `>=3.12` |
@@ -743,7 +743,7 @@ T0 est terminé uniquement lorsque les éléments suivants sont vérifiés :
 - [x] DE-1, DE-2, DE-6, QU-1 et QU-4 sont enregistrées avec les preuves manquantes et décideurs attendus.
 - [x] Les réserves `G4` / `DE-3`, `QU-5` et `SPEC-006` restent explicitement ouvertes dans le rapport.
 - [x] Aucun code, contrat, dépendance ou oracle gelé n'a été modifié dans le cadre de T0.
-- [ ] Le rapport T0 et le plan des lots suivants ont été relus et approuvés par le mainteneur (en attente).
+- [x] Le rapport T0 et le plan des lots suivants ont été relus, approuvés et fusionnés par le mainteneur dans `refactor/v2.0.0` (PR #350, SHA `7aed7d171139f101c620475fd98fade70702b8ae` ; ne vaut ni acceptation de `D6` ni autorisation des lots fonctionnels).
 
 ## 14. Conditions de sortie et autorisation des lots suivants
 
@@ -828,12 +828,12 @@ find tests/weather -maxdepth 1 -type f -print | sort
 
 Les commandes de mypy strict temporaire, des tests réseau et de performance doivent être documentées séparément dans le rapport, avec leur configuration exacte.
 
-## 18. Rapport de clôture T0 - complété sur `ec0af4a`
+## 18. Rapport de clôture T0 - fusionné (PR #350, `7aed7d1`)
 
 | Élément | Résultat |
 |---|---|
 | SHA audité | `ec0af4ad459c4cd08ce191d9972d6f1e1fa05c49` (`ec0af4a`, fusion PR #349) |
-| Branche | `docs/phase4-t0-weather-audit` |
+| Branche et PR de fusion | `docs/phase4-t0-weather-audit`, [PR #350](https://github.com/delsDin/kadipy/pull/350) fusionnée dans `refactor/v2.0.0` au SHA `7aed7d171139f101c620475fd98fade70702b8ae` (`7aed7d1`) |
 | Environnement `.kadi_venv` | `Python 3.14.4`, `uv 0.11.16` (`uv lock --check` : 93 paquets), `pytest 9.2.0`, `ruff 0.17.7`, `mypy 2.4.1`, `import-linter 2.17`, `coverage 7.18.0` |
 | Fichiers météo inventoriés | 7 modules Python (`3 530` lignes) + `README.md` (`docs/audit/phase-4/weather-api-inventory.md`) |
 | Nombre de tests collectés | `131` tests dans `12` fichiers de `tests/weather/` (`0` marqueur `requirement`/`use_case`) |
@@ -853,10 +853,10 @@ Les commandes de mypy strict temporaire, des tests réseau et de performance doi
 | DE-1 / DE-2 / DE-6 | Caractérisées avec écarts critiques (Lomé dans les deux bbox `DE-1`, classes SPI `DE-2`, pondération `70/30` `DE-6`) ; validations attendues en T1 |
 | QU-1 / QU-4 | Cadrage et contraintes consignés ; consultations et décisions attendues en T1 |
 | Réserves Phase 3 | `G4` / `DE-3`, `QU-5`, `SPEC-006` maintenues explicitement ouvertes ; `kadi.weather` conservé à `not_started` |
-| Revue mainteneur | En attente sur la branche `docs/phase4-t0-weather-audit` |
-| Autorisation du premier lot fonctionnel | Non accordée (conditionnée par la revue T0 puis la résolution des gates `D6` et `T1`) |
+| Revue mainteneur | Approuvée et fusionnée dans `refactor/v2.0.0` (PR #350, SHA `7aed7d171139f101c620475fd98fade70702b8ae`) |
+| Autorisation du premier lot fonctionnel | Non accordée (T0 clôturé ; démarrage des lots fonctionnels toujours conditionné par la résolution explicite de `D6` et des décisions T1) |
 
-**T0 ne peut être déclaré terminé que lorsque ce tableau est renseigné, que les preuves sont accessibles et que le mainteneur a accepté le rapport.**
+**T0 est clôturé et accepté via la PR #350 (`7aed7d1`). La fusion de T0 ne clôt aucune porte ni réserve (`D6`, `DE-1`, `DE-2`, `DE-6`, `QU-1`, `QU-4`, ainsi que `G4`/`DE-3`, `QU-5`, `SPEC-006` et `D7`) ; le lot T1 reste préalable à toute réécriture fonctionnelle.**
 
 ---
 
