@@ -218,7 +218,7 @@ Les fichiers gelés de `tests/reference/` n'ont subi aucune modification.
 
 - `tests/unit/weather/` (`test_location.py`, `test_open_meteo.py`, `test_chirps.py`, `test_soilgrids.py`, `test_series.py`, `test_season.py`, `test_growth.py`, `test_water.py`, `test_drought.py`, `test_session.py`) ;
 - `tests/property/weather/` (invariants `cessation >= onset`, `reserve + deficit = taw`, bornes SPI/Markov/rain_prob) ;
-- `tests/security/weather/` (import et constructeur sans I/O `CC-07`/`FR-WE-70`, HTTPS strict `CC-08`, absence d'extra `FR-WE-13`, non-fuite de logs `CC-15`, cache sûr) ;
+- `tests/security/weather/` (absence d'I/O à l'import `CC-07`, séparément absence d'I/O lors de la construction de `Weather` `FR-WE-70`, HTTPS strict `CC-08`, absence d'extra `FR-WE-13`, non-fuite de logs `CC-15`, cache sûr) ;
 - `tests/integration/weather/` (UC-2, UC-3, UC-6, UC-8 hors ligne avec transports simulés + contrat `RainForecast` sans import `kadi.market`) ;
 - `tests/integrations/test_weather_integration.py` conservé séparément pour le job réseau réel non bloquant.
 

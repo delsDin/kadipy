@@ -199,7 +199,7 @@ Le rapport doit mentionner l'historique du job d'intégration réseau CHIRPS sig
 | ID | Sujet à caractériser | Preuves à réunir | Règle T0 |
 |---|---|---|---|
 | `DE-1` | Bornes de la zone d'étude du Bénin | Proposition actuelle `6,0° à 12,5° N`, `0,7° à 3,9° E`, limites administratives officielles, cas des localités frontalières | Ne pas confirmer les bornes sans source cartographique et validation métier |
-| `DE-2` | Seuils agroclimatiques `7,5° N` et `9,0° N`, classes SPI | Sources climatiques et agronomiques, séries locales de référence, classes McKee et al. (1993), impact sur zones et classes de sécheresse | Ne pas modifier les seuils ni les classes pendant T0 |
+| `DE-2` | Seuils agroclimatiques `7,5° N` et `9,0° N`, catégories SPI | Sources climatiques et agronomiques, séries locales de référence, sept catégories SPI de McKee et al. (1993) comme référence scientifique face à l'agrégation en cinq catégories proposée pour KadiPy, impact sur zones et classes de sécheresse | Ne pas modifier les seuils ni les classes pendant T0 |
 | `DE-6` | Pondération prévision / Markov de la probabilité de pluie | Justification du 70/30 actuel, résultats par horizon J+1 à J+7, disponibilité et qualité des observations | Ne pas conserver ni recalibrer implicitement la pondération |
 | `QU-1` | Format imprimable de la fiche UC-6 | Besoins du conseiller de terrain, usages hors ligne, besoins d'impression et dépendances | Comparer CSV/JSON à HTML/PDF/Markdown ; ne pas ajouter de format en T0 |
 | `QU-4` | Public et accès au mode simulation | Contrats `simulated=True`, déterminisme, propagation du marqueur et risques d'ambiguïté | Caractériser le code actuel et les écarts à `CC-05` / `FR-WE-73` sans redéfinir le produit |
