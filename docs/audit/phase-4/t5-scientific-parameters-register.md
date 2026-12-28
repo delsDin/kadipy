@@ -39,7 +39,7 @@
 | `maize` | `10.0` | `1300.0` | `None` | Sourcé (littérature primaire) | **Provisoire** (hérité v1.2.2, cycle moyen) | McMaster & Wilhelm (1997), *Agric. Forest Meteorol.* 87, 291-300 ; validation variétale INRAB en attente |
 | `rice` | `10.0` | `1500.0` | `None` | Sourcé (littérature primaire) | **Provisoire** (hérité v1.2.2) | Gao et al. (1992) / base FAO riz tropical (`10 degC`) ; validation INRAB en attente |
 | `cassava` | `14.0` | `3000.0` | `None` | Sourcé (littérature primaire) | **Provisoire** (hérité v1.2.2) | Matthews & Hunt (1994) / El-Sharkawy (2004) (`13-14 degC`) ; validation INRAB en attente |
-| `sorghum` | `10.0` | `1400.0` | `None` | Sourcé (littérature primaire) | **Provisoire** (hérité v1.2.2) | Hammer et al. (1993) / base FAO sorgho (`10 degC`) ; validation INRAB en attente |
+| `sorghum` | `11.0` | `1400.0` | `None` | Sourcé (littérature primaire) | **Provisoire** (hérité v1.2.2) | Hammer, Carberry & Muchow (1993), *Field Crops Res.* 33(3), 293-310 (`11 degC`) ; validation INRAB en attente |
 | `tomato` | `10.0` | `1000.0` | `None` | Sourcé (littérature primaire) | **Provisoire** (hérité v1.2.2) | Perry et al. (1997) / base FAO tomate (`10 degC`) ; validation INRAB en attente |
 
 ---

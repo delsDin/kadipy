@@ -177,13 +177,14 @@ CROP_PARAMS: Mapping[str, CropGrowthParams] = MappingProxyType(
         ),
         "sorghum": CropGrowthParams(
             crop="sorghum",
-            t_base_c=10.0,
+            t_base_c=11.0,
             gdd_required=1400.0,
             t_upper_c=None,
             source=(
-                "Tbase: Hammer et al. (1993) / FAO sorghum thermal base (10 degC); "
-                "gdd_required: provisional inherited baseline (v1.2.2, 1400 degC.d; "
-                "pending Benin agronomist/INRAB validation)."
+                "Tbase: Hammer, Carberry & Muchow (1993), Field Crops Res. "
+                "33(3), 293-310 (11 degC); gdd_required: provisional inherited "
+                "baseline (v1.2.2, 1400 degC.d; pending Benin agronomist/INRAB "
+                "validation)."
             ),
         ),
         "tomato": CropGrowthParams(

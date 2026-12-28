@@ -97,7 +97,7 @@ def test_growing_degree_days_arithmetic_t_upper_and_immutability() -> None:
         ("maize", 10.0, 1300.0),
         ("rice", 10.0, 1500.0),
         ("cassava", 14.0, 3000.0),
-        ("sorghum", 10.0, 1400.0),
+        ("sorghum", 11.0, 1400.0),
         ("tomato", 10.0, 1000.0),
     ],
 )
@@ -124,6 +124,42 @@ def test_crop_params_table_parametrized_provenance_and_computation(
     assert res.gdd_accumulated == pytest.approx((27.0 - expected_tbase) * 10.0)
     assert res.gdd_required == pytest.approx(expected_req)
     assert res.t_base_c == pytest.approx(expected_tbase)
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-WE-40")
+@pytest.mark.requirement("FR-WE-41")
+def test_sorghum_uses_hammer_1993_base_temperature_11_c() -> None:
+    """Sorghum GDD strictly applies Tbase=11.0 degC (Hammer, Carberry & Muchow, 1993)."""
+    params = CROP_PARAMS["sorghum"]
+    assert params.t_base_c == pytest.approx(11.0)
+    assert params.gdd_required == pytest.approx(1400.0)
+    assert "Hammer, Carberry & Muchow (1993)" in params.source
+    assert "11 degC" in params.source
+    assert "provisional" in params.source.lower()
+
+    idx = pd.date_range("2025-05-01", periods=10, freq="D")
+    # Mean temperature 10.5 degC lies strictly between 10 and 11 degC -> 0.0 degC.d for sorghum.
+    res_below = growing_degree_days(
+        pd.Series([10.0] * 10, index=idx),
+        pd.Series([11.0] * 10, index=idx),
+        "sorghum",
+        start="2025-05-01",
+        end="2025-05-10",
+    )
+    assert res_below.gdd_accumulated == 0.0
+    assert res_below.t_base_c == pytest.approx(11.0)
+
+    # Mean temperature 27.0 degC -> (27.0 - 11.0) * 10 = 160.0 degC.d.
+    res_warm = growing_degree_days(
+        pd.Series([22.0] * 10, index=idx),
+        pd.Series([32.0] * 10, index=idx),
+        "sorghum",
+        start="2025-05-01",
+        end="2025-05-10",
+    )
+    assert res_warm.gdd_accumulated == pytest.approx(160.0)
+    assert res_warm.pct_cycle == pytest.approx(160.0 / 1400.0 * 100.0)
 
 
 @pytest.mark.unit
