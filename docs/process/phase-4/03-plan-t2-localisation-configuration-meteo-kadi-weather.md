@@ -9,7 +9,7 @@
 | Module principal | `kadi.weather` |
 | Environnement | `.kadi_venv` |
 | Prérequis | T0 et T1 fusionnés ; décisions T1 applicables formellement ouvertes, approuvées et intégrées aux documents normatifs |
-| Statut | Étape 0 fusionnée (PR #354 `e201b04`) ; Étapes 1 à 7 implémentées et vérifiées localement sur `feat/phase4-t2-location-config` (en attente de CI et revue PR) |
+| Statut | **Terminé et fusionné** dans `refactor/v2.0.0` (Étape 0 : PR #354 `e201b04` ; Étapes 1 à 7 : PR #355 `34a5960`, `2026-12-28`, CI `17/17` verte sur `442d65b` ; réserves antérieures et consultations externes maintenues en suivi ; `kadi.weather` conservé à `not_started` dans le registre) |
 | Références principales | `docs/process/phase-4/00-phase-4-kadi-weather-plan.md`, `docs/specifications/contracts/weather-contracts.md`, `docs/specifications/EXIGENCE.md`, `docs/audit/specifications/decision-register.md`, `ADR-0010` |
 
 ## 1. Objectif
@@ -306,12 +306,12 @@ Interdictions :
 - [x] mypy strict sur les modules et tests concernés (`location.py`, `_benin_boundary.py`, `providers.py`, `kadi/weather/__init__.py`).
 - [x] pytest sur les tests unitaires, de propriétés, de sécurité, de performance et la suite complète hors ligne.
 - [x] Vérifier les frontières d'import avec import-linter (`5 kept, 0 broken`).
-- [x] Vérifier la couverture du périmètre météo migré T2 (`100 %` sur `location.py`, `_benin_boundary.py`, `providers.py` ; `87 %` global).
+- [x] Vérifier la couverture du périmètre météo migré T2 (`100 %` sur `location.py` `98/98` stmts `40/40` branches, `_benin_boundary.py` `17/17`, `providers.py` `20/20` ; `88 %` global local / `87,38 %` CI).
 - [x] Mettre à jour les matrices exigence / code / test / oracle / statut (`docs/audit/specifications/traceability-matrix.csv` et `docs/audit/phase-4/weather-requirements-tests-matrix.csv`) avec des références de tests exactes.
 - [x] Mettre à jour les documents normatifs uniquement selon les DC approuvées (`CR-0001` et `CR-0002` déjà fusionnées en PR #354).
 - [x] Ajouter les références de provenance et la licence du polygone.
 - [x] Documenter les limites de la classification statique et la distinction entre zone et climat observé.
-- [x] Mettre à jour le journal de lot et la description de PR (preuves locales consignées ; CI PR à confirmer après ouverture).
+- [x] Mettre à jour le journal de lot et la description de PR (PR #355 fusionnée au SHA `34a5960`, CI `17/17` verte sur `442d65b`).
 
 **Sortie :** lot vérifiable, traçable et documenté.
 
@@ -389,7 +389,7 @@ T2 est acceptable uniquement si toutes les conditions suivantes sont satisfaites
 - [x] Matrice de traçabilité mise à jour (`docs/audit/specifications/traceability-matrix.csv`).
 - [x] Rapport de baseline et rapport de validation T2 (`docs/audit/phase-4/t2-location-config-validation.md`).
 - [x] Documentation technique et attribution de la source cartographique.
-- [ ] Pull request dédiée fusionnée, avec SHA, résultats CI et limites documentées.
+- [x] Pull request dédiée fusionnée, avec SHA, résultats CI et limites documentées (PR #355 fusionnée dans `refactor/v2.0.0` au SHA `34a5960afe84c2bef6c9ed0977601ed36a734c23` le `2026-12-28`, tête PR `442d65b`, CI `17/17` verte ; job réseau réel non bloquant exclu de la validation CHIRPS).
 
 ## 12. Éléments qui restent ouverts après T2
 
@@ -408,13 +408,13 @@ T2 ne clôt automatiquement aucune des réserves suivantes :
 - [x] Les portes formelles T2 sont satisfaites (PR #354 `e201b04`).
 - [x] Les décisions et contrats appliqués sont cohérents entre tous les documents normatifs.
 - [x] Le code respecte les règles du dépôt et les décisions d'architecture.
-- [ ] Tous les tests du périmètre sont exécutés et réussis dans la CI (réussis localement ; exécution CI PR en attente).
-- [x] La couverture du périmètre respecte le seuil cible (`100 %` sur `location.py`, `_benin_boundary.py`, `providers.py` ; `87 %` global).
+- [x] Tous les tests du périmètre sont exécutés et réussis dans la CI (`17/17` jobs verts sur `442d65b` : `quality-gate`, `Python 3.12`/`3.13`/`3.14`, `Offline integration`, `Excel optional extra`, `Gitleaks`, `CodeQL` ; `1 209 passed, 1 skipped, 4 deselected` en local).
+- [x] La couverture du périmètre respecte le seuil cible (`100 %` sur `location.py`, `_benin_boundary.py`, `providers.py` ; `88 %` global local).
 - [x] Aucun effet de bord à l'import ou à la construction n'est observé.
 - [x] Les preuves de provenance et de reproductibilité du polygone sont archivées.
 - [x] Les réserves et consultations en attente sont toujours suivies.
 - [x] Le mainteneur a approuvé les modifications et les noms proposés.
-- [ ] La PR est fusionnée après revue formelle.
+- [x] La PR est fusionnée après revue formelle (PR #355 fusionnée dans `refactor/v2.0.0` au SHA `34a5960` le `2026-12-28`).
 
 ---
 
