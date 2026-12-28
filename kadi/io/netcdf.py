@@ -40,7 +40,7 @@ type DateInput = str | date | datetime
 logger = logging.getLogger("kadi.io.netcdf")
 
 _NETCDF_EXTENSIONS: frozenset[str] = frozenset({".nc", ".netcdf"})
-_NETCDF_EXTRA = "geospatial"
+_NETCDF_EXTRA = "geo"
 _NETCDF_ENGINE = "netcdf4"
 _LAT_ALIASES: frozenset[str] = frozenset({"lat", "latitude"})
 _LON_ALIASES: frozenset[str] = frozenset({"lon", "longitude"})
@@ -893,7 +893,7 @@ def read_netcdf(
 ) -> pd.DataFrame:
     """Read a NetCDF file into a flat tabular ``pandas.DataFrame``.
 
-    Lazily imports ``xarray`` and ``netCDF4`` (ADR-0009), applies optional
+    Lazily imports ``xarray`` and ``netCDF4`` (ADR-0010), applies optional
     inclusive spatial and UTC temporal slicing, materializes dimensions and
     selected data variables as columns with a fresh ``RangeIndex``, and closes
     the dataset before returning.
@@ -917,7 +917,7 @@ def read_netcdf(
             ``lon_bounds``, or ``time_bounds`` is invalid, or if ``variable``
             does not exist in the dataset.
         ConfigurationError: If ``xarray`` or ``netCDF4`` is not installed
-            (``extra="geospatial"``).
+            (``extra="geo"``).
         SourceUnavailableError: If ``path`` does not exist, is a directory, or
             cannot be opened for reading.
         DataError: If the NetCDF file is corrupted, contains no data variables,
@@ -1008,7 +1008,7 @@ def write_netcdf(
 ) -> Path:
     """Serialize a ``pandas.DataFrame`` atomically to a NetCDF file.
 
-    Lazily imports ``xarray`` and ``netCDF4`` (ADR-0009), converts ``data`` to
+    Lazily imports ``xarray`` and ``netCDF4`` (ADR-0010), converts ``data`` to
     an ``xarray.Dataset`` without mutating the input, writes to a temporary
     ``.nc`` file in the destination directory via ``engine="netcdf4"``, and
     atomically replaces ``path``.
@@ -1033,7 +1033,7 @@ def write_netcdf(
             invalid or uses an unsupported suffix, ``index_cols`` is invalid or
             leaves no data column, or ``create_parents`` is not a boolean.
         ConfigurationError: If ``xarray`` or ``netCDF4`` is not installed
-            (``extra="geospatial"``).
+            (``extra="geo"``).
         SourceUnavailableError: If the parent directory does not exist (when
             ``create_parents=False``), ``path`` is a directory, or an OS error
             prevents writing.

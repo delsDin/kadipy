@@ -112,7 +112,7 @@ class IOInfo:
 |---|---|
 | `ValidationError` | Invalid argument value (unknown `encoding`, unsupported extension, invalid `orient`, negative `nrows`/`skip_rows`, scalar JSON root, missing `client` for remote URL, non-DataFrame input). Always includes `argument`. |
 | `SourceUnavailableError` | Local file does not exist (`FR-IO-05`), path is a directory, OS permission error reading/writing, remote API unreachable, HTTP error, or non-JSON API response (`FR-IO-42`). Preserves safe `__cause__` and never leaks secrets (`CC-15`). |
-| `ConfigurationError` | Required optional dependency missing (`xlrd` for `.xls` with `extra="xls"`; `xarray`/`netCDF4` for NetCDF with `extra="geospatial"`, per `ADR-0009`), or non-HTTPS URL (`CC-08`). |
+| `ConfigurationError` | Required optional dependency missing (`xlrd` for `.xls` with `extra="xls"`; `xarray`/`netCDF4` for NetCDF with `extra="geo"`, per `ADR-0010`), or non-HTTPS URL (`CC-08`). |
 | `DataError` | Source exists and is readable, but content is syntactically malformed or cannot be parsed into a tabular `DataFrame` (corrupted CSV/Excel/JSON/NetCDF payload, incompatible dimensions). |
 
 ## 3. Submodule Contracts
@@ -286,7 +286,7 @@ def write_netcdf(
 
 - **Path, extension, engine, and lazy dependency guard (`FR-IO-30`, `CC-07`, `ADR-0009`):**
   - `read_netcdf` and `write_netcdf` accept `.nc` and `.netcdf` paths (case-insensitive; any other suffix or blank path raises `ValidationError(argument="path")`).
-  - `xarray` and `netCDF4` are imported lazily only inside `read_netcdf` / `write_netcdf` (zero eager import on `import kadi`, `kadi.io`, or `kadi.io.netcdf`). If `xarray` is unavailable, raises `ConfigurationError(..., key="xarray", extra="geospatial")`; if `netCDF4` is unavailable, raises `ConfigurationError(..., key="netCDF4", extra="geospatial")`.
+  - `xarray` and `netCDF4` are imported lazily only inside `read_netcdf` / `write_netcdf` (zero eager import on `import kadi`, `kadi.io`, or `kadi.io.netcdf`). If `xarray` is unavailable, raises `ConfigurationError(..., key="xarray", extra="geo")`; if `netCDF4` is unavailable, raises `ConfigurationError(..., key="netCDF4", extra="geo")`.
   - Both reading and writing explicitly use `engine="netcdf4"` (no silent fallback to another backend).
   - Missing files, directory paths, or OS read/write errors raise `SourceUnavailableError(source=str(path))`. Corrupted files or incompatible dataset structures raise `DataError`.
 - **Variable selection and tabular return (`FR-IO-31`):**
@@ -454,7 +454,7 @@ def ping(
     - **CSV (`.csv`):** resolves encoding and delimiter via bounded sample (same deterministic rules as `read_csv`) and counts logical CSV data records via streaming `csv.reader` (honoring quoted multiline fields) without loading the full `DataFrame` in memory; sets `encoding` to the detected codec and `sheets=None`.
     - **Excel (`.xlsx`, `.xls`):** populates `sheets` in workbook order, sets `encoding=None`, and inspects the selected `sheet` with `header="auto"` rules (using read-only streaming for `.xlsx` and lazy `xlrd` for `.xls`, raising `ConfigurationError(key="xlrd", extra="xls")` if `xlrd` is missing).
     - **JSON (`.json`):** parses using `read_json` default rules (`flatten=True`, `sep="."`); sets `encoding="utf-8"` and `sheets=None`.
-    - **NetCDF (`.nc`, `.netcdf`):** lazily imports `xarray` and `netCDF4` (`ConfigurationError(key=..., extra="geospatial")` if missing), inspects dimensions, coordinates, and data variables without calling `.load()` on variable arrays, sets `columns` to materialized dimension/coordinate columns followed by data variables, `n_rows` to the tabular row count (product of used dimension sizes, or `1` for 0-D scalar variables), `n_cols=len(columns)`, `sheets=None`, and `encoding=None`.
+    - **NetCDF (`.nc`, `.netcdf`):** lazily imports `xarray` and `netCDF4` (`ConfigurationError(key=..., extra="geo")` if missing), inspects dimensions, coordinates, and data variables without calling `.load()` on variable arrays, sets `columns` to materialized dimension/coordinate columns followed by data variables, `n_rows` to the tabular row count (product of used dimension sizes, or `1` for 0-D scalar variables), `n_cols=len(columns)`, `sheets=None`, and `encoding=None`.
 - **`ping` (`FR-IO-52`):**
   - Validates `source` is a non-blank `PathInput` (`ValidationError(argument="source")`), and validates `client`, `token`, and `timeout_s` whenever supplied (`ValidationError` on invalid values, regardless of whether `source` is a local path, an HTTPS URL, or a non-HTTPS URL).
   - For local paths: returns `True` if the path refers to an existing readable regular file, and `False` if the path is missing, is a directory, or cannot be opened for reading (never raises for unreachable local paths and never issues network calls).

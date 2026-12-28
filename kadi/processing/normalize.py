@@ -415,15 +415,14 @@ def _build_market_lookup(reference: object) -> dict[str, tuple[str, float, float
 
 
 def _import_shapely_point() -> Any:
-    """Lazily import ``shapely.geometry.Point`` (ADR-0009, FR-DA-36)."""
+    """Lazily import ``shapely.geometry.Point`` (ADR-0010, FR-DA-36)."""
     try:
         from shapely.geometry import Point
     except ImportError as exc:
         raise ConfigurationError(
-            "add_geometry requires 'shapely'. Install with: "
-            "pip install 'kadipy[geospatial]'",
+            "add_geometry requires 'shapely'. Install with: pip install 'kadipy[geo]'",
             key="shapely",
-            extra="geospatial",
+            extra="geo",
         ) from exc
     return Point
 
@@ -842,7 +841,7 @@ def add_geometry(
     lon_col: str,
     geometry_col: str = "geometry",
 ) -> pd.DataFrame:
-    """Create a WGS84 ``shapely.geometry.Point(lon, lat)`` column lazily (FR-DA-36, ADR-0009).
+    """Create a WGS84 ``shapely.geometry.Point(lon, lat)`` column lazily (FR-DA-36, ADR-0010).
 
     Rows where either ``lat_col`` or ``lon_col`` is missing receive ``None``.
     Non-missing coordinates must be finite and within legal WGS84 bounds.
@@ -864,7 +863,7 @@ def add_geometry(
             exists in ``df.columns``, or if any non-missing coordinate is
             non-finite or outside WGS84 limits.
         ConfigurationError: If ``shapely`` is not installed (``key="shapely"``,
-            ``extra="geospatial"``).
+            ``extra="geo"``).
 
     Example:
         >>> import pandas as pd

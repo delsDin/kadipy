@@ -17,13 +17,21 @@ from kadi._types import ProvenanceEntry
 from kadi.cache import CacheStore
 from kadi.config import Settings
 from kadi.weather import (
+    CHIRPS_DEFAULT_AVAILABILITY_LAG_DAYS,
+    CHIRPS_V3_DAILY_RNL_URL,
+    SOILGRIDS_CLASSIFICATION_URL,
+    WRB_TO_SOIL_CLASS,
+    ChirpsProvider,
     ForecastProvider,
     Location,
     OpenMeteoProvider,
+    SoilGridsProvider,
+    SoilProvider,
     Weather,
     WeatherProvider,
     WeatherSeries,
     build_daily_series,
+    fetch_merged_history,
 )
 
 
@@ -47,37 +55,60 @@ class _DummyTransport:
 @pytest.mark.unit
 @pytest.mark.requirement("CC-07")
 @pytest.mark.requirement("CC-11")
-def test_weather_package_exports_exact_t3_public_api() -> None:
-    """kadi.weather exposes the exact approved T2+T3 public English symbols."""
+def test_weather_package_exports_exact_t4_public_api() -> None:
+    """kadi.weather exposes the exact approved T2+T3+T4 public English symbols."""
     expected = [
+        "CHIRPS_DEFAULT_AVAILABILITY_LAG_DAYS",
+        "CHIRPS_V3_DAILY_RNL_URL",
+        "SOILGRIDS_CLASSIFICATION_URL",
+        "WRB_TO_SOIL_CLASS",
         "AgroclimaticZone",
+        "ChirpsProvider",
         "ForecastProvider",
         "Location",
         "OpenMeteoProvider",
         "RainfallRegime",
         "SoilClass",
+        "SoilGridsProvider",
         "SoilProvider",
         "Weather",
         "WeatherProvider",
         "WeatherSeries",
         "WeatherSourceName",
         "build_daily_series",
+        "fetch_merged_history",
         "merge_precipitation_series",
         "validate_weather_series",
     ]
     assert kadi.weather.__all__ == expected
     for name in expected:
         assert hasattr(kadi.weather, name)
+    assert CHIRPS_DEFAULT_AVAILABILITY_LAG_DAYS == 21
+    assert CHIRPS_V3_DAILY_RNL_URL.startswith("https://")
+    assert SOILGRIDS_CLASSIFICATION_URL.startswith("https://")
+    assert callable(fetch_merged_history)
+    with pytest.raises(TypeError):
+        WRB_TO_SOIL_CLASS["CustomSoil"] = "loamy"  # type: ignore[index]
 
 
 @pytest.mark.unit
 @pytest.mark.requirement("FR-WE-10")
-def test_open_meteo_and_fake_providers_conform_to_protocols() -> None:
-    """OpenMeteoProvider and custom fake adapters satisfy WeatherProvider and ForecastProvider."""
+@pytest.mark.requirement("FR-WE-12")
+@pytest.mark.requirement("FR-WE-53")
+def test_open_meteo_chirps_soilgrids_and_fake_providers_conform_to_protocols() -> None:
+    """OpenMeteoProvider, ChirpsProvider, SoilGridsProvider, and fakes satisfy protocols."""
     provider = OpenMeteoProvider()
     assert provider.source_name == "open-meteo"
     assert isinstance(provider, WeatherProvider)
     assert isinstance(provider, ForecastProvider)
+
+    chirps = ChirpsProvider()
+    assert chirps.source_name == "chirps"
+    assert isinstance(chirps, WeatherProvider)
+
+    soilgrids = SoilGridsProvider()
+    assert soilgrids.source_name == "soilgrids"
+    assert isinstance(soilgrids, SoilProvider)
 
     class _FakeProvider:
         source_name = "fake-source"
@@ -263,6 +294,23 @@ def test_weather_lazy_resolvers_preserve_zero_io_and_respect_injection(
     assert resolved_fc is not weather_split._history_provider
     weather_split._resolve_cache().close()
     weather_split._resolve_http_client().close()
+
+    # Weather lazily resolves ChirpsProvider and SoilGridsProvider only on explicit call.
+    chirps_prov = weather._resolve_chirps_provider()
+    soil_prov = weather._resolve_soil_provider()
+    assert isinstance(chirps_prov, ChirpsProvider)
+    assert isinstance(soil_prov, SoilGridsProvider)
+    assert weather._resolve_chirps_provider() is chirps_prov
+    assert weather._resolve_soil_provider() is soil_prov
+    assert not (tmp_path / "w.db").exists()
+
+    custom_soil = SoilGridsProvider(settings=settings)
+    weather_with_soil = Weather(
+        lat=6.3654, lon=2.4183, name="Cotonou", soil_provider=custom_soil
+    )
+    assert weather_with_soil._resolve_soil_provider() is custom_soil
+    assert weather_with_soil._http_client is None
+    assert weather_with_soil._cache is None
 
     # OpenMeteoProvider lazily resolves default Settings only when requested.
     lazy_provider = OpenMeteoProvider()

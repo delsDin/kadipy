@@ -84,3 +84,67 @@ def test_risk_indicators_integration(session):
         assert "tomorrow" in prob
     except DataError:
         pytest.skip("Données de prévision insuffisantes pour la probabilité de pluie.")
+
+
+@pytest.mark.integration
+@pytest.mark.network
+def test_soilgrids_provider_live_network_smoke(tmp_path):
+    """Live network smoke test for v2 SoilGridsProvider on one Benin coordinate."""
+    from kadi._http import HttpClient
+    from kadi.cache import CacheStore
+    from kadi.config import Settings
+    from kadi.weather import Location, SoilGridsProvider
+
+    loc = Location(lat=9.3372, lon=2.6303, name="Parakou")
+    settings = Settings(
+        cache_dir=tmp_path,
+        cache_db_path=tmp_path / "sg_live.db",
+        http_timeout_s=20.0,
+        http_max_retries=1,
+    )
+    with (
+        HttpClient(settings) as client,
+        CacheStore(tmp_path / "sg_live.db") as cache,
+        SoilGridsProvider(http_client=client, cache=cache, settings=settings) as sg,
+    ):
+        soil_class, provenance = sg.fetch_soil_class(loc)
+
+    assert soil_class in {"ferruginous", "ferrallitic", "sandy", "loamy"}
+    assert provenance.source == "soilgrids"
+    assert provenance.simulated is False
+
+
+@pytest.mark.integration
+@pytest.mark.network
+def test_chirps_provider_live_network_smoke(tmp_path):
+    """Live network smoke test for v2 ChirpsProvider on one published CHIRPS v3.0 day."""
+    pytest.importorskip("rasterio")
+    from kadi._http import HttpClient
+    from kadi.cache import CacheStore
+    from kadi.config import Settings
+    from kadi.weather import ChirpsProvider, Location
+
+    loc = Location(lat=9.3372, lon=2.6303, name="Parakou")
+    settings = Settings(
+        cache_dir=tmp_path,
+        cache_db_path=tmp_path / "chirps_live.db",
+        http_timeout_s=30.0,
+        http_max_retries=1,
+    )
+    with (
+        HttpClient(settings) as client,
+        CacheStore(tmp_path / "chirps_live.db") as cache,
+        ChirpsProvider(
+            http_client=client,
+            cache=cache,
+            settings=settings,
+            max_days_per_request=1,
+        ) as chirps,
+    ):
+        series = chirps.fetch_history(loc, start="2025-07-15", end="2025-07-15")
+
+    df = series.to_dataframe()
+    assert series.source == "chirps"
+    assert len(df) == 1
+    assert series.unpublished_dates == ()
+    assert df["source"].iloc[0] == "chirps"

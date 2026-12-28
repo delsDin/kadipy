@@ -24,7 +24,11 @@ from kadi.cache import CacheStore
 from kadi.config import Settings
 from kadi.errors import SourceUnavailableError
 from kadi.weather.location import Location
-from kadi.weather.providers import OpenMeteoProvider
+from kadi.weather.providers import (
+    ChirpsProvider,
+    OpenMeteoProvider,
+    SoilGridsProvider,
+)
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -113,6 +117,8 @@ import kadi.weather.session
 
 loc = kadi.weather.Location(lat=6.3654, lon=2.4183, name="Cotonou")
 provider = kadi.weather.OpenMeteoProvider()
+chirps = kadi.weather.ChirpsProvider()
+soilgrids = kadi.weather.SoilGridsProvider()
 weather = kadi.weather.Weather(lat=loc.lat, lon=loc.lon, name=loc.name)
 
 assert not events, f"Unexpected side effects: {events}"
@@ -121,11 +127,11 @@ for mod in ("requests", "certifi", "shapely", "xarray", "netCDF4", "rasterio", "
 for mod in list(sys.modules):
     assert not mod.startswith("kadi._legacy"), f"Legacy module loaded: {mod}"
     assert not mod.startswith("kadi._sources"), f"Legacy source module loaded: {mod}"
-print("T3_ISOLATION_CLEAN")
+print("T4_ISOLATION_CLEAN")
 """
     proc = _run_isolated(script, home_dir=tmp_path)
     assert proc.returncode == 0, f"STDERR:\n{proc.stderr}\nSTDOUT:\n{proc.stdout}"
-    assert "T3_ISOLATION_CLEAN" in proc.stdout
+    assert "T4_ISOLATION_CLEAN" in proc.stdout
     assert not (tmp_path / ".kadi").exists()
 
 
@@ -207,10 +213,98 @@ print("OPEN_METEO_NO_GEO_OK")
 
 
 @pytest.mark.security
+@pytest.mark.requirement("ADR-0010")
+@pytest.mark.requirement("FR-WE-13")
+@pytest.mark.requirement("FR-WE-53")
+@pytest.mark.requirement("FR-IO-30")
+@pytest.mark.requirement("FR-DA-36")
+def test_soilgrids_succeeds_without_geo_while_geo_consumers_raise_configuration_error(
+    tmp_path: Path,
+) -> None:
+    """With all geo packages blocked, SoilGrids works while CHIRPS, NetCDF, and add_geometry raise ConfigurationError(extra='geo')."""
+    script = f"""
+import json
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+import pandas as pd
+
+BLOCKED = frozenset({{"shapely", "xarray", "netCDF4", "rasterio", "rioxarray"}})
+
+class _BlockGeoFinder:
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname.split(".", 1)[0] in BLOCKED:
+            raise ModuleNotFoundError(f"Blocked optional geo extra: {{fullname}}", name=fullname)
+        return None
+
+sys.meta_path.insert(0, _BlockGeoFinder())
+
+from kadi._http import HttpClient, HttpResponse
+from kadi.cache import CacheStore
+from kadi.config import Settings
+from kadi.errors import ConfigurationError
+from kadi.io import read_netcdf
+from kadi.processing.normalize import add_geometry
+from kadi.weather import ChirpsProvider, Location, SoilGridsProvider
+
+class _SoilTransport:
+    def send(self, method, url, *, params=None, headers=None, json_body=None, timeout_s=30.0, allow_redirects=False):
+        return HttpResponse(
+            status_code=200,
+            url=url,
+            headers={{"Content-Type": "application/json"}},
+            content=json.dumps({{"wrb_class_name": "Lixisols"}}).encode("utf-8"),
+            content_type="application/json",
+        )
+
+db_path = Path({str(tmp_path / "soil_no_geo.db")!r})
+settings = Settings(cache_dir=db_path.parent, cache_db_path=db_path)
+clock = lambda: datetime(2026, 6, 1, tzinfo=UTC)
+loc = Location(lat=9.3372, lon=2.6303, name="Parakou")
+
+with HttpClient(settings, transport=_SoilTransport()) as http_client, CacheStore(db_path, clock=clock) as cache:
+    sg = SoilGridsProvider(http_client=http_client, cache=cache, settings=settings, clock=clock)
+    soil, prov = sg.fetch_soil_class(loc)
+    assert soil == "ferruginous"
+    assert prov.source == "soilgrids"
+
+    chirps = ChirpsProvider(http_client=http_client, cache=cache, settings=settings, clock=clock)
+    try:
+        chirps.fetch_history(loc, start="2025-06-01", end="2025-06-02")
+    except ConfigurationError as exc:
+        assert exc.key == "rasterio" and exc.extra == "geo"
+    else:
+        raise AssertionError("Expected ConfigurationError from ChirpsProvider")
+
+try:
+    read_netcdf(Path({str(tmp_path / "missing.nc")!r}))
+except ConfigurationError as exc:
+    assert exc.key == "xarray" and exc.extra == "geo"
+else:
+    raise AssertionError("Expected ConfigurationError from read_netcdf")
+
+try:
+    add_geometry(pd.DataFrame({{"lat": [9.3], "lon": [2.6]}}), lat_col="lat", lon_col="lon")
+except ConfigurationError as exc:
+    assert exc.key == "shapely" and exc.extra == "geo"
+else:
+    raise AssertionError("Expected ConfigurationError from add_geometry")
+
+for mod in BLOCKED:
+    assert mod not in sys.modules
+print("NO_GEO_GUARDS_OK")
+"""
+    proc = _run_isolated(script, home_dir=tmp_path)
+    assert proc.returncode == 0, f"STDERR:\n{proc.stderr}\nSTDOUT:\n{proc.stdout}"
+    assert "NO_GEO_GUARDS_OK" in proc.stdout
+
+
+@pytest.mark.security
 @pytest.mark.requirement("ADR-0008")
 @pytest.mark.requirement("CC-08")
+@pytest.mark.requirement("ADR-0010")
 def test_t3_modules_forbid_direct_requests_pickle_and_legacy_imports() -> None:
-    """kadi/weather/providers.py and series.py never import requests, pickle, urllib.request, or legacy modules."""
+    """kadi/weather/providers.py and series.py never import requests, pickle, urllib.request, legacy modules, or top-level geo libs."""
     forbidden_roots = {
         "requests",
         "pickle",
@@ -222,9 +316,16 @@ def test_t3_modules_forbid_direct_requests_pickle_and_legacy_imports() -> None:
         "kadi.exceptions",
         "kadi.market",
     }
+    forbidden_top_level_geo = {"rasterio", "rioxarray", "xarray", "netCDF4", "shapely"}
     for rel_path in ("kadi/weather/providers.py", "kadi/weather/series.py"):
         source = (_REPO_ROOT / rel_path).read_text(encoding="utf-8")
         tree = ast.parse(source, filename=rel_path)
+        for top_stmt in tree.body:
+            if isinstance(top_stmt, ast.Import):
+                for alias in top_stmt.names:
+                    assert alias.name.split(".", 1)[0] not in forbidden_top_level_geo
+            elif isinstance(top_stmt, ast.ImportFrom) and top_stmt.module:
+                assert top_stmt.module.split(".", 1)[0] not in forbidden_top_level_geo
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
@@ -324,3 +425,115 @@ def test_open_meteo_never_leaks_url_secrets_in_logs_errors_provenance_or_cache(
     assert secret not in caplog.text
     raw_db_bytes = (tmp_path / "ok.db").read_bytes()
     assert secret.encode("utf-8") not in raw_db_bytes
+
+
+@pytest.mark.security
+@pytest.mark.requirement("CC-15")
+def test_soilgrids_and_chirps_never_leak_url_secrets_in_logs_errors_or_cache(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Sensitive query tokens on custom SoilGrids/CHIRPS URLs never leak in logs, errors, provenance, or SQLite."""
+    secret = "SUPER_SECRET_T4_TOKEN_54321"
+    loc = Location(lat=9.3372, lon=2.6303, name="Parakou")
+    settings = Settings(
+        cache_dir=tmp_path,
+        cache_db_path=tmp_path / "t4_sec.db",
+        http_max_retries=0,
+    )
+    clock = lambda: datetime(2026, 6, 10, 12, 0, tzinfo=UTC)  # noqa: E731
+
+    class _StatusTransport:
+        def __init__(self, status: int, body: bytes, ctype: str) -> None:
+            self._status = status
+            self._body = body
+            self._ctype = ctype
+
+        def send(
+            self,
+            method: str,
+            url: str,
+            *,
+            params: Mapping[str, str] | None = None,
+            headers: Mapping[str, str] | None = None,
+            json_body: JsonValue = None,
+            timeout_s: float = 30.0,
+            allow_redirects: bool = False,
+        ) -> HttpResponse:
+            return HttpResponse(
+                status_code=self._status,
+                url=url,
+                headers={"Content-Type": self._ctype},
+                content=self._body,
+                content_type=self._ctype,
+            )
+
+    sg_secret_url = (
+        f"https://rest.isric.org/soilgrids/v2.0/classification/query?token={secret}"
+    )
+    with caplog.at_level(logging.DEBUG, logger="kadi"):
+        with (
+            HttpClient(
+                settings,
+                transport=_StatusTransport(401, b"{}", "application/json"),
+            ) as err_client,
+            CacheStore(tmp_path / "sg_err.db", clock=clock) as err_cache,
+        ):
+            sg_err = SoilGridsProvider(
+                http_client=err_client,
+                cache=err_cache,
+                settings=settings,
+                clock=clock,
+                classification_url=sg_secret_url,
+            )
+            with pytest.raises(SourceUnavailableError) as exc_sg:
+                sg_err.fetch_soil_class(loc)
+            assert secret not in str(exc_sg.value)
+
+        with (
+            HttpClient(
+                settings,
+                transport=_StatusTransport(
+                    200, b'{"wrb_class_name":"Lixisols"}', "application/json"
+                ),
+            ) as ok_client,
+            CacheStore(tmp_path / "sg_ok.db", clock=clock) as ok_cache,
+        ):
+            sg_ok = SoilGridsProvider(
+                http_client=ok_client,
+                cache=ok_cache,
+                settings=settings,
+                clock=clock,
+                classification_url=sg_secret_url,
+            )
+            soil, prov = sg_ok.fetch_soil_class(loc)
+            assert soil == "ferruginous"
+            assert secret not in repr(prov)
+
+        chirps_secret_url = f"https://data.chc.ucsb.edu/products/CHIRPS/v3.0/daily/final/rnl?apikey={secret}"
+        with (
+            HttpClient(
+                settings,
+                transport=_StatusTransport(403, b"forbidden", "text/plain"),
+            ) as ch_client,
+            CacheStore(tmp_path / "ch_err.db", clock=clock) as ch_cache,
+        ):
+            ch_err = ChirpsProvider(
+                http_client=ch_client,
+                cache=ch_cache,
+                settings=settings,
+                clock=clock,
+                base_url=chirps_secret_url,
+            )
+            # Only invoke HTTP if rasterio is installed in this environment.
+            try:
+                import rasterio  # noqa: F401
+            except ImportError:
+                pass
+            else:
+                with pytest.raises(SourceUnavailableError) as exc_ch:
+                    ch_err.fetch_history(loc, start="2025-06-01", end="2025-06-01")
+                assert secret not in str(exc_ch.value)
+
+    assert secret not in caplog.text
+    assert secret.encode("utf-8") not in (tmp_path / "sg_ok.db").read_bytes()

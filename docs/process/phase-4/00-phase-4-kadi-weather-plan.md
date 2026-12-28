@@ -7,8 +7,8 @@
 | Phase | 4 - Agroclimatologie et météo |
 | Module principal | `kadi.weather` |
 | Environnement | `.kadi_venv` |
-| Statut | T0 fusionné (`7aed7d1`, `38acd47`) ; T1 et nomenclature publique fusionnés (`c75576b`, `ab50bf8`) ; T2 fusionné dans `refactor/v2.0.0` (PR #354 `e201b04`, PR #355 `34a5960`, PR #356 `9cdaba7`, CI `17/17` verte sur `442d65b`) ; T3 fusionné dans `refactor/v2.0.0` (Étape 0 `CR-0003`/`DC-WE-05` : PR #357 `3606709` ; Étapes 1 à 9 : PR #358 `9a12bc4`, tête PR `502ecd8`, CI `17/17` verte) ; prêt pour le cadrage T4 (CHIRPS v3.0, SoilGrids et extra `geo`, `ADR-0010`) ; `DC-WE-03` et `DC-WE-04` toujours `not_opened` / `not_applied` avant T7 et T8 ; validations externes d'experts maintenues en suivi ; `kadi.weather` conservé à `not_started` dans le registre de migration. |
-| Branche de travail proposée | Branches dédiées par lot à partir de T4 (précédent lot T3 fusionné via PR #357 `3606709` et PR #358 `9a12bc4`) |
+| Statut | T0 fusionné (`7aed7d1`, `38acd47`) ; T1 et nomenclature publique fusionnés (`c75576b`, `ab50bf8`) ; T2 fusionné dans `refactor/v2.0.0` (PR #354 `e201b04`, PR #355 `34a5960`, PR #356 `9cdaba7`, CI `17/17` verte sur `442d65b`) ; T3 fusionné dans `refactor/v2.0.0` (PR #357 `3606709`, PR #358 `9a12bc4`, PR #359 `50dd014`, CI `17/17` verte sur `502ecd8`) ; T4 implémenté et vérifié localement le `2026-12-28` sur `feat/phase4-t4-chirps-soilgrids-geo` (`ChirpsProvider`, `SoilGridsProvider`, `fetch_merged_history`, bascule extra `geo` / `ADR-0010`, PR et CI multi-version en attente) ; `DC-WE-03` et `DC-WE-04` toujours `not_opened` / `not_applied` avant T7 et T8 ; validations externes d'experts maintenues en suivi ; `kadi.weather` conservé à `not_started` dans le registre de migration. |
+| Branche de travail proposée | `feat/phase4-t4-chirps-soilgrids-geo` (T4 en cours de validation locale avant PR ; PR #358 `9a12bc4` et PR #359 `50dd014` fusionnées) |
 | Références | `REACTORISATION.md`, `EXIGENCE.md`, `USE-CASE.md`, `DEMARCHE-REFACTORISATION.md`, `CORE-CONTRACTS.md`, `docs/specifications/contracts/weather-contracts.md`, ADR-0001 à ADR-0010 et registre des décisions |
 
 > **Règle de démarrage :** la Phase 4 peut commencer par l'inventaire T0 et la préparation des décisions. Aucun lot de réécriture fonctionnelle dépendant de CHIRPS ou de l'architecture géospatiale ne doit commencer avant une décision explicite sur `D6`. Les autres décisions métier et scientifiques requises doivent être approuvées avant de figer les algorithmes concernés.
@@ -231,17 +231,19 @@ Exigences principales : `FR-WE-10`, `FR-WE-11`, `FR-WE-14` à `FR-WE-16`, `FR-WE
 
 **Objectif :** intégrer CHIRPS v3.0 en fournisseur optionnel explicite derrière `extra="geo"` et SoilGrids hors `geo`, conformément à `ADR-0010` (`D6-C`).
 
-- [ ] Implémenter `ChirpsProvider` sur l'arborescence officielle CHIRPS v3.0 (`https://data.chc.ucsb.edu/products/CHIRPS/v3.0/`), activé uniquement sur demande explicite (`source="chirps"` ou `source="merged"`), après suivi agronome du mode d'accès.
-- [ ] Basculer `pyproject.toml` et `uv.lock` vers l'extra unifié `geo` (`xarray`, `netCDF4`, `shapely`, `rioxarray`, `rasterio` hors base ; mise à jour coordonnée de `kadi.io.netcdf` et `kadi.processing.normalize` depuis `ADR-0009`), sans aucun import avide à l'import de `kadi.weather`.
-- [ ] Lever `ConfigurationError` avec `key=<pkg>` et `extra="geo"` lorsque CHIRPS est demandé sans dépendances optionnelles.
-- [ ] Exclure les dates CHIRPS dont la publication officielle Final (3e semaine du mois suivant) n'est pas acquise et les lister dans `unpublished_dates`.
-- [ ] Ne jamais remplacer silencieusement des dates non publiées par des zéros ou des valeurs Open-Meteo (`CC-01`).
-- [ ] Établir la règle de fusion explicite CHIRPS / Open-Meteo (`source="merged"`) et tracer la source retenue jour par jour (`FR-WE-23`).
-- [ ] Implémenter `SoilGridsProvider` strictement hors `geo` (`kadi._http` + `CacheStore`, TTL 365 j), sans aucun fallback silencieux `"ferrugineux"` (`SourceUnavailableError` si indisponible ou classe WRB non mappée).
-- [ ] Prévoir la matrice CI avec et sans `kadipy[geo]` ainsi que des tests d'absence de l'extra.
-- [ ] Distinguer les tests réseau réels, non bloquants, des tests de transport simulé bloquants.
+- [x] Implémenter `ChirpsProvider` sur l'arborescence officielle CHIRPS v3.0 (`https://data.chc.ucsb.edu/products/CHIRPS/v3.0/daily/final/rnl`), activé uniquement sur demande explicite (suivi agronome complémentaire maintenu ouvert).
+- [x] Basculer `pyproject.toml` et `uv.lock` vers l'extra unifié `geo` (`xarray`, `netCDF4`, `shapely`, `rioxarray`, `rasterio` hors base ; mise à jour coordonnée de `kadi.io.netcdf`, `kadi.processing.normalize` et `ADR-0009` `Superseded by ADR-0010`), sans aucun import avide à l'import de `kadi.weather`.
+- [x] Lever `ConfigurationError` avec `key="rasterio"` et `extra="geo"` lorsque CHIRPS est demandé sans dépendances optionnelles (et `extra="geo"` sur `read_netcdf`, `write_netcdf` et `add_geometry`).
+- [x] Exclure les dates CHIRPS dont la publication officielle Final (3e semaine du mois suivant, `availability_lag_days=21`) n'est pas acquise et les lister dans `unpublished_dates`.
+- [x] Ne jamais remplacer silencieusement des dates non publiées ou NoData par des zéros ou des valeurs Open-Meteo (`CC-01`, `CR-0003`/`DC-WE-05`).
+- [x] Établir la règle de fusion explicite CHIRPS / Open-Meteo (`fetch_merged_history` + `merge_precipitation_series`) et tracer la source retenue jour par jour (`FR-WE-23`).
+- [x] Implémenter `SoilGridsProvider` strictement hors `geo` (`kadi._http` + `CacheStore`, TTL 365 j, table immuable `WRB_TO_SOIL_CLASS` 32 groupes), sans aucun fallback silencieux `"ferrugineux"` (`SourceUnavailableError` si indisponible ou classe WRB non mappée).
+- [x] Prévoir la matrice CI avec (`--extra geo`) et sans (`tests-no-geo`) `kadipy[geo]` ainsi que des tests d'absence de l'extra.
+- [x] Distinguer les tests réseau réels, non bloquants (`tests/integrations/test_weather_integration.py`), des tests de transport simulé bloquants (`tests/integration/weather/test_chirps_soilgrids_transport.py`).
 
-Exigences principales : `FR-WE-12`, `FR-WE-13`, `FR-WE-14`, `FR-WE-16`, `FR-WE-23`, `FR-IO-30`, `FR-DA-36`.
+Exigences principales : `FR-WE-12`, `FR-WE-13`, `FR-WE-14`, `FR-WE-16`, `FR-WE-23`, `FR-WE-53` (fournisseur SoilGrids), `FR-IO-30`, `FR-DA-36`.
+
+**Sortie T4 (en attente de PR et CI multi-version) :** implémenté et vérifié localement sur `feat/phase4-t4-chirps-soilgrids-geo` (`docs/audit/phase-4/t4-chirps-soilgrids-geo-validation.md`, venv vierge sans `geo` `205 passed, 9 skipped`, suite complète avec `geo` `1 330 passed, 1 skipped`) ; T5 (`season`/`growth`) non démarré et `kadi.weather` maintenu à `not_started` dans le registre de migration.
 
 ### T5 - Phénologie et degrés-jours de croissance
 

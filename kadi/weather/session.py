@@ -86,6 +86,7 @@ class Weather:
         self._http_client: HttpClient | None = http_client
         self._history_provider: WeatherProvider | None = history_provider
         self._forecast_provider: ForecastProvider | None = forecast_provider
+        self._chirps_provider: WeatherProvider | None = None
         self._soil_provider: SoilProvider | None = soil_provider
         self._clock: Callable[[], datetime] | None = clock
         self._default_source: WeatherSourceName = _DEFAULT_SOURCE
@@ -167,6 +168,32 @@ class Weather:
                     clock=self._clock,
                 )
         return self._forecast_provider
+
+    def _resolve_chirps_provider(self) -> WeatherProvider:
+        """Lazily build ``ChirpsProvider`` on explicit CHIRPS/merged requests only."""
+        if self._chirps_provider is None:
+            from kadi.weather.providers import ChirpsProvider
+
+            self._chirps_provider = ChirpsProvider(
+                http_client=self._resolve_http_client(),
+                cache=self._resolve_cache(),
+                settings=self._resolve_settings(),
+                clock=self._clock,
+            )
+        return self._chirps_provider
+
+    def _resolve_soil_provider(self) -> SoilProvider:
+        """Return injected soil provider or lazily build ``SoilGridsProvider``."""
+        if self._soil_provider is None:
+            from kadi.weather.providers import SoilGridsProvider
+
+            self._soil_provider = SoilGridsProvider(
+                http_client=self._resolve_http_client(),
+                cache=self._resolve_cache(),
+                settings=self._resolve_settings(),
+                clock=self._clock,
+            )
+        return self._soil_provider
 
     @property
     def loader(self) -> WeatherLoader:
