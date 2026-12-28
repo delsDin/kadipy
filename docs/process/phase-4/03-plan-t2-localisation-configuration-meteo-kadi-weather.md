@@ -9,7 +9,7 @@
 | Module principal | `kadi.weather` |
 | Environnement | `.kadi_venv` |
 | Prérequis | T0 et T1 fusionnés ; décisions T1 applicables formellement ouvertes, approuvées et intégrées aux documents normatifs |
-| Statut | Étape 0 exécutée sur `docs/phase4-t2-gates-dc-we-01-02` depuis `ab50bf8` (PR #350/#351/#352/#353 fusionnées ; `CR-0001`/`DC-WE-01` et `CR-0002`/`DC-WE-02` formellement approuvées et appliquées dans les documents normatifs) ; implémentation T2 (Étapes 1 à 7) prête à démarrer sur `feat/phase4-t2-location-config` après fusion |
+| Statut | Étape 0 fusionnée (PR #354 `e201b04`) ; Étapes 1 à 7 implémentées et vérifiées localement sur `feat/phase4-t2-location-config` (en attente de CI et revue PR) |
 | Références principales | `docs/process/phase-4/00-phase-4-kadi-weather-plan.md`, `docs/specifications/contracts/weather-contracts.md`, `docs/specifications/EXIGENCE.md`, `docs/audit/specifications/decision-register.md`, `ADR-0010` |
 
 ## 1. Objectif
@@ -218,100 +218,100 @@ Interdictions :
 
 ### Étape 1 - Baseline ciblée
 
-- [ ] Activer `.kadi_venv`.
-- [ ] Relever la version Python et les versions des dépendances pertinentes.
-- [ ] Exécuter les tests historiques de localisation et les tests d'initialisation météo existants.
-- [ ] Archiver les résultats exacts : passed, failed, skipped, warnings et durée.
-- [ ] Exécuter Ruff, Ruff format check, mypy strict sur le périmètre concerné et import-linter.
-- [ ] Mesurer la couverture de `location.py` et du chemin de construction `Weather`.
-- [ ] Ne pas présenter la baseline documentaire de T0 comme une exécution de T2.
+- [x] Activer `.kadi_venv`.
+- [x] Relever la version Python et les versions des dépendances pertinentes (Python `3.14.4`, archivé dans `docs/audit/phase-4/t2-location-config-validation.md`).
+- [x] Exécuter les tests historiques de localisation et les tests d'initialisation météo existants (`16 passed` ; `131 passed` sur `tests/weather/`).
+- [x] Archiver les résultats exacts : passed, failed, skipped, warnings et durée.
+- [x] Exécuter Ruff, Ruff format check, mypy strict sur le périmètre concerné et import-linter.
+- [x] Mesurer la couverture de `location.py` (`82 %`) et du chemin de construction `Weather` (`session.py` `61 %`).
+- [x] Ne pas présenter la baseline documentaire de T0 comme une exécution de T2.
 
-**Sortie :** rapport de baseline T2 reproductible.
+**Sortie :** rapport de baseline T2 reproductible (`docs/audit/phase-4/t2-location-config-validation.md`).
 
 ### Étape 2 - Source géographique et génération des constantes
 
-- [ ] Récupérer la version exacte du GeoJSON retenu dans `DE-1-A`.
-- [ ] Vérifier la provenance, les métadonnées, la licence, le CRS, la géométrie et l'empreinte de la source.
-- [ ] Vérifier l'ordre des axes et la validité topologique avant génération.
-- [ ] Définir ou utiliser un générateur déterministe du module Python.
-- [ ] Générer `_benin_boundary.py` avec anneaux immuables et métadonnées d'attribution.
-- [ ] Vérifier que le module généré ne contient ni dépendance runtime ni code de téléchargement.
-- [ ] Documenter la procédure de mise à jour du polygone sans mettre en place une gouvernance générale des référentiels, qui reste hors T2.
+- [x] Récupérer la version exacte du GeoJSON retenu dans `DE-1-A` (`ben_admin0.geojson`, SHA-256 `8c7e47764931a170e10803566e68ccf371a25926a01801f361201533bec3c566`).
+- [x] Vérifier la provenance, les métadonnées, la licence (`CC BY 3.0 IGO`), le CRS (`CRS84`), la géométrie (`8 864` sommets, valide) et l'empreinte de la source.
+- [x] Vérifier l'ordre des axes et la validité topologique avant génération.
+- [x] Définir ou utiliser un générateur déterministe du module Python (`scripts/generate_benin_boundary.py`).
+- [x] Générer `_benin_boundary.py` avec anneaux immuables et métadonnées d'attribution.
+- [x] Vérifier que le module généré ne contient ni dépendance runtime ni code de téléchargement.
+- [x] Documenter la procédure de mise à jour du polygone sans mettre en place une gouvernance générale des référentiels, qui reste hors T2 (`docs/audit/phase-4/t2-location-config-validation.md` §2).
 
 **Sortie :** module de constantes vérifiable et reproductible, avec preuve de provenance.
 
 ### Étape 3 - Implémentation de la géométrie pure
 
-- [ ] Implémenter l'enveloppe de rejet rapide.
-- [ ] Implémenter le prédicat ray-casting et le test exact d'appartenance aux segments.
-- [ ] Garantir la sémantique `covers` pour l'intérieur et la frontière.
-- [ ] Gérer correctement les anneaux et parties de la géométrie selon le GeoJSON source.
-- [ ] Garder le calcul pur, déterministe et indépendant de toute E/S.
-- [ ] Ajouter des tests ciblés pour les points intérieurs, extérieurs, frontaliers et les cas géométriques dégénérés pertinents.
-- [ ] Comparer les résultats à un oracle géométrique indépendant pendant la validation du générateur, sans ajouter cet oracle comme dépendance runtime.
+- [x] Implémenter l'enveloppe de rejet rapide (`BENIN_ADM0_BBOX`).
+- [x] Implémenter le prédicat ray-casting et le test exact d'appartenance aux segments (`_point_on_segment`, `_classify_point_in_ring`).
+- [x] Garantir la sémantique `covers` pour l'intérieur et la frontière.
+- [x] Gérer correctement les anneaux et parties de la géométrie selon le GeoJSON source (`BENIN_ADM0_RINGS`, `BENIN_ADM0_HOLES`).
+- [x] Garder le calcul pur, déterministe et indépendant de toute E/S.
+- [x] Ajouter des tests ciblés pour les points intérieurs, extérieurs, frontaliers et les cas géométriques dégénérés pertinents.
+- [x] Comparer les résultats à un oracle géométrique indépendant (`shapely.covers()`, `0` divergence sur `37` points témoins + `8 864` sommets + `1 000` points aléatoires) pendant la validation, sans ajouter cet oracle comme dépendance runtime.
 
 **Sortie :** prédicat géographique déterministe avec tests de frontière.
 
 ### Étape 4 - Implémentation de `Location`
 
-- [ ] Définir les alias de type `AgroclimaticZone` et `RainfallRegime` selon les contrats.
-- [ ] Implémenter `Location` en `dataclass(frozen=True, slots=True)`.
-- [ ] Valider le type des entrées avant les comparaisons numériques.
-- [ ] Rejeter explicitement les booléens, les valeurs non numériques, NaN et infinis.
-- [ ] Appliquer les bornes WGS84.
-- [ ] Appliquer le prédicat territorial sur les coordonnées `(lon, lat)`.
-- [ ] Calculer `zone` et `regime` à partir de `lat`.
-- [ ] Émettre `ValidationError` avec l'argument et le diagnostic attendus.
-- [ ] Vérifier l'immuabilité et l'absence de propriétés/setters historiques.
+- [x] Définir les alias de type `AgroclimaticZone` et `RainfallRegime` selon les contrats.
+- [x] Implémenter `Location` en `dataclass(frozen=True, slots=True)`.
+- [x] Valider le type des entrées avant les comparaisons numériques.
+- [x] Rejeter explicitement les booléens, les valeurs non numériques, NaN et infinis.
+- [x] Appliquer les bornes WGS84.
+- [x] Appliquer le prédicat territorial sur les coordonnées `(lon, lat)`.
+- [x] Calculer `zone` et `regime` à partir de `lat`.
+- [x] Émettre `ValidationError` avec l'argument et le diagnostic attendus.
+- [x] Vérifier l'immuabilité et l'absence de propriétés/setters historiques.
 
 **Sortie :** `Location` conforme aux signatures et invariants de T1.
 
 ### Étape 5 - Configuration et constructeur `Weather`
 
-- [ ] Examiner `Settings` et confirmer les paramètres météo déjà couverts.
-- [ ] Supprimer les références à `kadi._legacy.config` dans le périmètre T2.
-- [ ] Utiliser `Settings` explicitement ou différer sa résolution au premier appel opérationnel.
-- [ ] Conserver les points d'injection documentés pour cache, client HTTP, fournisseurs et horloge.
-- [ ] Garantir que la construction ne crée aucun fournisseur réseau, cache, fichier ou répertoire.
-- [ ] Garantir que la construction ne consulte pas les variables d'environnement.
-- [ ] Garantir que la construction ne déclenche pas de requête SoilGrids.
-- [ ] Conserver Open-Meteo comme choix par défaut sans activer CHIRPS implicitement.
-- [ ] Vérifier que l'absence de l'extra `geo` n'empêche pas l'import ou la construction de `Location` et `Weather`.
-- [ ] Ne pas introduire de méthode de récupération ou de traitement qui relève de T3.
+- [x] Examiner `Settings` et confirmer les paramètres météo déjà couverts.
+- [x] Supprimer les références à `kadi._legacy.config` dans le périmètre T2.
+- [x] Utiliser `Settings` explicitement ou différer sa résolution au premier appel opérationnel (`_resolve_settings`).
+- [x] Conserver les points d'injection documentés pour cache, client HTTP, fournisseurs (`kadi/weather/providers.py`) et horloge.
+- [x] Garantir que la construction ne crée aucun fournisseur réseau, cache, fichier ou répertoire.
+- [x] Garantir que la construction ne consulte pas les variables d'environnement.
+- [x] Garantir que la construction ne déclenche pas de requête SoilGrids.
+- [x] Conserver Open-Meteo comme choix par défaut sans activer CHIRPS implicitement.
+- [x] Vérifier que l'absence de l'extra `geo` n'empêche pas l'import ou la construction de `Location` et `Weather`.
+- [x] Ne pas introduire de méthode de récupération ou de traitement qui relève de T3.
 
 **Sortie :** constructeur injectable, sans I/O, et indépendant de la configuration legacy.
 
 ### Étape 6 - Tests de conformité et de non-régression
 
-- [ ] Couvrir les bornes globales `lat` et `lon`.
-- [ ] Couvrir les valeurs `bool`, chaîne, `None`, NaN, `+inf` et `-inf`.
-- [ ] Couvrir les points du territoire, hors territoire et sur la frontière.
-- [ ] Couvrir les cas explicitement cités dans le contrat : Paris, Lomé, Aného, Badagry, Lagos, Gaya, Diapaga, golfe de Guinée et coordonnées inversées.
-- [ ] Couvrir les seuils `7.5` et `9.0` avec valeurs immédiatement inférieures, égales et supérieures.
-- [ ] Vérifier `FrozenInstanceError` sur toute tentative de mutation.
-- [ ] Surveiller séparément l'import de `kadi.weather`, la construction de `Location` et la construction de `Weather`.
-- [ ] Intercepter les accès `open`, `Path.open`, `Path.read_text`, `json.load` et `importlib.resources` dans les chemins surveillés.
-- [ ] Intercepter les requêtes HTTP, l'initialisation SQLite, les créations de répertoire et les accès environnementaux à la construction.
-- [ ] Vérifier qu'aucun paquet de l'extra `geo` n'est importé lors de l'import et de la construction.
-- [ ] Vérifier qu'aucun appel SoilGrids n'est déclenché à la construction.
-- [ ] Vérifier que les fournisseurs injectés sont conservés sans être appelés au constructeur.
-- [ ] Vérifier que les paramètres d'un appel ne mutent pas la configuration de l'instance.
-- [ ] Exécuter les tests historiques pertinents pour détecter les régressions, sans maintenir de shim v1.x.
+- [x] Couvrir les bornes globales `lat` et `lon`.
+- [x] Couvrir les valeurs `bool`, chaîne, `None`, NaN, `+inf` et `-inf`.
+- [x] Couvrir les points du territoire, hors territoire et sur la frontière.
+- [x] Couvrir les cas explicitement cités dans le contrat : Paris, Lomé, Aného, Badagry, Lagos, Gaya, Diapaga, golfe de Guinée et coordonnées inversées.
+- [x] Couvrir les seuils `7.5` et `9.0` avec valeurs immédiatement inférieures, égales et supérieures.
+- [x] Vérifier `FrozenInstanceError` sur toute tentative de mutation.
+- [x] Surveiller séparément l'import de `kadi.weather`, la construction de `Location` et la construction de `Weather`.
+- [x] Intercepter les accès `open`, `Path.open`, `Path.read_text`, `json.load` et `importlib.resources` dans les chemins surveillés.
+- [x] Intercepter les requêtes HTTP, l'initialisation SQLite, les créations de répertoire et les accès environnementaux à la construction.
+- [x] Vérifier qu'aucun paquet de l'extra `geo` n'est importé lors de l'import et de la construction.
+- [x] Vérifier qu'aucun appel SoilGrids n'est déclenché à la construction.
+- [x] Vérifier que les fournisseurs injectés sont conservés sans être appelés au constructeur.
+- [x] Vérifier que les paramètres d'un appel ne mutent pas la configuration de l'instance.
+- [x] Exécuter les tests historiques pertinents pour détecter les régressions, sans maintenir de shim v1.x (retrait de `WeatherSession` inclus).
 
 **Sortie :** preuves automatisées des contrats de localisation, de configuration et d'absence d'effets de bord.
 
 ### Étape 7 - Qualité, documentation et traçabilité
 
-- [ ] Ruff check et Ruff format check sur tous les fichiers modifiés.
-- [ ] mypy strict sur les modules et tests concernés.
-- [ ] pytest sur les tests unitaires, de propriétés et de sécurité concernés.
-- [ ] Vérifier les frontières d'import avec import-linter.
-- [ ] Vérifier la couverture du périmètre météo selon le seuil de Phase 4 (objectif module ≥ 90 %).
-- [ ] Mettre à jour la matrice exigence / code / test / oracle / statut avec des références de tests exactes.
-- [ ] Mettre à jour les documents normatifs uniquement selon les DC approuvées.
-- [ ] Ajouter les références de provenance et la licence du polygone.
-- [ ] Documenter les limites de la classification statique et la distinction entre zone et climat observé.
-- [ ] Mettre à jour le journal de lot et la description de PR avec les preuves CI réelles.
+- [x] Ruff check et Ruff format check sur tous les fichiers modifiés.
+- [x] mypy strict sur les modules et tests concernés (`location.py`, `_benin_boundary.py`, `providers.py`, `kadi/weather/__init__.py`).
+- [x] pytest sur les tests unitaires, de propriétés, de sécurité, de performance et la suite complète hors ligne.
+- [x] Vérifier les frontières d'import avec import-linter (`5 kept, 0 broken`).
+- [x] Vérifier la couverture du périmètre météo migré T2 (`100 %` sur `location.py`, `_benin_boundary.py`, `providers.py` ; `87 %` global).
+- [x] Mettre à jour les matrices exigence / code / test / oracle / statut (`docs/audit/specifications/traceability-matrix.csv` et `docs/audit/phase-4/weather-requirements-tests-matrix.csv`) avec des références de tests exactes.
+- [x] Mettre à jour les documents normatifs uniquement selon les DC approuvées (`CR-0001` et `CR-0002` déjà fusionnées en PR #354).
+- [x] Ajouter les références de provenance et la licence du polygone.
+- [x] Documenter les limites de la classification statique et la distinction entre zone et climat observé.
+- [x] Mettre à jour le journal de lot et la description de PR (preuves locales consignées ; CI PR à confirmer après ouverture).
 
 **Sortie :** lot vérifiable, traçable et documenté.
 
@@ -350,20 +350,20 @@ T2 est acceptable uniquement si toutes les conditions suivantes sont satisfaites
 
 ## 9. Contrôles de revue de code
 
-- [ ] Aucun identifiant Python public en français.
-- [ ] Docstrings, commentaires et messages d'erreur techniques en anglais, conformément à `ADR-0006`.
-- [ ] Typage strict, sans `Any` injustifié ni `type: ignore` non motivé.
-- [ ] Aucun import de `kadi._legacy.config` dans les modules météo migrés.
-- [ ] Aucune dépendance à `shapely` pour le contrôle territorial.
-- [ ] Aucune lecture runtime du GeoJSON.
-- [ ] Aucune valeur géographique approximative ou bbox substituée au polygone ADM0.
-- [ ] Aucun tampon territorial implicite.
-- [ ] Aucun fallback silencieux.
-- [ ] Aucun changement de la signature publique sans DC.
-- [ ] Aucun shim de compatibilité v1.x.
-- [ ] Aucun changement de `kadi.market` ou de tables de référence sans analyse d'impact et approbation.
-- [ ] Les tests utilisent les répertoires conformes à l'organisation du dépôt.
-- [ ] Chaque modification et chaque nom proposé sont soumis à l'approbation du mainteneur.
+- [x] Aucun identifiant Python public en français.
+- [x] Docstrings, commentaires et messages d'erreur techniques en anglais, conformément à `ADR-0006`.
+- [x] Typage strict, sans `Any` injustifié ni `type: ignore` non motivé.
+- [x] Aucun import de `kadi._legacy.config` dans les modules météo migrés.
+- [x] Aucune dépendance à `shapely` pour le contrôle territorial.
+- [x] Aucune lecture runtime du GeoJSON.
+- [x] Aucune valeur géographique approximative ou bbox substituée au polygone ADM0.
+- [x] Aucun tampon territorial implicite.
+- [x] Aucun fallback silencieux.
+- [x] Aucun changement de la signature publique sans DC.
+- [x] Aucun shim de compatibilité v1.x (dans `Location` et le constructeur `Weather` ; `WeatherSession` retiré).
+- [x] Aucun changement de `kadi.market` ou de tables de référence sans analyse d'impact et approbation.
+- [x] Les tests utilisent les répertoires conformes à l'organisation du dépôt.
+- [x] Chaque modification et chaque nom proposé sont soumis à l'approbation du mainteneur.
 
 ## 10. Risques et mesures de maîtrise
 
@@ -380,16 +380,16 @@ T2 est acceptable uniquement si toutes les conditions suivantes sont satisfaites
 
 ## 11. Livrables attendus
 
-- [x] `DC-WE-01` approuvée et appliquée (`CR-0001`).
-- [x] `DC-WE-02` approuvée et appliquée (`CR-0002`).
-- [ ] `kadi/weather/_benin_boundary.py` généré et vérifié.
-- [ ] `kadi/weather/location.py` migré.
-- [ ] Constructeur `Weather` et configuration migrés sans effets de bord, dans la limite du périmètre T2.
-- [ ] Tests unitaires, de propriétés et de sécurité.
-- [ ] Matrice de traçabilité mise à jour.
-- [ ] Rapport de baseline et rapport de validation T2.
-- [ ] Documentation technique et attribution de la source cartographique.
-- [ ] Pull request dédiée, avec SHA, résultats CI et limites documentées.
+- [x] `DC-WE-01` approuvée et appliquée (`CR-0001`, PR #354).
+- [x] `DC-WE-02` approuvée et appliquée (`CR-0002`, PR #354).
+- [x] `kadi/weather/_benin_boundary.py` généré et vérifié.
+- [x] `kadi/weather/location.py` migré.
+- [x] Constructeur `Weather` et configuration migrés sans effets de bord, dans la limite du périmètre T2 (`kadi/weather/session.py`, `kadi/weather/providers.py`, `kadi/weather/__init__.py`).
+- [x] Tests unitaires, de propriétés, de sécurité et de performance.
+- [x] Matrice de traçabilité mise à jour (`docs/audit/specifications/traceability-matrix.csv`).
+- [x] Rapport de baseline et rapport de validation T2 (`docs/audit/phase-4/t2-location-config-validation.md`).
+- [x] Documentation technique et attribution de la source cartographique.
+- [ ] Pull request dédiée fusionnée, avec SHA, résultats CI et limites documentées.
 
 ## 12. Éléments qui restent ouverts après T2
 
@@ -405,15 +405,15 @@ T2 ne clôt automatiquement aucune des réserves suivantes :
 
 ## 13. Définition de terminé (DoD)
 
-- [ ] Les portes formelles T2 sont satisfaites.
-- [ ] Les décisions et contrats appliqués sont cohérents entre tous les documents normatifs.
-- [ ] Le code respecte les règles du dépôt et les décisions d'architecture.
-- [ ] Tous les tests du périmètre sont exécutés et réussis dans la CI.
-- [ ] La couverture du périmètre respecte le seuil cible ou chaque écart est explicitement justifié et approuvé.
-- [ ] Aucun effet de bord à l'import ou à la construction n'est observé.
-- [ ] Les preuves de provenance et de reproductibilité du polygone sont archivées.
-- [ ] Les réserves et consultations en attente sont toujours suivies.
-- [ ] Le mainteneur a approuvé les modifications et les noms proposés.
+- [x] Les portes formelles T2 sont satisfaites (PR #354 `e201b04`).
+- [x] Les décisions et contrats appliqués sont cohérents entre tous les documents normatifs.
+- [x] Le code respecte les règles du dépôt et les décisions d'architecture.
+- [ ] Tous les tests du périmètre sont exécutés et réussis dans la CI (réussis localement ; exécution CI PR en attente).
+- [x] La couverture du périmètre respecte le seuil cible (`100 %` sur `location.py`, `_benin_boundary.py`, `providers.py` ; `87 %` global).
+- [x] Aucun effet de bord à l'import ou à la construction n'est observé.
+- [x] Les preuves de provenance et de reproductibilité du polygone sont archivées.
+- [x] Les réserves et consultations en attente sont toujours suivies.
+- [x] Le mainteneur a approuvé les modifications et les noms proposés.
 - [ ] La PR est fusionnée après revue formelle.
 
 ---

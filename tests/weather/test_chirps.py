@@ -41,7 +41,7 @@ from kadi.weather.location import Location
 @pytest.fixture
 def location_parakou():
     """Localisation de test : Parakou, nord du Bénin."""
-    return Location(latitude=9.337, longitude=2.630, name="Parakou")
+    return Location(lat=9.337, lon=2.630, name="Parakou")
 
 
 @pytest.fixture
@@ -362,7 +362,7 @@ def test_session_historical_propage_source(
     WeatherSession.historical(source='openmeteo') doit propager le paramètre
     source à WeatherLoader.get_historical().
     """
-    from kadi.weather.session import WeatherSession
+    from kadi.weather.session import Weather
 
     mock_cache.return_value = pd.DataFrame()
 
@@ -374,9 +374,9 @@ def test_session_historical_propage_source(
     ), patch(
         "kadi._sources.chirps.fetch_historical_precipitation"
     ) as mock_chirps:
-        session = WeatherSession(
-            latitude=location_parakou.lat,
-            longitude=location_parakou.lon,
+        session = Weather(
+            lat=location_parakou.lat,
+            lon=location_parakou.lon,
             name=location_parakou.name,
         )
         result = session.historical(months=1, source="openmeteo")

@@ -237,6 +237,10 @@ module = [
     "kadi.io.*",
     "kadi.processing",
     "kadi.processing.*",
+    "kadi.weather",
+    "kadi.weather._benin_boundary",
+    "kadi.weather.location",
+    "kadi.weather.providers",
 ]
 strict = true
 
@@ -256,8 +260,11 @@ module = [
     "kadi._utils.*",
     "kadi.market",
     "kadi.market.*",
-    "kadi.weather",
-    "kadi.weather.*",
+    "kadi.weather.data",
+    "kadi.weather.hydrology",
+    "kadi.weather.phenology",
+    "kadi.weather.risk",
+    "kadi.weather.session",
 ]
 ignore_errors = true
 

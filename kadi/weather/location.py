@@ -1,262 +1,237 @@
+"""Validated Benin geographic location and static agroclimatic zoning.
+
+Provides the immutable :class:`Location` model validated against the official
+UN SALB / HDX COD-AB Benin national ADM0 boundary (``CRS84``, ``CC BY 3.0 IGO``)
+using a pure-Python ``covers`` predicate with zero buffer, zero ``shapely``
+dependency, and zero filesystem or network I/O at import or construction time
+(``CC-07``, ``FR-WE-01`` to ``FR-WE-04``, ``FR-WE-70``).
 """
-Module location.py
 
-Ce module contient la classe Location qui représente une position
-géographique au Bénin et déduit automatiquement sa zone agro-climatique.
-"""
+from __future__ import annotations
 
-import warnings
+import math
+import numbers
+from dataclasses import dataclass, field
+from typing import Literal
 
-from kadi.exceptions import LocationError
-from kadi._legacy.config import CONFIG
+from kadi.errors import ValidationError
+from kadi.weather._benin_boundary import (
+    BENIN_ADM0_BBOX,
+    BENIN_ADM0_HOLES,
+    BENIN_ADM0_RINGS,
+    BENIN_ADM0_Y_STRIPS,
+)
+
+__all__ = [
+    "AgroclimaticZone",
+    "Location",
+    "RainfallRegime",
+]
+
+type AgroclimaticZone = Literal["south", "centre", "north"]
+type RainfallRegime = Literal["bimodal", "transitional", "unimodal"]
+type _Point2D = tuple[float, float]
+type _Ring2D = tuple[_Point2D, ...]
+
+_SOUTH_CENTRE_LAT_THRESHOLD = 7.5
+_CENTRE_NORTH_LAT_THRESHOLD = 9.0
+_SEGMENT_EPS = 1e-12
 
 
-class Location:
+def _validate_coordinate(
+    value: object,
+    *,
+    argument: Literal["lat", "lon"],
+    min_value: float,
+    max_value: float,
+) -> float:
+    """Validate a WGS84 decimal-degree coordinate before spatial checks."""
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        raise ValidationError(
+            f"Location '{argument}' must be a finite real number, got {type(value).__name__}.",
+            argument=argument,
+        )
+    coord = float(value)
+    if not math.isfinite(coord):
+        raise ValidationError(
+            f"Location '{argument}' must be finite, got {coord!r}.",
+            argument=argument,
+        )
+    if not (min_value <= coord <= max_value):
+        raise ValidationError(
+            f"Location '{argument}' must be within [{min_value}, {max_value}] WGS84 degrees, "
+            f"got {coord}.",
+            argument=argument,
+        )
+    return coord
+
+
+def _point_on_segment(
+    px: float,
+    py: float,
+    ax: float,
+    ay: float,
+    bx: float,
+    by: float,
+) -> bool:
+    """Return ``True`` when ``(px, py)`` lies on the closed segment ``AB``."""
+    if px < min(ax, bx) - _SEGMENT_EPS or px > max(ax, bx) + _SEGMENT_EPS:
+        return False
+    if py < min(ay, by) - _SEGMENT_EPS or py > max(ay, by) + _SEGMENT_EPS:
+        return False
+    dx = bx - ax
+    dy = by - ay
+    seg_len_sq = dx * dx + dy * dy
+    if seg_len_sq == 0.0:
+        return math.hypot(px - ax, py - ay) <= _SEGMENT_EPS
+    cross = dx * (py - ay) - dy * (px - ax)
+    return (cross * cross) <= (_SEGMENT_EPS * _SEGMENT_EPS * seg_len_sq)
+
+
+def _classify_point_against_edges(
+    px: float,
+    py: float,
+    ring: _Ring2D,
+    edge_indices: range | tuple[int, ...],
+) -> int:
+    """Classify a point against selected edges of a closed linear ring.
+
+    Returns:
+        ``0`` if strictly outside, ``1`` if on the boundary, ``2`` if strictly inside.
     """
-    Représente une localisation géographique avec détection automatique
-    de la zone climatique béninoise.
+    inside = False
+    py_lo = py - _SEGMENT_EPS
+    py_hi = py + _SEGMENT_EPS
+    for idx in edge_indices:
+        ax, ay = ring[idx]
+        bx, by = ring[idx + 1]
+        if (ay < py_lo and by < py_lo) or (ay > py_hi and by > py_hi):
+            continue
+        if _point_on_segment(px, py, ax, ay, bx, by):
+            return 1
+        if (ay > py) != (by > py):
+            x_intersect = ax + (py - ay) * (bx - ax) / (by - ay)
+            if px < x_intersect:
+                inside = not inside
+    return 2 if inside else 0
 
-    Attributs:
-        lat (float): Latitude en degrés décimaux.
-        lon (float): Longitude en degrés décimaux.
-        name (str): Nom de la localité.
-        zone (str): Zone climatique détectée ('Sud', 'Centre' ou 'Nord').
-        regime (str): Régime climatique ('bimodal' ou 'unimodal').
+
+def _classify_point_in_ring(px: float, py: float, ring: _Ring2D) -> int:
+    """Classify a point relative to a closed linear ring.
+
+    Returns:
+        ``0`` if strictly outside, ``1`` if on the boundary, ``2`` if strictly inside.
     """
+    return _classify_point_against_edges(px, py, ring, range(len(ring) - 1))
 
-    def __init__(
-        self,
-        lat: float = None,
-        lon: float = None,
-        name: str = None,
-        *,
-        # Anciens paramètres conservés pour la rétrocompatibilité
-        latitude: float = None,
-        longitude: float = None,
+
+def _polygon_covers_point(
+    lon: float,
+    lat: float,
+    exterior: _Ring2D,
+    holes: tuple[_Ring2D, ...],
+    *,
+    edge_indices: tuple[int, ...] | None = None,
+) -> bool:
+    """Return ``True`` when a single polygon part covers ``(lon, lat)``."""
+    ext_state = (
+        _classify_point_against_edges(lon, lat, exterior, edge_indices)
+        if edge_indices is not None
+        else _classify_point_in_ring(lon, lat, exterior)
+    )
+    if ext_state == 0:
+        return False
+    if ext_state == 1:
+        return True
+    return all(_classify_point_in_ring(lon, lat, hole) != 2 for hole in holes)
+
+
+def _is_within_benin_adm0(lon: float, lat: float) -> bool:
+    """Return ``True`` if ``(lon, lat)`` is covered by the Benin national ADM0 polygon."""
+    min_lon, min_lat, max_lon, max_lat = BENIN_ADM0_BBOX
+    if lon < min_lon or lon > max_lon or lat < min_lat or lat > max_lat:
+        return False
+    lat_span = max_lat - min_lat
+    for exterior, holes, y_strips in zip(
+        BENIN_ADM0_RINGS, BENIN_ADM0_HOLES, BENIN_ADM0_Y_STRIPS, strict=True
     ):
-        """
-        Initialise une nouvelle localisation.
-
-        Les paramètres ``lat`` et ``lon`` sont les noms recommandés.
-        Les anciens noms ``latitude`` et ``longitude`` restent acceptés
-        mais émettent un DeprecationWarning.
-
-        Args:
-            lat (float): Latitude en degrés décimaux.
-            lon (float): Longitude en degrés décimaux.
-            name (str): Nom de la localité (optionnel).
-            latitude (float): Ancien nom de lat. Déprécié depuis v1.2.0.
-            longitude (float): Ancien nom de lon. Déprécié depuis v1.2.0.
-        """
-        # Gestion des anciens paramètres avec avertissement de déprécation
-        if latitude is not None:
-            warnings.warn(
-                "Le paramètre 'latitude' est obsolète et sera supprimé dans "
-                "KadiPy v2.0. Utilisez 'lat' à la place.",
-                category=DeprecationWarning,
-                stacklevel=2,
-            )
-            lat = latitude
-
-        if longitude is not None:
-            warnings.warn(
-                "Le paramètre 'longitude' est obsolète et sera supprimé dans "
-                "KadiPy v2.0. Utilisez 'lon' à la place.",
-                category=DeprecationWarning,
-                stacklevel=2,
-            )
-            lon = longitude
-
-        # Validation : les coordonnées doivent être fournies
-        if lat is None or lon is None:
-            raise TypeError("Location() requiert les arguments 'lat' et 'lon'.")
-
-        # Stockage des coordonnées
-        self.lat = lat
-        self.lon = lon
-
-        # Validation par rapport à la zone d'étude V1 (Bénin)
-        bbox = CONFIG["weather"]["gps_validation_bbox"]
-        if not (
-            bbox["min_lat"] <= lat <= bbox["max_lat"]
-            and bbox["min_lon"] <= lon <= bbox["max_lon"]
+        strip_idx = min(
+            int((lat - min_lat) / lat_span * len(y_strips)),
+            len(y_strips) - 1,
+        )
+        if _polygon_covers_point(
+            lon, lat, exterior, holes, edge_indices=y_strips[strip_idx]
         ):
-            raise LocationError(
-                f"Les coordonnées GPS ({lat}, {lon}) sont en dehors "
-                "de la zone d'étude (Bénin V1)."
+            return True
+    return False
+
+
+def _classify_zone_and_regime(lat: float) -> tuple[AgroclimaticZone, RainfallRegime]:
+    """Compute the static agroclimatic zone and rainfall regime from latitude."""
+    if lat < _SOUTH_CENTRE_LAT_THRESHOLD:
+        return ("south", "bimodal")
+    if lat < _CENTRE_NORTH_LAT_THRESHOLD:
+        return ("centre", "transitional")
+    return ("north", "unimodal")
+
+
+@dataclass(frozen=True, slots=True)
+class Location:
+    """Immutable geographic locality within the Benin national ADM0 boundary.
+
+    Validates WGS84 coordinates against the compiled UN SALB / HDX ``cod-ab-ben``
+    Benin ADM0 polygon using pure-Python ``covers`` semantics (zero buffer, zero
+    runtime file I/O) and derives static agroclimatic ``zone`` and ``regime``
+    from latitude.
+
+    Attributes:
+        lat: Latitude in WGS84 decimal degrees.
+        lon: Longitude in WGS84 decimal degrees.
+        name: Optional human-readable locality label.
+        zone: Static agroclimatic zone (``"south"``, ``"centre"``, or ``"north"``).
+        regime: Static rainfall regime (``"bimodal"``, ``"transitional"``, or ``"unimodal"``).
+
+    Example:
+        >>> loc = Location(lat=6.3654, lon=2.4183, name="Cotonou")
+        >>> (loc.zone, loc.regime)
+        ('south', 'bimodal')
+        >>> parakou = Location(lat=9.3372, lon=2.6303, name="Parakou")
+        >>> (parakou.zone, parakou.regime)
+        ('north', 'unimodal')
+    """
+
+    lat: float
+    lon: float
+    name: str | None = None
+    zone: AgroclimaticZone = field(init=False)
+    regime: RainfallRegime = field(init=False)
+
+    def __post_init__(self) -> None:
+        """Validate coordinates against WGS84 and Benin ADM0, then derive zoning."""
+        lat_val = _validate_coordinate(
+            self.lat, argument="lat", min_value=-90.0, max_value=90.0
+        )
+        lon_val = _validate_coordinate(
+            self.lon, argument="lon", min_value=-180.0, max_value=180.0
+        )
+        if self.name is not None and not isinstance(self.name, str):
+            raise ValidationError(
+                f"Location 'name' must be a string or None, got {type(self.name).__name__}.",
+                argument="name",
+            )
+        if not _is_within_benin_adm0(lon_val, lat_val):
+            _, min_lat, _, max_lat = BENIN_ADM0_BBOX
+            failing_arg: Literal["lat", "lon"] = (
+                "lat" if (lat_val < min_lat or lat_val > max_lat) else "lon"
+            )
+            raise ValidationError(
+                f"Coordinates (lat={lat_val}, lon={lon_val}) lie outside the "
+                "Benin national boundary (WGS84 ADM0 study area).",
+                argument=failing_arg,
             )
 
-        self.name = name if name else f"Point({lat}, {lon})"
-
-        # Détection automatique de la zone et du régime (stockés comme attributs)
-        self.zone = self._detect_zone()
-        self.regime = self._regime()
-
-    def _detect_zone(self) -> str:
-        """
-        Calcule la zone climatique à partir de la latitude.
-
-        Méthode interne appelée à l'initialisation. Pour lire la zone depuis
-        l'extérieur, utiliser l'attribut ``self.zone``.
-
-        Returns:
-            str: 'Sud', 'Centre' ou 'Nord'.
-        """
-        if self.lat < 7.5:
-            return "Sud"
-        elif 7.5 <= self.lat < 9.0:
-            return "Centre"
-        else:
-            return "Nord"
-
-    def _regime(self) -> str:
-        """
-        Déduit le régime climatique selon la zone.
-
-        Le Sud et le Centre ont un régime bimodal (deux saisons de pluies).
-        Le Nord a un régime unimodal (une saison de pluies).
-
-        Returns:
-            str: 'bimodal' ou 'unimodal'.
-        """
-        # Le Centre suit également un cycle bimodal
-        if self.zone in ("Sud", "Centre"):
-            return "bimodal"
-        return "unimodal"
-
-    def climate(self) -> dict:
-        """
-        Retourne les paramètres climatiques par défaut pour la zone.
-
-        Returns:
-            dict: Dictionnaire des paramètres climatiques de la zone.
-        """
-        params = {
-            "Sud":    {"Tbase": 10, "onset_method": "walter_anyadike"},
-            "Centre": {"Tbase": 10, "onset_method": "hybrid"},
-            "Nord":   {"Tbase": 10, "onset_method": "sivakumar"},
-        }
-        return params.get(self.zone, {})
-
-    def to_dict(self) -> dict:
-        """
-        Sérialise la localisation pour le cache.
-
-        Returns:
-            dict: Représentation sérialisable de l'objet Location.
-        """
-        return {
-            "name":   self.name,
-            "lat":    self.lat,
-            "lon":    self.lon,
-            "zone":   self.zone,
-            "regime": self.regime,
-        }
-
-    # ----------------------------------------------------------------
-    # Méthodes dépréciées (anciens noms publics)
-    # ----------------------------------------------------------------
-
-    def detect_zone(self) -> str:
-        """
-        Ancienne méthode publique. Dépréciée depuis v1.2.0.
-
-        Utilisez l'attribut ``self.zone`` à la place.
-
-        Returns:
-            str: Zone climatique ('Sud', 'Centre' ou 'Nord').
-        """
-        warnings.warn(
-            "Location.detect_zone() est obsolète et sera supprimé dans "
-            "KadiPy v2.0. Utilisez l'attribut Location.zone à la place.",
-            category=DeprecationWarning,
-            stacklevel=2,
-        )
-        return self.zone
-
-    def get_climate_params(self) -> dict:
-        """
-        Ancienne méthode publique. Dépréciée depuis v1.2.0.
-
-        Utilisez ``Location.climate()`` à la place.
-
-        Returns:
-            dict: Paramètres climatiques de la zone.
-        """
-        warnings.warn(
-            "Location.get_climate_params() est obsolète et sera supprimé dans "
-            "KadiPy v2.0. Utilisez Location.climate() à la place.",
-            category=DeprecationWarning,
-            stacklevel=2,
-        )
-        return self.climate()
-
-    # ----------------------------------------------------------------
-    # Propriétés de rétrocompatibilité (anciens noms d'attributs)
-    # ----------------------------------------------------------------
-
-    @property
-    def latitude(self) -> float:
-        """Ancien nom de ``lat``. Déprécié depuis v1.2.0."""
-        warnings.warn(
-            "Location.latitude est obsolète et sera supprimé dans KadiPy v2.0. "
-            "Utilisez Location.lat à la place.",
-            category=DeprecationWarning,
-            stacklevel=2,
-        )
-        return self.lat
-
-    @latitude.setter
-    def latitude(self, value: float) -> None:
-        """Ancien setter de ``lat``. Déprécié depuis v1.2.0."""
-        warnings.warn(
-            "Location.latitude est obsolète et sera supprimé dans KadiPy v2.0. "
-            "Utilisez Location.lat à la place.",
-            category=DeprecationWarning,
-            stacklevel=2,
-        )
-        self.lat = value
-
-    @property
-    def longitude(self) -> float:
-        """Ancien nom de ``lon``. Déprécié depuis v1.2.0."""
-        warnings.warn(
-            "Location.longitude est obsolète et sera supprimé dans KadiPy v2.0. "
-            "Utilisez Location.lon à la place.",
-            category=DeprecationWarning,
-            stacklevel=2,
-        )
-        return self.lon
-
-    @longitude.setter
-    def longitude(self, value: float) -> None:
-        """Ancien setter de ``lon``. Déprécié depuis v1.2.0."""
-        warnings.warn(
-            "Location.longitude est obsolète et sera supprimé dans KadiPy v2.0. "
-            "Utilisez Location.lon à la place.",
-            category=DeprecationWarning,
-            stacklevel=2,
-        )
-        self.lon = value
-
-    @property
-    def climate_regime(self) -> str:
-        """Ancien nom de ``regime``. Déprécié depuis v1.2.0."""
-        warnings.warn(
-            "Location.climate_regime est obsolète et sera supprimé dans "
-            "KadiPy v2.0. Utilisez Location.regime à la place.",
-            category=DeprecationWarning,
-            stacklevel=2,
-        )
-        return self.regime
-
-    @climate_regime.setter
-    def climate_regime(self, value: str) -> None:
-        """Ancien setter de ``regime``. Déprécié depuis v1.2.0."""
-        warnings.warn(
-            "Location.climate_regime est obsolète et sera supprimé dans "
-            "KadiPy v2.0. Utilisez Location.regime à la place.",
-            category=DeprecationWarning,
-            stacklevel=2,
-        )
-        self.regime = value
+        zone, regime = _classify_zone_and_regime(lat_val)
+        object.__setattr__(self, "lat", lat_val)
+        object.__setattr__(self, "lon", lon_val)
+        object.__setattr__(self, "zone", zone)
+        object.__setattr__(self, "regime", regime)

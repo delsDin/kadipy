@@ -1,65 +1,92 @@
-"""
-Module kadi.weather
+"""Agroclimatic and weather package for KadiPy 2.0.0.
 
-Ce module expose les fonctionnalités de climatologie agronomique
-pour le package KadiPy, adaptées au contexte béninois.
-
-Les anciens noms (WeatherData, RiskIndicators, WeatherSession) restent accessibles
-via rétrocompatibilité mais sont dépréciés depuis la version 1.2.0.
+Importing ``kadi.weather`` performs zero filesystem, environment, or network I/O
+and loads neither legacy modules nor optional ``geo`` dependencies (``CC-07``).
+Unmigrated v1.2.2 domain classes remain lazily resolvable via static local
+imports until their scheduled Phase 4 lots (T3 to T8); ``WeatherSession`` has
+been removed per ``ADR-0004``.
 """
+
+from __future__ import annotations
 
 import warnings
 
-from .session import Weather
-from .location import Location
-from .data import WeatherLoader
-from .phenology import Phenology
-from .hydrology import Hydrology
-from .risk import Risk
+from kadi.weather.location import AgroclimaticZone, Location, RainfallRegime
+from kadi.weather.providers import (
+    ForecastProvider,
+    SoilClass,
+    SoilProvider,
+    WeatherProvider,
+    WeatherSourceName,
+)
+from kadi.weather.session import Weather
 
-# Noms publics officiels (v1.2.0+)
 __all__ = [
-    "Weather",
+    "AgroclimaticZone",
+    "ForecastProvider",
     "Location",
-    "WeatherLoader",
-    "Phenology",
-    "Hydrology",
-    "Risk",
+    "RainfallRegime",
+    "SoilClass",
+    "SoilProvider",
+    "Weather",
+    "WeatherProvider",
+    "WeatherSourceName",
 ]
 
-# ----------------------------------------------------------------
-# Rétrocompatibilité : anciens noms au niveau du package
-# ----------------------------------------------------------------
-
-_DEPRECATED = {
-    "WeatherSession": ("Weather", Weather),
-    "WeatherData":    ("WeatherLoader", WeatherLoader),
-    "RiskIndicators": ("Risk", Risk),
+_DEPRECATED_LEGACY_MAP: dict[str, str] = {
+    "WeatherData": "WeatherLoader",
+    "RiskIndicators": "Risk",
 }
 
 
-def __getattr__(name: str):
-    """
-    Intercepte les anciens noms exportés depuis kadi.weather.
+def _resolve_legacy_class(name: str) -> object | None:
+    """Resolve an unmigrated Phase 4 legacy class via static lazy import."""
+    if name == "WeatherLoader":
+        from kadi.weather.data import WeatherLoader
+
+        return WeatherLoader
+    if name == "Phenology":
+        from kadi.weather.phenology import Phenology
+
+        return Phenology
+    if name == "Hydrology":
+        from kadi.weather.hydrology import Hydrology
+
+        return Hydrology
+    if name == "Risk":
+        from kadi.weather.risk import Risk
+
+        return Risk
+    return None
+
+
+def __getattr__(name: str) -> object:
+    """Lazily resolve unmigrated Phase 4 legacy weather classes without eager I/O.
 
     Args:
-        name (str): Nom du symbole demandé.
+        name: Requested attribute name on ``kadi.weather``.
 
     Returns:
-        object: La cible correspondant au nouveau nom.
+        The resolved attribute.
 
     Raises:
-        AttributeError: Si le nom n'est ni courant ni un ancien nom connu.
+        AttributeError: If ``name`` is not a public export or transitional class.
     """
-    if name in _DEPRECATED:
-        new_name, target = _DEPRECATED[name]
+    legacy = _resolve_legacy_class(name)
+    if legacy is not None:
+        globals()[name] = legacy
+        return legacy
+
+    if name in _DEPRECATED_LEGACY_MAP:
+        new_name = _DEPRECATED_LEGACY_MAP[name]
         warnings.warn(
-            f"kadi.weather.{name} est obsolète et sera supprimé dans "
-            f"KadiPy v2.0. Utilisez {new_name} à la place.",
+            f"kadi.weather.{name} is deprecated and will be removed in KadiPy v2.0. "
+            f"Use {new_name} instead.",
             category=DeprecationWarning,
             stacklevel=2,
         )
-        return target
-    raise AttributeError(
-        f"Le module 'kadi.weather' n'a pas d'attribut '{name}'."
-    )
+        resolved = _resolve_legacy_class(new_name)
+        if resolved is not None:
+            return resolved
+
+    raise AttributeError(f"module 'kadi.weather' has no attribute '{name}'")

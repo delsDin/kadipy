@@ -90,7 +90,7 @@ class Phenology:
         # Utilise l'année du dernier enregistrement disponible
         current_year = self.rainfall.index[-1].year
 
-        if self.location.zone == "Nord":
+        if self.location.zone in ("north", "Nord"):
             # Zone Nord : régime unimodal, Sivakumar (recherche à partir de mai)
             search_start = f"{current_year}-05-01"
             date_s1 = self._sivakumar(search_start)
@@ -155,7 +155,7 @@ class Phenology:
 
         years = sorted(list(set(self.rainfall.index.year)), reverse=True)
 
-        if self.location.zone == "Nord":
+        if self.location.zone in ("north", "Nord"):
             # Zone Nord : cessation unique après août
             for year in years:
                 year_data = self.rainfall.loc[str(year)]

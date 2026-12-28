@@ -7,8 +7,8 @@
 | Phase | 4 - Agroclimatologie et météo |
 | Module principal | `kadi.weather` |
 | Environnement | `.kadi_venv` |
-| Statut | T0 fusionné dans `refactor/v2.0.0` (PR #350 `7aed7d1`, PR #351 `38acd47`) ; T1 et nomenclature publique fusionnés dans `refactor/v2.0.0` (PR #352 `c75576b`, PR #353 `ab50bf8`) ; T2 Étape 0 en cours sur `docs/phase4-t2-gates-dc-we-01-02` (`CR-0001`/`DC-WE-01` et `CR-0002`/`DC-WE-02` approuvées et appliquées dans les documents normatifs) ; `DC-WE-03`, `DC-WE-04` et `DC-WE-05` toujours `not_opened` / `not_applied` avant T7, T8 et T3 ; validations externes d'experts maintenues en suivi ; aucun lot de code fonctionnel démarré. |
-| Branche de travail proposée | `docs/phase4-t2-gates-dc-we-01-02` (portes normatives T2 Étape 0), puis `feat/phase4-t2-location-config` après fusion |
+| Statut | T0 fusionné (`7aed7d1`, `38acd47`) ; T1 et nomenclature publique fusionnés (`c75576b`, `ab50bf8`) ; T2 Étape 0 fusionnée (PR #354 `e201b04`) ; T2 implémenté et vérifié localement sur `feat/phase4-t2-location-config` (PR en cours) ; `DC-WE-03`, `DC-WE-04` et `DC-WE-05` toujours `not_opened` / `not_applied` avant T7, T8 et T3 ; validations externes d'experts maintenues en suivi ; `kadi.weather` conservé à `not_started` dans le registre de migration. |
+| Branche de travail proposée | `feat/phase4-t2-location-config` (lot T2 en cours de revue PR) ; branches dédiées par lot à partir de T3 |
 | Références | `REACTORISATION.md`, `EXIGENCE.md`, `USE-CASE.md`, `DEMARCHE-REFACTORISATION.md`, `CORE-CONTRACTS.md`, `docs/specifications/contracts/weather-contracts.md`, ADR-0001 à ADR-0010 et registre des décisions |
 
 > **Règle de démarrage :** la Phase 4 peut commencer par l'inventaire T0 et la préparation des décisions. Aucun lot de réécriture fonctionnelle dépendant de CHIRPS ou de l'architecture géospatiale ne doit commencer avant une décision explicite sur `D6`. Les autres décisions métier et scientifiques requises doivent être approuvées avant de figer les algorithmes concernés.
@@ -196,12 +196,12 @@ Les modules météo ne doivent plus importer `kadi._legacy`, `kadi.exceptions`, 
 
 **Objectif :** établir une localisation déterministe et immuable sans aucune lecture de fichier au constructeur (`FR-WE-70`).
 
-- [ ] Remplacer `Location` par une structure immuable (`@dataclass(frozen=True, slots=True)`) avec annotations strictes.
-- [ ] Générer hors ligne `kadi/weather/_benin_boundary.py` (polygone ADM0 complet UN SALB / HDX `cod-ab-ben`, `CRS84`, `CC BY 3.0 IGO`, constantes Python pures compilées) et valider les coordonnées par `covers` Python pur sans tampon ni `shapely` (`DE-1-A`, `DC-WE-01`).
-- [ ] Déterminer les zones `south`, `centre`, `north` et régimes `bimodal`, `transitional` (`centre`), `unimodal` selon `DE-2` (`DC-WE-02`).
-- [ ] Supprimer l'usage de `kadi._legacy.config`.
-- [ ] Injecter explicitement les paramètres nécessaires ou les résoudre depuis `Settings`.
-- [ ] Tester les limites, valeurs NaN/inf, coordonnées frontalières (dont Lomé, Gaya, Karimama), l'absence stricte de lecture de fichier au constructeur (`FR-WE-70`) et l'immutabilité.
+- [x] Remplacer `Location` par une structure immuable (`@dataclass(frozen=True, slots=True)`) avec annotations strictes (`kadi/weather/location.py`).
+- [x] Générer hors ligne `kadi/weather/_benin_boundary.py` (polygone ADM0 complet UN SALB / HDX `cod-ab-ben`, `CRS84`, `CC BY 3.0 IGO`, constantes Python pures compilées via `scripts/generate_benin_boundary.py`) et valider les coordonnées par `covers` Python pur sans tampon ni `shapely` (`DE-1-A`, `CR-0001`/`DC-WE-01`).
+- [x] Déterminer les zones `south`, `centre`, `north` et régimes `bimodal`, `transitional` (`centre`), `unimodal` selon `DE-2` (`CR-0002`/`DC-WE-02`).
+- [x] Supprimer l'usage de `kadi._legacy.config` (dans `location.py` et `session.py`, avec retrait de `WeatherSession` dès T2).
+- [x] Injecter explicitement les paramètres nécessaires ou les résoudre depuis `Settings` (constructeur `Weather` sans I/O + protocoles `kadi/weather/providers.py`).
+- [x] Tester les limites, valeurs NaN/inf, coordonnées frontalières (dont Lomé, Gaya, Karimama), l'absence stricte de lecture de fichier au constructeur (`FR-WE-70`) et l'immutabilité (`tests/unit/weather/test_location.py`, `tests/property/weather/test_location_properties.py`, `tests/security/test_weather_initialization.py`, `tests/performance/weather/test_location_performance.py`).
 
 Exigences principales : `FR-WE-01` à `FR-WE-04`, `FR-WE-70`, `CC-07`.
 

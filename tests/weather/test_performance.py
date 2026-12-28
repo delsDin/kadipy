@@ -31,7 +31,7 @@ NB_JOURS = 3650
 @pytest.fixture
 def donnees_10_ans():
     """Série de précipitations et températures sur 10 ans (3 650 jours)."""
-    location = Location(latitude=9.3, longitude=2.0)
+    location = Location(lat=9.3, lon=2.0)
     dates = pd.date_range(start='2014-01-01', periods=NB_JOURS)
 
     # Précipitations aléatoires entre 0 et 10 mm/j

@@ -18,7 +18,7 @@ from kadi.weather.location import Location
 @pytest.fixture
 def location():
     """Localisation de test : Abomey (zone Centre, régime bimodal)."""
-    return Location(latitude=9.3041, longitude=2.0890, name="Abomey")
+    return Location(lat=9.3041, lon=2.0890, name="Abomey")
 
 
 @pytest.fixture
@@ -210,7 +210,7 @@ def test_cache_distingue_coordonnees_homonymes(tmp_path, monkeypatch):
     )
 
     parcelle_nord = WeatherLoader(Location(10.0, 2.0, name="audit"))
-    parcelle_sud = WeatherLoader(Location(6.0, 1.0, name="audit"))
+    parcelle_sud = WeatherLoader(Location(6.5, 2.0, name="audit"))
 
     parcelle_nord._to_cache(df_nord, "historical")
     # Une parcelle homonyme à d'autres coordonnées ne doit pas lire ces données
