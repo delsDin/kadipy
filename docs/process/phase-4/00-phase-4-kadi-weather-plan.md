@@ -7,8 +7,8 @@
 | Phase | 4 - Agroclimatologie et météo |
 | Module principal | `kadi.weather` |
 | Environnement | `.kadi_venv` |
-| Statut | T0 fusionné (`7aed7d1`, `38acd47`) ; T1 et nomenclature publique fusionnés (`c75576b`, `ab50bf8`) ; T2 fusionné dans `refactor/v2.0.0` (PR #354 `e201b04`, PR #355 `34a5960`, PR #356 `9cdaba7`, CI `17/17` verte sur `442d65b`) ; T3 Étape 0 (`CR-0003`/`DC-WE-05`) fusionnée (PR #357 `3606709`) ; T3 Étapes 1 à 8 implémentées et vérifiées localement le `2026-12-28` sur `feat/phase4-t3-open-meteo-series` (PR et CI multi-version en attente ; `DC-WE-03` et `DC-WE-04` toujours `not_opened` / `not_applied` avant T7 et T8) ; validations externes d'experts maintenues en suivi ; `kadi.weather` conservé à `not_started` dans le registre de migration. |
-| Branche de travail proposée | `feat/phase4-t3-open-meteo-series` (T3 en cours de validation locale avant PR ; PR #357 `3606709` déjà fusionnée) |
+| Statut | T0 fusionné (`7aed7d1`, `38acd47`) ; T1 et nomenclature publique fusionnés (`c75576b`, `ab50bf8`) ; T2 fusionné dans `refactor/v2.0.0` (PR #354 `e201b04`, PR #355 `34a5960`, PR #356 `9cdaba7`, CI `17/17` verte sur `442d65b`) ; T3 fusionné dans `refactor/v2.0.0` (Étape 0 `CR-0003`/`DC-WE-05` : PR #357 `3606709` ; Étapes 1 à 9 : PR #358 `9a12bc4`, tête PR `502ecd8`, CI `17/17` verte) ; prêt pour le cadrage T4 (CHIRPS v3.0, SoilGrids et extra `geo`, `ADR-0010`) ; `DC-WE-03` et `DC-WE-04` toujours `not_opened` / `not_applied` avant T7 et T8 ; validations externes d'experts maintenues en suivi ; `kadi.weather` conservé à `not_started` dans le registre de migration. |
+| Branche de travail proposée | Branches dédiées par lot à partir de T4 (précédent lot T3 fusionné via PR #357 `3606709` et PR #358 `9a12bc4`) |
 | Références | `REACTORISATION.md`, `EXIGENCE.md`, `USE-CASE.md`, `DEMARCHE-REFACTORISATION.md`, `CORE-CONTRACTS.md`, `docs/specifications/contracts/weather-contracts.md`, ADR-0001 à ADR-0010 et registre des décisions |
 
 > **Règle de démarrage :** la Phase 4 peut commencer par l'inventaire T0 et la préparation des décisions. Aucun lot de réécriture fonctionnelle dépendant de CHIRPS ou de l'architecture géospatiale ne doit commencer avant une décision explicite sur `D6`. Les autres décisions métier et scientifiques requises doivent être approuvées avant de figer les algorithmes concernés.
@@ -92,7 +92,7 @@ La Phase 4 doit satisfaire au minimum les objectifs suivants :
 2. **`CR-0002` (`DC-WE-02`, régime `transitional` pour `centre`) :** `approved` / `applied` (normatif PR #354 `e201b04`, `Location` T2 implémentée PR #355 `34a5960`, `season` T5 en attente).
 3. **`DC-WE-03` (7 classes SPI McKee/OMM, `FR-WE-62`) :** `not_opened` / `not_applied` (orientation T1 uniquement ; doit être formellement ouverte, approuvée et appliquée avant le démarrage de T7).
 4. **`DC-WE-04` (module de simulation isolé `kadi.weather.simulation`, `FR-WE-73`, `UC-8`) :** `not_opened` / `not_applied` (orientation T1 uniquement ; doit être formellement ouverte, approuvée et appliquée avant le démarrage de T8).
-5. **`CR-0003` (`DC-WE-05`, précipitations manquantes conservées à `NaN`, `FR-WE-21`) :** `approved` / `applied` et fusionnée dans `refactor/v2.0.0` (`2026-12-28`, PR #357 `3606709`, `EXIGENCE.md` `SHA-256 f0f660da...`), implémentée localement en T3 sur `feat/phase4-t3-open-meteo-series`.
+5. **`CR-0003` (`DC-WE-05`, précipitations manquantes conservées à `NaN`, `FR-WE-21`) :** `implemented` et fusionnée dans `refactor/v2.0.0` (`2026-12-28`, normatif PR #357 `3606709`, `EXIGENCE.md` `SHA-256 f0f660da...`, implémentation et tests T3 PR #358 `9a12bc4`, CI `17/17` verte sur `502ecd8`).
 
 ### 3.2 Réserves antérieures à suivre sans les absorber dans cette phase
 
@@ -225,7 +225,7 @@ Exigences principales : `FR-WE-01` à `FR-WE-04`, `FR-WE-70`, `CC-07`.
 
 Exigences principales : `FR-WE-10`, `FR-WE-11`, `FR-WE-14` à `FR-WE-16`, `FR-WE-20` à `FR-WE-24` (`FR-WE-23` partiel jusqu'à la fusion réelle CHIRPS/Open-Meteo en T4).
 
-**Sortie T3 (en attente de PR et CI multi-version) :** implémenté et vérifié localement sur `feat/phase4-t3-open-meteo-series` (`docs/audit/phase-4/t3-open-meteo-series-validation.md`) ; T4 (`ChirpsProvider`, `SoilGridsProvider`, extra `geo`) non démarré et `kadi.weather` maintenu à `not_started` dans le registre de migration.
+**Sortie T3 :** fusionné dans `refactor/v2.0.0` le `2026-12-28` (Étape 0 `CR-0003`/`DC-WE-05` : PR #357 `3606709` ; implémentation complète et corrections post-revue : PR #358 `9a12bc43d9e7416b8e63b1adf8bb84c6c3ca2962`, tête PR `502ecd8e1af7d688989e733682631be3e6ed366b`, CI `17/17` verte sur Python `3.12`/`3.13`/`3.14` incluant `Mypy targeted (blocking)` sur `kadi/weather/series.py` et `kadi/weather/providers.py`, `99 %` lignes/branches sur `series.py` et `providers.py`, rapport archivé dans `docs/audit/phase-4/t3-open-meteo-series-validation.md`). T4 (`ChirpsProvider`, `SoilGridsProvider`, fusion réelle `FR-WE-23`, bascule extra `geo`) reste non démarré ; les réserves antérieures (`G4`/`DE-3`, `QU-5`, `SPEC-006`, `D7`), les consultations externes en attente et le statut `not_started` de `kadi.weather` dans le registre restent inchangés.
 
 ### T4 - CHIRPS, SoilGrids et dépendances géospatiales
 

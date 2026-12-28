@@ -9,7 +9,7 @@
 | Module principal | `kadi.weather` |
 | Environnement | `.kadi_venv` |
 | Prérequis | T0, T1 et T2 fusionnés ; `DC-WE-05` formellement ouverte, approuvée et appliquée avant toute implémentation fonctionnelle |
-| Statut | Étape 0 (`CR-0003` / `DC-WE-05`) fusionnée (PR #357 `3606709`) ; Étapes 1 à 8 implémentées et vérifiées localement le `2026-12-28` sur `feat/phase4-t3-open-meteo-series` (Étape 9 CI multi-version et fusion PR en attente) |
+| Statut | **Terminé et fusionné** dans `refactor/v2.0.0` (Étape 0 `CR-0003` / `DC-WE-05` : PR #357 `3606709` ; Étapes 1 à 9 : PR #358 `9a12bc4`, tête PR `502ecd8`, `2026-12-28`, CI `17/17` verte ; réserves antérieures et consultations externes maintenues en suivi ; `kadi.weather` conservé à `not_started` dans le registre) |
 | Livrable principal | `docs/process/phase-4/04-plan-t3-fournisseurs-open-meteo-series-meteo-kadi-weather.md` |
 | Références | Plan Phase 4, plans T1/T2, `weather-contracts.md`, `EXIGENCE.md`, matrice de traçabilité, `ADR-0010` |
 
@@ -439,18 +439,18 @@ Aucun fallback vers CHIRPS, zéro, valeur par défaut ou série synthétique lor
 
 ### Étape 9 - Audit, CI et clôture
 
-- [ ] Exécuter les tests ciblés localement dans `.kadi_venv`.
-- [ ] Exécuter les tests complets pertinents.
-- [ ] Vérifier Python 3.12, 3.13 et 3.14 en CI.
-- [ ] Vérifier Ruff, format, mypy strict ciblé, import-linter, couverture et sécurité.
-- [ ] Vérifier que les tests simulés bloquants sont verts.
-- [ ] Exécuter les tests réseau réels séparément avec timeout explicite.
-- [ ] Ne pas déclarer réussi un test ignoré, expiré ou échoué sous `continue-on-error`.
-- [ ] Archiver les logs et résultats du SHA exact.
-- [ ] Revoir le diff exact, commentaires et threads.
-- [ ] Clôturer T3 seulement après correction des findings bloquants et preuve de DoD.
+- [x] Exécuter les tests ciblés localement dans `.kadi_venv` (`434 passed` : doctests, tests v2 `unit`/`property`/`security`/`performance`/`integration` simulée, `test_ci_quality_scope.py`, `test_deserialization_security.py` et `122` tests legacy `tests/weather/`).
+- [x] Exécuter les tests complets pertinents (`1 292 passed, 1 skipped` `xlrd`, `4 deselected` `integration` en `57,48 s`).
+- [x] Vérifier Python 3.12, 3.13 et 3.14 en CI (3/3 jobs verts sur `502ecd8`).
+- [x] Vérifier Ruff, format, mypy strict ciblé (`Mypy targeted (blocking)` incluant `kadi/weather/series.py` et `kadi/weather/providers.py`), import-linter (`5 kept, 0 broken`), couverture (`99 %` lignes/branches sur `series.py` et `providers.py`) et sécurité (`Gitleaks`, `CodeQL`, tests sous-processus).
+- [x] Vérifier que les tests simulés bloquants sont verts (`quality-gate`, `Tests targeted`, `Offline integration`, `Excel optional extra` tous verts).
+- [x] Exécuter les tests réseau réels séparément avec timeout explicite (`Tests d'intégration (réseau réel)` job `161907230171` terminé `success` le `2026-12-28T17:32:12Z`, qualifié distinctement comme job non bloquant).
+- [x] Ne pas déclarer réussi un test ignoré, expiré ou échoué sous `continue-on-error`.
+- [x] Archiver les logs et résultats du SHA exact (`docs/audit/phase-4/t3-open-meteo-series-validation.md`, tête PR `502ecd8`, fusion `9a12bc4`).
+- [x] Revoir le diff exact, commentaires et threads (3 corrections post-revue intégrées dans `502ecd8` avant fusion).
+- [x] Clôturer T3 seulement après correction des findings bloquants et preuve de DoD (PR #358 fusionnée dans `refactor/v2.0.0` au SHA `9a12bc43d9e7416b8e63b1adf8bb84c6c3ca2962` le `2026-12-28`).
 
-**Sortie :** lot fusionnable avec preuves de tests, qualité, sécurité et traçabilité.
+**Sortie :** lot fusionné avec preuves de tests, qualité, sécurité et traçabilité (`17/17` jobs CI verts sur `502ecd8`).
 
 ## 13. Stratégie de tests
 
@@ -551,9 +551,9 @@ Ne pas marquer `FR-WE-23` entièrement terminée tant que la fusion réelle CHIR
 - [x] `Weather(...)` conserve sa garantie zéro I/O.
 - [x] Aucun import circulaire ou dépendance interdite.
 - [x] Matrice de traçabilité fondée sur des preuves réelles.
-- [ ] Tests ciblés et CI Python 3.12/3.13/3.14 verts (vérifiés localement sur Python `3.14.4` ; CI multi-version en attente de PR).
-- [ ] Échecs réseau non bloquants correctement qualifiés (en attente d'exécution CI).
-- [ ] Aucun finding P1/P2 non résolu (en attente de revue PR).
+- [x] Tests ciblés et CI Python 3.12/3.13/3.14 verts (`17/17` jobs CI verts sur `502ecd8` : `quality-gate`, `Mypy targeted`, `Ruff targeted`, `Tests targeted`, `Import contracts`, Python `3.12`/`3.13`/`3.14`, `Gitleaks`, `CodeQL`).
+- [x] Échecs réseau non bloquants correctement qualifiés (`Tests d'intégration (réseau réel)` job `161907230171` terminé `success`, maintenu distinct des tests simulés bloquants).
+- [x] Aucun finding P1/P2 non résolu (les 3 corrections de revue sur `filled_temp_gap_days`, invariants d'index `WeatherSeries` et détection CI `mypy-targeted` ont été intégrées et revalidées dans `502ecd8`).
 
 ## 16. Risques et maîtrise
 
@@ -617,11 +617,11 @@ T3 ne clôt pas :
 - [x] Documentation Open-Meteo, licence et unités mise à jour.
 - [x] Matrice exigences / tests / preuves mise à jour.
 - [x] Ruff, format, mypy ciblé, import-linter et couverture vérifiés localement.
-- [ ] CI Python 3.12, 3.13 et 3.14 verte.
-- [ ] Résultats des tests réseau réels correctement qualifiés.
-- [ ] Revue finale sans finding P1/P2 ouvert.
+- [x] CI Python 3.12, 3.13 et 3.14 verte (`17/17` jobs verts sur `502ecd8`, incluant `quality-gate` et `Mypy targeted (blocking)`).
+- [x] Résultats des tests réseau réels correctement qualifiés (`Tests d'intégration (réseau réel)` job `161907230171` `success`, conservé non bloquant).
+- [x] Revue finale sans finding P1/P2 ouvert (corrections PR #358 intégrées dans `502ecd8`).
 - [x] Réserves et consultations externes toujours visibles.
-- [ ] PR fusionnée dans `refactor/v2.0.0` avec SHA et preuves archivés.
+- [x] PR fusionnée dans `refactor/v2.0.0` avec SHA et preuves archivés (PR #358 fusionnée au SHA `9a12bc43d9e7416b8e63b1adf8bb84c6c3ca2962` le `2026-12-28`, tête PR `502ecd8`).
 
 ## 20. Ordre de livraison recommandé
 
