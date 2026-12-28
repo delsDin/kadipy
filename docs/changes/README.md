@@ -25,5 +25,6 @@ Si le changement porte sur une décision d'architecture structurante ou remplace
 
 | ID | Titre | Type | Statut | Date | Décideur |
 |---|---|---|---|---|---|
-| [`CR-0001` (`DC-WE-01`)](./CR-0001-dc-we-01-benin-adm0-study-area.md) | Remplacer la boîte englobante provisoire du Bénin par le polygone national ADM0 UN SALB / HDX | Exigence / Architecture | `Approved` (normatif appliqué ; code prévu en T2) | 2026-12-27 | Mainteneur (`@delsDin`) |
-| [`CR-0002` (`DC-WE-02`)](./CR-0002-dc-we-02-agroclimatic-zoning-transitional.md) | Introduire le régime agroclimatique `transitional` pour la zone `centre` | Exigence / Scientifique | `Approved` (normatif appliqué ; code prévu en T2/T5) | 2026-12-27 | Mainteneur (`@delsDin`) |
+| [`CR-0001` (`DC-WE-01`)](./CR-0001-dc-we-01-benin-adm0-study-area.md) | Remplacer la boîte englobante provisoire du Bénin par le polygone national ADM0 UN SALB / HDX | Exigence / Architecture | `Implemented` (normatif PR #354 `e201b04` ; code T2 PR #355 `34a5960`) | 2026-12-27 | Mainteneur (`@delsDin`) |
+| [`CR-0002` (`DC-WE-02`)](./CR-0002-dc-we-02-agroclimatic-zoning-transitional.md) | Introduire le régime agroclimatique `transitional` pour la zone `centre` | Exigence / Scientifique | `Approved` (normatif PR #354 `e201b04` ; `Location` T2 implémentée PR #355 `34a5960` ; `season` T5 en attente) | 2026-12-27 | Mainteneur (`@delsDin`) |
+| [`CR-0003` (`DC-WE-05`)](./CR-0003-dc-we-05-missing-precipitation-nan.md) | Conserver les précipitations manquantes à `NaN` sans comblement par zéro (`FR-WE-21`) | Exigence / Scientifique | `Approved` (normatif appliqué ; code prévu en T3) | 2026-12-28 | Mainteneur (`@delsDin`) |

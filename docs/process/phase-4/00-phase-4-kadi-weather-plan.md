@@ -7,8 +7,8 @@
 | Phase | 4 - Agroclimatologie et météo |
 | Module principal | `kadi.weather` |
 | Environnement | `.kadi_venv` |
-| Statut | T0 fusionné (`7aed7d1`, `38acd47`) ; T1 et nomenclature publique fusionnés (`c75576b`, `ab50bf8`) ; T2 fusionné dans `refactor/v2.0.0` (Étape 0 : PR #354 `e201b04` ; Étapes 1 à 7 : PR #355 `34a5960`, CI `17/17` verte sur `442d65b`) ; prêt pour l'ouverture de T3 après formalisation de `DC-WE-05` (`DC-WE-03`, `DC-WE-04` et `DC-WE-05` toujours `not_opened` / `not_applied` avant T7, T8 et T3) ; validations externes d'experts maintenues en suivi ; `kadi.weather` conservé à `not_started` dans le registre de migration. |
-| Branche de travail proposée | Branches dédiées par lot à partir de T3 (précédent lot T2 fusionné via PR #355 `34a5960`) |
+| Statut | T0 fusionné (`7aed7d1`, `38acd47`) ; T1 et nomenclature publique fusionnés (`c75576b`, `ab50bf8`) ; T2 fusionné dans `refactor/v2.0.0` (PR #354 `e201b04`, PR #355 `34a5960`, PR #356 `9cdaba7`, CI `17/17` verte sur `442d65b`) ; T3 Étape 0 (`CR-0003`/`DC-WE-05`) approuvée et appliquée le `2026-12-28` sur `docs/phase4-t3-gate-dc-we-05` (`DC-WE-03` et `DC-WE-04` toujours `not_opened` / `not_applied` avant T7 et T8) ; validations externes d'experts maintenues en suivi ; `kadi.weather` conservé à `not_started` dans le registre de migration. |
+| Branche de travail proposée | `docs/phase4-t3-gate-dc-we-05` (Étape 0 T3), puis `feat/phase4-t3-open-meteo-series` après fusion |
 | Références | `REACTORISATION.md`, `EXIGENCE.md`, `USE-CASE.md`, `DEMARCHE-REFACTORISATION.md`, `CORE-CONTRACTS.md`, `docs/specifications/contracts/weather-contracts.md`, ADR-0001 à ADR-0010 et registre des décisions |
 
 > **Règle de démarrage :** la Phase 4 peut commencer par l'inventaire T0 et la préparation des décisions. Aucun lot de réécriture fonctionnelle dépendant de CHIRPS ou de l'architecture géospatiale ne doit commencer avant une décision explicite sur `D6`. Les autres décisions métier et scientifiques requises doivent être approuvées avant de figer les algorithmes concernés.
@@ -88,11 +88,11 @@ La Phase 4 doit satisfaire au minimum les objectifs suivants :
 
 `D6` est désormais arbitrée dans [ADR-0010](../../adr/ADR-0010-chirps-and-geo-optional-extra.md) (qui remplacera la politique transitoire d'`ADR-0009` lors du lot d'implémentation post-T1). L'état des cinq demandes de changement normatives (distinct des orientations scientifiques T1 et des consultations externes encore en attente) est le suivant :
 
-1. **`CR-0001` (`DC-WE-01`, polygone national ADM0 du Bénin) :** `approved` / `applied` dans `EXIGENCE.md`, `USE-CASE.md` et `traceability-matrix.csv` (`2026-12-27`, porte normative T2 levée après fusion).
-2. **`CR-0002` (`DC-WE-02`, régime `transitional` pour `centre`) :** `approved` / `applied` dans `EXIGENCE.md`, `USE-CASE.md` et `traceability-matrix.csv` (`2026-12-27`, porte normative T2/T5 levée après fusion).
+1. **`CR-0001` (`DC-WE-01`, polygone national ADM0 du Bénin) :** `implemented` (normatif PR #354 `e201b04`, code T2 PR #355 `34a5960`).
+2. **`CR-0002` (`DC-WE-02`, régime `transitional` pour `centre`) :** `approved` / `applied` (normatif PR #354 `e201b04`, `Location` T2 implémentée PR #355 `34a5960`, `season` T5 en attente).
 3. **`DC-WE-03` (7 classes SPI McKee/OMM, `FR-WE-62`) :** `not_opened` / `not_applied` (orientation T1 uniquement ; doit être formellement ouverte, approuvée et appliquée avant le démarrage de T7).
 4. **`DC-WE-04` (module de simulation isolé `kadi.weather.simulation`, `FR-WE-73`, `UC-8`) :** `not_opened` / `not_applied` (orientation T1 uniquement ; doit être formellement ouverte, approuvée et appliquée avant le démarrage de T8).
-5. **`DC-WE-05` (précipitations manquantes conservées à `NaN`, `FR-WE-21`) :** `not_opened` / `not_applied` (orientation T1 uniquement ; doit être formellement ouverte, approuvée et appliquée avant le démarrage de T3).
+5. **`CR-0003` (`DC-WE-05`, précipitations manquantes conservées à `NaN`, `FR-WE-21`) :** `approved` / `applied` dans `EXIGENCE.md` (`SHA-256 f0f660da...`) et `traceability-matrix.csv` (`2026-12-28`, porte normative T3 levée après fusion de la PR d'Étape 0).
 
 ### 3.2 Réserves antérieures à suivre sans les absorber dans cette phase
 
@@ -190,7 +190,7 @@ Les modules météo ne doivent plus importer `kadi._legacy`, `kadi.exceptions`, 
 - [x] Ajouter les décisions approuvées au registre (`decision-register.md`) et à l'index ADR (`docs/adr/README.md`).
 - [x] Définir les dépendances optionnelles finales et leurs tests d'absence (`ADR-0010` et `weather-contracts.md` §16).
 
-**Sortie T1 :** dossier T1 et nomenclature publique fusionnés dans `refactor/v2.0.0` (PR #352 `c75576b`, PR #353 `ab50bf8`), signatures publiques, immutabilité tabulaire (`.to_dataframe()`) et schémas de données figés, critères de comparaison aux oracles acceptés ; `CR-0001`/`DC-WE-01` et `CR-0002`/`DC-WE-02` approuvées et appliquées pour T2 (Étape 0) ; `DC-WE-03` (avant T7), `DC-WE-04` (avant T8) et `DC-WE-05` (avant T3) restent `not_opened` / `not_applied`.
+**Sortie T1 :** dossier T1 et nomenclature publique fusionnés dans `refactor/v2.0.0` (PR #352 `c75576b`, PR #353 `ab50bf8`), signatures publiques, immutabilité tabulaire (`.to_dataframe()`) et schémas de données figés, critères de comparaison aux oracles acceptés. À la clôture de T1, `DC-WE-03`, `DC-WE-04` et `DC-WE-05` restaient `not_opened` / `not_applied` ; depuis, `CR-0001`/`DC-WE-01` et `CR-0002`/`DC-WE-02` ont été approuvées et appliquées pour T2 (PR #354 `e201b04`), puis `CR-0003`/`DC-WE-05` a été approuvée et appliquée le `2026-12-28` en préparation de T3 (PR #357), tandis que `DC-WE-03` (avant T7) et `DC-WE-04` (avant T8) restent `not_opened` / `not_applied`.
 
 ### T2 - Localisation et configuration météo
 
@@ -205,7 +205,7 @@ Les modules météo ne doivent plus importer `kadi._legacy`, `kadi.exceptions`, 
 
 Exigences principales : `FR-WE-01` à `FR-WE-04`, `FR-WE-70`, `CC-07`.
 
-**Sortie T2 :** fusionné dans `refactor/v2.0.0` le `2026-12-28` (Étape 0 : PR #354 `e201b04` ; implémentation complète : PR #355 `34a5960afe84c2bef6c9ed0977601ed36a734c23`, tête PR `442d65b`, CI `17/17` verte sur Python `3.12`/`3.13`/`3.14`, `100 %` lignes/branches sur `location.py`, `_benin_boundary.py` et `providers.py`, index statique `256` bandes `BENIN_ADM0_Y_STRIPS`, validateur topologique harmonisé indépendant de l'orientation). Les réserves antérieures (`G4`/`DE-3`, `QU-5`, `SPEC-006`, `D7`), les consultations externes en attente et le statut `not_started` de `kadi.weather` dans le registre restent inchangés. La porte d'entrée de T3 reste la formalisation de `DC-WE-05` (`FR-WE-21`).
+**Sortie T2 :** fusionné dans `refactor/v2.0.0` le `2026-12-28` (Étape 0 : PR #354 `e201b04` ; implémentation complète : PR #355 `34a5960afe84c2bef6c9ed0977601ed36a734c23`, tête PR `442d65b`, CI `17/17` verte sur Python `3.12`/`3.13`/`3.14`, `100 %` lignes/branches sur `location.py`, `_benin_boundary.py` et `providers.py`, index statique `256` bandes `BENIN_ADM0_Y_STRIPS`, validateur topologique harmonisé indépendant de l'orientation). Les réserves antérieures (`G4`/`DE-3`, `QU-5`, `SPEC-006`, `D7`), les consultations externes en attente et le statut `not_started` de `kadi.weather` dans le registre restent inchangés. La porte normative d'entrée de T3 (`CR-0003` / `DC-WE-05` sur `FR-WE-21`) a depuis été approuvée et appliquée le `2026-12-28` et sera levée après fusion de la PR #357.
 
 ### T3 - Fournisseurs Open-Meteo et séries météo
 
@@ -217,7 +217,8 @@ Exigences principales : `FR-WE-01` à `FR-WE-04`, `FR-WE-70`, `CC-07`.
 - [ ] Définir les schémas de réponse et convertir les champs vers les unités canoniques.
 - [ ] Implémenter la validation et la continuité des séries journalières.
 - [ ] Interpoler les températures uniquement pour les trous autorisés de 1 à 3 jours.
-- [ ] Appliquer `DC-WE-05` (`FR-WE-21` Option B) : ne jamais combler par `0,0` les précipitations manquantes (conserver `NaN` et compter `missing_precip_days`).
+- [x] Formaliser, approuver et appliquer la porte normative `CR-0003` / `DC-WE-05` dans `EXIGENCE.md` (`FR-WE-21` Option B, `2026-12-28`, PR #357 ; implémentation fonctionnelle ci-dessous à venir).
+- [ ] Implémenter dans `kadi/weather/series.py` la politique `FR-WE-21` Option B issue de `CR-0003` / `DC-WE-05` : ne jamais combler par `0,0` les précipitations manquantes (conserver `NaN` et compter `missing_precip_days`).
 - [ ] Ajouter la provenance par observation et par source.
 - [ ] Couvrir les TTL : 24 heures pour les prévisions et 365 jours pour l'historique par défaut, surchargeables par argument.
 - [ ] Tester les réponses malformées, les erreurs HTTP, le timeout, le retry, le cache froid, le cache chaud et l'expiration.

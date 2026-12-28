@@ -1,7 +1,7 @@
 # Registre des décisions ouvertes - KadiPy 2.0.0 (P0.7)
 
 > **Branche :** `refactor/v2.0.0`
-> **Dernière mise à jour :** 2026-12-27 (synchronisation Phase 4 T2 Étape 0 : `CR-0001`/`DC-WE-01` et `CR-0002`/`DC-WE-02` approuvées et appliquées dans les documents normatifs ; réserves `G4/DE-3`, `QU-5`, `SPEC-006` et `D7` maintenues ouvertes)
+> **Dernière mise à jour :** 2026-12-28 (synchronisation Phase 4 T3 Étape 0 : `CR-0003`/`DC-WE-05` approuvée et appliquée dans `EXIGENCE.md` avant T3 ; T2 fusionné via PR #355 `34a5960` et PR #356 `9cdaba7` ; réserves `G4/DE-3`, `QU-5`, `SPEC-006`, `D7`, `DC-WE-03` avant T7 et `DC-WE-04` avant T8 maintenues ouvertes)
 > **Règle de gouvernance :** aucune proposition ci-dessous n'est considérée comme approuvée sans validation explicite du décideur désigné. Les décisions d'architecture approuvées feront l'objet d'un ADR dans `docs/adr/`.
 
 ---
