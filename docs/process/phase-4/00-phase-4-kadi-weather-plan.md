@@ -7,8 +7,8 @@
 | Phase | 4 - Agroclimatologie et météo |
 | Module principal | `kadi.weather` |
 | Environnement | `.kadi_venv` |
-| Statut | T0 fusionné (`7aed7d1`, `38acd47`) ; T1 et nomenclature publique fusionnés (`c75576b`, `ab50bf8`) ; T2 Étape 0 fusionnée (PR #354 `e201b04`) ; T2 implémenté et vérifié localement sur `feat/phase4-t2-location-config` (PR en cours) ; `DC-WE-03`, `DC-WE-04` et `DC-WE-05` toujours `not_opened` / `not_applied` avant T7, T8 et T3 ; validations externes d'experts maintenues en suivi ; `kadi.weather` conservé à `not_started` dans le registre de migration. |
-| Branche de travail proposée | `feat/phase4-t2-location-config` (lot T2 en cours de revue PR) ; branches dédiées par lot à partir de T3 |
+| Statut | T0 fusionné (`7aed7d1`, `38acd47`) ; T1 et nomenclature publique fusionnés (`c75576b`, `ab50bf8`) ; T2 fusionné dans `refactor/v2.0.0` (Étape 0 : PR #354 `e201b04` ; Étapes 1 à 7 : PR #355 `34a5960`, CI `17/17` verte sur `442d65b`) ; prêt pour l'ouverture de T3 après formalisation de `DC-WE-05` (`DC-WE-03`, `DC-WE-04` et `DC-WE-05` toujours `not_opened` / `not_applied` avant T7, T8 et T3) ; validations externes d'experts maintenues en suivi ; `kadi.weather` conservé à `not_started` dans le registre de migration. |
+| Branche de travail proposée | Branches dédiées par lot à partir de T3 (précédent lot T2 fusionné via PR #355 `34a5960`) |
 | Références | `REACTORISATION.md`, `EXIGENCE.md`, `USE-CASE.md`, `DEMARCHE-REFACTORISATION.md`, `CORE-CONTRACTS.md`, `docs/specifications/contracts/weather-contracts.md`, ADR-0001 à ADR-0010 et registre des décisions |
 
 > **Règle de démarrage :** la Phase 4 peut commencer par l'inventaire T0 et la préparation des décisions. Aucun lot de réécriture fonctionnelle dépendant de CHIRPS ou de l'architecture géospatiale ne doit commencer avant une décision explicite sur `D6`. Les autres décisions métier et scientifiques requises doivent être approuvées avant de figer les algorithmes concernés.
@@ -204,6 +204,8 @@ Les modules météo ne doivent plus importer `kadi._legacy`, `kadi.exceptions`, 
 - [x] Tester les limites, valeurs NaN/inf, coordonnées frontalières (dont Lomé, Gaya, Karimama), l'absence stricte de lecture de fichier au constructeur (`FR-WE-70`) et l'immutabilité (`tests/unit/weather/test_location.py`, `tests/property/weather/test_location_properties.py`, `tests/security/test_weather_initialization.py`, `tests/performance/weather/test_location_performance.py`).
 
 Exigences principales : `FR-WE-01` à `FR-WE-04`, `FR-WE-70`, `CC-07`.
+
+**Sortie T2 :** fusionné dans `refactor/v2.0.0` le `2026-12-28` (Étape 0 : PR #354 `e201b04` ; implémentation complète : PR #355 `34a5960afe84c2bef6c9ed0977601ed36a734c23`, tête PR `442d65b`, CI `17/17` verte sur Python `3.12`/`3.13`/`3.14`, `100 %` lignes/branches sur `location.py`, `_benin_boundary.py` et `providers.py`, index statique `256` bandes `BENIN_ADM0_Y_STRIPS`, validateur topologique harmonisé indépendant de l'orientation). Les réserves antérieures (`G4`/`DE-3`, `QU-5`, `SPEC-006`, `D7`), les consultations externes en attente et le statut `not_started` de `kadi.weather` dans le registre restent inchangés. La porte d'entrée de T3 reste la formalisation de `DC-WE-05` (`FR-WE-21`).
 
 ### T3 - Fournisseurs Open-Meteo et séries météo
 
