@@ -6,6 +6,8 @@ Covers the 12 validation scenarios from
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -344,3 +346,98 @@ def test_run_mypy_for_files_checks_scope_script() -> None:
         ["scripts/ci_detect_quality_scope.py"], DEFAULT_REGISTRY_PATH
     )
     assert rc == 0
+
+
+def test_incremental_strict_weather_submodules_are_detected_for_mypy_and_ruff() -> None:
+    """Migrated strict submodules inside not_started kadi.weather trigger blocking mypy and ruff."""
+    reg = load_registry(DEFAULT_REGISTRY_PATH)
+    assert reg.modules["kadi.weather"].status == "not_started"
+
+    changes = [
+        FileChange(status="A", path="kadi/weather/series.py"),
+        FileChange(status="M", path="kadi/weather/providers.py"),
+    ]
+    result = compute_scope(changes, reg)
+
+    assert result.detected_modules == ("kadi.weather",)
+    assert result.run_mypy is True
+    assert result.run_ruff is True
+    assert "kadi/weather/series.py" in result.mypy_targets
+    assert "kadi/weather/providers.py" in result.mypy_targets
+    assert "kadi.weather.series" in result.mypy_modules
+    assert "kadi.weather.providers" in result.mypy_modules
+    assert "kadi/weather/series.py" in result.ruff_targets
+    assert "kadi/weather/providers.py" in result.ruff_targets
+
+    # Legacy unmigrated weather siblings remain excluded from strict ruff/mypy targets.
+    legacy_result = compute_scope(
+        [FileChange(status="M", path="kadi/weather/data.py")], reg
+    )
+    assert legacy_result.run_mypy is False
+    assert legacy_result.run_ruff is False
+    assert "kadi/weather/data.py" not in legacy_result.mypy_targets
+
+    # Config changes (such as pyproject.toml) also include strict weather submodules.
+    cfg_result = compute_scope([FileChange(status="M", path="pyproject.toml")], reg)
+    assert "kadi/weather/series.py" in cfg_result.mypy_targets
+    assert "kadi/weather/providers.py" in cfg_result.mypy_targets
+    assert "kadi/weather/location.py" in cfg_result.mypy_targets
+    assert "kadi/weather/__init__.py" in cfg_result.mypy_targets
+
+    # Shared kadi.core consumer changes also trigger strict weather submodules.
+    core_result = compute_scope([FileChange(status="M", path="kadi/errors.py")], reg)
+    assert "kadi.weather" in core_result.impacted_modules
+    assert "kadi/weather/series.py" in core_result.mypy_targets
+    assert "kadi/weather/providers.py" in core_result.mypy_targets
+    assert "kadi/weather/data.py" not in core_result.mypy_targets
+
+
+def test_run_mypy_for_files_checks_strict_weather_submodules() -> None:
+    """Pre-commit mypy hook strictly validates kadi/weather/series.py and providers.py."""
+    rc = run_mypy_for_files(
+        ["kadi/weather/series.py", "kadi/weather/providers.py"],
+        DEFAULT_REGISTRY_PATH,
+    )
+    assert rc == 0
+
+
+def test_mypy_strict_config_rejects_type_errors_in_weather_submodules(
+    tmp_path: Path,
+) -> None:
+    """Repository pyproject.toml enforces strict mypy on kadi.weather.series and providers."""
+    pyproject = Path("pyproject.toml").resolve()
+    weather_dir = tmp_path / "kadi" / "weather"
+    weather_dir.mkdir(parents=True)
+    (tmp_path / "kadi" / "__init__.py").write_text("", encoding="utf-8")
+    (weather_dir / "__init__.py").write_text("", encoding="utf-8")
+    # Missing annotations and incompatible return type fail strictly under pyproject.toml.
+    (weather_dir / "series.py").write_text(
+        "def bad_series(x):\n    return x + 1\n", encoding="utf-8"
+    )
+    (weather_dir / "providers.py").write_text(
+        "def bad_provider() -> int:\n    return 'not-an-int'\n", encoding="utf-8"
+    )
+
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "mypy",
+            "--config-file",
+            str(pyproject),
+            "--cache-dir",
+            str(tmp_path / ".mypy_cache"),
+            "kadi/weather/series.py",
+            "kadi/weather/providers.py",
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode != 0
+    combined = proc.stdout + proc.stderr
+    assert "kadi/weather/series.py" in combined
+    assert "kadi/weather/providers.py" in combined
+    assert "no-untyped-def" in combined
+    assert "return-value" in combined

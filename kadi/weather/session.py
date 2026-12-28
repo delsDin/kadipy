@@ -120,6 +120,54 @@ class Weather:
             self._settings = load_settings()
         return self._settings
 
+    def _resolve_cache(self) -> CacheStore:
+        """Return injected cache store or instantiate one lazily on operational use."""
+        if self._cache is None:
+            from kadi.cache import CacheStore
+
+            self._cache = CacheStore(
+                self._resolve_settings().cache_db_path,
+                clock=self._clock,
+            )
+        return self._cache
+
+    def _resolve_http_client(self) -> HttpClient:
+        """Return injected HTTP client or instantiate one lazily on operational use."""
+        if self._http_client is None:
+            from kadi._http import HttpClient
+
+            self._http_client = HttpClient(self._resolve_settings())
+        return self._http_client
+
+    def _resolve_history_provider(self) -> WeatherProvider:
+        """Return injected historical provider or lazily build ``OpenMeteoProvider``."""
+        if self._history_provider is None:
+            from kadi.weather.providers import OpenMeteoProvider
+
+            self._history_provider = OpenMeteoProvider(
+                http_client=self._resolve_http_client(),
+                cache=self._resolve_cache(),
+                settings=self._resolve_settings(),
+                clock=self._clock,
+            )
+        return self._history_provider
+
+    def _resolve_forecast_provider(self) -> ForecastProvider:
+        """Return injected forecast provider or lazily build ``OpenMeteoProvider``."""
+        if self._forecast_provider is None:
+            if isinstance(self._history_provider, ForecastProvider):
+                self._forecast_provider = self._history_provider
+            else:
+                from kadi.weather.providers import OpenMeteoProvider
+
+                self._forecast_provider = OpenMeteoProvider(
+                    http_client=self._resolve_http_client(),
+                    cache=self._resolve_cache(),
+                    settings=self._resolve_settings(),
+                    clock=self._clock,
+                )
+        return self._forecast_provider
+
     @property
     def loader(self) -> WeatherLoader:
         """Lazily initialize the legacy ``WeatherLoader`` for unmigrated methods."""

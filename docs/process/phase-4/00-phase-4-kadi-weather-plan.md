@@ -7,8 +7,8 @@
 | Phase | 4 - Agroclimatologie et météo |
 | Module principal | `kadi.weather` |
 | Environnement | `.kadi_venv` |
-| Statut | T0 fusionné (`7aed7d1`, `38acd47`) ; T1 et nomenclature publique fusionnés (`c75576b`, `ab50bf8`) ; T2 fusionné dans `refactor/v2.0.0` (PR #354 `e201b04`, PR #355 `34a5960`, PR #356 `9cdaba7`, CI `17/17` verte sur `442d65b`) ; T3 Étape 0 (`CR-0003`/`DC-WE-05`) approuvée et appliquée le `2026-12-28` sur `docs/phase4-t3-gate-dc-we-05` (`DC-WE-03` et `DC-WE-04` toujours `not_opened` / `not_applied` avant T7 et T8) ; validations externes d'experts maintenues en suivi ; `kadi.weather` conservé à `not_started` dans le registre de migration. |
-| Branche de travail proposée | `docs/phase4-t3-gate-dc-we-05` (Étape 0 T3), puis `feat/phase4-t3-open-meteo-series` après fusion |
+| Statut | T0 fusionné (`7aed7d1`, `38acd47`) ; T1 et nomenclature publique fusionnés (`c75576b`, `ab50bf8`) ; T2 fusionné dans `refactor/v2.0.0` (PR #354 `e201b04`, PR #355 `34a5960`, PR #356 `9cdaba7`, CI `17/17` verte sur `442d65b`) ; T3 Étape 0 (`CR-0003`/`DC-WE-05`) fusionnée (PR #357 `3606709`) ; T3 Étapes 1 à 8 implémentées et vérifiées localement le `2026-12-28` sur `feat/phase4-t3-open-meteo-series` (PR et CI multi-version en attente ; `DC-WE-03` et `DC-WE-04` toujours `not_opened` / `not_applied` avant T7 et T8) ; validations externes d'experts maintenues en suivi ; `kadi.weather` conservé à `not_started` dans le registre de migration. |
+| Branche de travail proposée | `feat/phase4-t3-open-meteo-series` (T3 en cours de validation locale avant PR ; PR #357 `3606709` déjà fusionnée) |
 | Références | `REACTORISATION.md`, `EXIGENCE.md`, `USE-CASE.md`, `DEMARCHE-REFACTORISATION.md`, `CORE-CONTRACTS.md`, `docs/specifications/contracts/weather-contracts.md`, ADR-0001 à ADR-0010 et registre des décisions |
 
 > **Règle de démarrage :** la Phase 4 peut commencer par l'inventaire T0 et la préparation des décisions. Aucun lot de réécriture fonctionnelle dépendant de CHIRPS ou de l'architecture géospatiale ne doit commencer avant une décision explicite sur `D6`. Les autres décisions métier et scientifiques requises doivent être approuvées avant de figer les algorithmes concernés.
@@ -92,7 +92,7 @@ La Phase 4 doit satisfaire au minimum les objectifs suivants :
 2. **`CR-0002` (`DC-WE-02`, régime `transitional` pour `centre`) :** `approved` / `applied` (normatif PR #354 `e201b04`, `Location` T2 implémentée PR #355 `34a5960`, `season` T5 en attente).
 3. **`DC-WE-03` (7 classes SPI McKee/OMM, `FR-WE-62`) :** `not_opened` / `not_applied` (orientation T1 uniquement ; doit être formellement ouverte, approuvée et appliquée avant le démarrage de T7).
 4. **`DC-WE-04` (module de simulation isolé `kadi.weather.simulation`, `FR-WE-73`, `UC-8`) :** `not_opened` / `not_applied` (orientation T1 uniquement ; doit être formellement ouverte, approuvée et appliquée avant le démarrage de T8).
-5. **`CR-0003` (`DC-WE-05`, précipitations manquantes conservées à `NaN`, `FR-WE-21`) :** `approved` / `applied` dans `EXIGENCE.md` (`SHA-256 f0f660da...`) et `traceability-matrix.csv` (`2026-12-28`, porte normative T3 levée après fusion de la PR d'Étape 0).
+5. **`CR-0003` (`DC-WE-05`, précipitations manquantes conservées à `NaN`, `FR-WE-21`) :** `approved` / `applied` et fusionnée dans `refactor/v2.0.0` (`2026-12-28`, PR #357 `3606709`, `EXIGENCE.md` `SHA-256 f0f660da...`), implémentée localement en T3 sur `feat/phase4-t3-open-meteo-series`.
 
 ### 3.2 Réserves antérieures à suivre sans les absorber dans cette phase
 
@@ -201,29 +201,31 @@ Les modules météo ne doivent plus importer `kadi._legacy`, `kadi.exceptions`, 
 - [x] Déterminer les zones `south`, `centre`, `north` et régimes `bimodal`, `transitional` (`centre`), `unimodal` selon `DE-2` (`CR-0002`/`DC-WE-02`).
 - [x] Supprimer l'usage de `kadi._legacy.config` (dans `location.py` et `session.py`, avec retrait de `WeatherSession` dès T2).
 - [x] Injecter explicitement les paramètres nécessaires ou les résoudre depuis `Settings` (constructeur `Weather` sans I/O + protocoles `kadi/weather/providers.py`).
-- [x] Tester les limites, valeurs NaN/inf, coordonnées frontalières (dont Lomé, Gaya, Karimama), l'absence stricte de lecture de fichier au constructeur (`FR-WE-70`) et l'immutabilité (`tests/unit/weather/test_location.py`, `tests/property/weather/test_location_properties.py`, `tests/security/test_weather_initialization.py`, `tests/performance/weather/test_location_performance.py`).
+- [x] Tester les limites, valeurs NaN/inf, coordonnées frontalières (dont Lomé, Gaya, Karimama), l'absence stricte de lecture de fichier au constructeur (`FR-WE-70`) et l'immutabilité (`tests/unit/weather/test_location.py`, `tests/property/weather/test_location_properties.py`, `tests/security/weather/test_weather_initialization.py`, `tests/performance/weather/test_location_performance.py`).
 
 Exigences principales : `FR-WE-01` à `FR-WE-04`, `FR-WE-70`, `CC-07`.
 
-**Sortie T2 :** fusionné dans `refactor/v2.0.0` le `2026-12-28` (Étape 0 : PR #354 `e201b04` ; implémentation complète : PR #355 `34a5960afe84c2bef6c9ed0977601ed36a734c23`, tête PR `442d65b`, CI `17/17` verte sur Python `3.12`/`3.13`/`3.14`, `100 %` lignes/branches sur `location.py`, `_benin_boundary.py` et `providers.py`, index statique `256` bandes `BENIN_ADM0_Y_STRIPS`, validateur topologique harmonisé indépendant de l'orientation). Les réserves antérieures (`G4`/`DE-3`, `QU-5`, `SPEC-006`, `D7`), les consultations externes en attente et le statut `not_started` de `kadi.weather` dans le registre restent inchangés. La porte normative d'entrée de T3 (`CR-0003` / `DC-WE-05` sur `FR-WE-21`) a depuis été approuvée et appliquée le `2026-12-28` et sera levée après fusion de la PR #357.
+**Sortie T2 :** fusionné dans `refactor/v2.0.0` le `2026-12-28` (Étape 0 : PR #354 `e201b04` ; implémentation complète : PR #355 `34a5960afe84c2bef6c9ed0977601ed36a734c23`, tête PR `442d65b`, CI `17/17` verte sur Python `3.12`/`3.13`/`3.14`, `100 %` lignes/branches sur `location.py`, `_benin_boundary.py` et `providers.py`, index statique `256` bandes `BENIN_ADM0_Y_STRIPS`, validateur topologique harmonisé indépendant de l'orientation). Les réserves antérieures (`G4`/`DE-3`, `QU-5`, `SPEC-006`, `D7`), les consultations externes en attente et le statut `not_started` de `kadi.weather` dans le registre restent inchangés. La porte normative d'entrée de T3 (`CR-0003` / `DC-WE-05` sur `FR-WE-21`) a été approuvée, appliquée et fusionnée le `2026-12-28` via PR #357 (`3606709`).
 
 ### T3 - Fournisseurs Open-Meteo et séries météo
 
 **Objectif :** récupérer, valider et normaliser les observations et prévisions quotidiennes.
 
-- [ ] Implémenter le fournisseur Open-Meteo derrière une interface injectable (`OpenMeteoProvider`, source par défaut selon `ADR-0010`).
-- [ ] Utiliser exclusivement `kadi._http` pour le transport HTTP.
-- [ ] Gérer les prévisions de 1 à 16 jours (incluant `precipitation_probability_max`) et valider les horizons invalides.
-- [ ] Définir les schémas de réponse et convertir les champs vers les unités canoniques.
-- [ ] Implémenter la validation et la continuité des séries journalières.
-- [ ] Interpoler les températures uniquement pour les trous autorisés de 1 à 3 jours.
-- [x] Formaliser, approuver et appliquer la porte normative `CR-0003` / `DC-WE-05` dans `EXIGENCE.md` (`FR-WE-21` Option B, `2026-12-28`, PR #357 ; implémentation fonctionnelle ci-dessous à venir).
-- [ ] Implémenter dans `kadi/weather/series.py` la politique `FR-WE-21` Option B issue de `CR-0003` / `DC-WE-05` : ne jamais combler par `0,0` les précipitations manquantes (conserver `NaN` et compter `missing_precip_days`).
-- [ ] Ajouter la provenance par observation et par source.
-- [ ] Couvrir les TTL : 24 heures pour les prévisions et 365 jours pour l'historique par défaut, surchargeables par argument.
-- [ ] Tester les réponses malformées, les erreurs HTTP, le timeout, le retry, le cache froid, le cache chaud et l'expiration.
+- [x] Implémenter le fournisseur Open-Meteo derrière une interface injectable (`OpenMeteoProvider`, source par défaut selon `ADR-0010`).
+- [x] Utiliser exclusivement `kadi._http` pour le transport HTTP.
+- [x] Gérer les prévisions de 1 à 16 jours (incluant `precipitation_probability_max`) et valider les horizons invalides (`ValidationError(argument="days")`).
+- [x] Définir les schémas de réponse et convertir les champs vers les unités canoniques (plus `include_penman_vars` optionnel avec conversion FAO-56 Eq. 47).
+- [x] Implémenter la validation (`validate_weather_series`) et la continuité des séries journalières (`build_daily_series`, `WeatherSeries`, contrat pur `merge_precipitation_series`).
+- [x] Interpoler les températures uniquement pour les trous intérieurs autorisés de 1 à 3 jours (comptage en jours calendaires distincts `filled_temp_gap_days`).
+- [x] Formaliser, approuver et appliquer la porte normative `CR-0003` / `DC-WE-05` dans `EXIGENCE.md` (`FR-WE-21` Option B, `2026-12-28`, PR #357 `3606709`).
+- [x] Implémenter dans `kadi/weather/series.py` la politique `FR-WE-21` Option B issue de `CR-0003` / `DC-WE-05` : ne jamais combler par `0,0` les précipitations manquantes (conserver `NaN` et compter `missing_precip_days`).
+- [x] Ajouter la provenance UTC par récupération (`ProvenanceEntry`) et la colonne `source` par jour.
+- [x] Couvrir les TTL : 24 heures pour les prévisions et 365 jours pour l'historique par défaut, surchargeables par argument, via `kadi.cache.CacheStore` sans `pickle`.
+- [x] Tester les réponses malformées, les erreurs HTTP, le timeout, le retry, le cache froid, le cache chaud, l'expiration et la sécurité hors ligne (rejeu des 3 JSON gelés `tests/reference/`).
 
-Exigences principales : `FR-WE-10`, `FR-WE-11`, `FR-WE-14` à `FR-WE-16`, `FR-WE-20` à `FR-WE-24`.
+Exigences principales : `FR-WE-10`, `FR-WE-11`, `FR-WE-14` à `FR-WE-16`, `FR-WE-20` à `FR-WE-24` (`FR-WE-23` partiel jusqu'à la fusion réelle CHIRPS/Open-Meteo en T4).
+
+**Sortie T3 (en attente de PR et CI multi-version) :** implémenté et vérifié localement sur `feat/phase4-t3-open-meteo-series` (`docs/audit/phase-4/t3-open-meteo-series-validation.md`) ; T4 (`ChirpsProvider`, `SoilGridsProvider`, extra `geo`) non démarré et `kadi.weather` maintenu à `not_started` dans le registre de migration.
 
 ### T4 - CHIRPS, SoilGrids et dépendances géospatiales
 

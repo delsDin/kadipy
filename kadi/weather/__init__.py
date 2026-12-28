@@ -14,10 +14,17 @@ import warnings
 from kadi.weather.location import AgroclimaticZone, Location, RainfallRegime
 from kadi.weather.providers import (
     ForecastProvider,
+    OpenMeteoProvider,
     SoilClass,
     SoilProvider,
     WeatherProvider,
     WeatherSourceName,
+)
+from kadi.weather.series import (
+    WeatherSeries,
+    build_daily_series,
+    merge_precipitation_series,
+    validate_weather_series,
 )
 from kadi.weather.session import Weather
 
@@ -25,12 +32,17 @@ __all__ = [
     "AgroclimaticZone",
     "ForecastProvider",
     "Location",
+    "OpenMeteoProvider",
     "RainfallRegime",
     "SoilClass",
     "SoilProvider",
     "Weather",
     "WeatherProvider",
+    "WeatherSeries",
     "WeatherSourceName",
+    "build_daily_series",
+    "merge_precipitation_series",
+    "validate_weather_series",
 ]
 
 _DEPRECATED_LEGACY_MAP: dict[str, str] = {

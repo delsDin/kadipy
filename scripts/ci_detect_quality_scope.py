@@ -13,12 +13,14 @@ import argparse
 import json
 import subprocess
 import sys
+import tomllib
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 DEFAULT_REGISTRY_PATH = Path("docs/audit/quality/module-migration-registry.json")
+DEFAULT_PYPROJECT_PATH = Path("pyproject.toml")
 
 
 class ScopeDetectionError(RuntimeError):
@@ -310,10 +312,82 @@ def _existing_paths(
     return result
 
 
+def _load_strict_mypy_modules(
+    pyproject_path: Path = DEFAULT_PYPROJECT_PATH,
+) -> tuple[str, ...]:
+    """Read exact ``kadi.*`` strict-mypy module names declared in ``pyproject.toml``."""
+    if not pyproject_path.is_file():
+        return ()
+    try:
+        raw = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        raise ScopeDetectionError(
+            f"Failed to parse pyproject.toml at {pyproject_path}: {exc}"
+        ) from exc
+
+    overrides = raw.get("tool", {}).get("mypy", {}).get("overrides", [])
+    if not isinstance(overrides, list):
+        return ()
+
+    strict_modules: list[str] = []
+    seen: set[str] = set()
+    for entry in overrides:
+        if not isinstance(entry, dict) or entry.get("strict") is not True:
+            continue
+        mod_list = entry.get("module", ())
+        if isinstance(mod_list, str):
+            mod_list = (mod_list,)
+        if not isinstance(mod_list, (list, tuple)):
+            continue
+        for mod_name in mod_list:
+            if (
+                isinstance(mod_name, str)
+                and mod_name.startswith("kadi.")
+                and "*" not in mod_name
+                and mod_name not in seen
+            ):
+                seen.add(mod_name)
+                strict_modules.append(mod_name)
+    return tuple(strict_modules)
+
+
+def _resolve_incremental_strict_submodules(
+    registry: Registry,
+    exists: Callable[[str], bool],
+    pyproject_path: Path,
+) -> dict[str, tuple[str, str]]:
+    """Map individual strict-mypy ``kadi/`` files inside not-yet-enforced packages.
+
+    Returns a mapping ``{relative_file_path: (owner_module_key, qualified_module_name)}``
+    allowing migrated submodules of a package still marked ``not_started`` in the
+    registry (for example ``kadi/weather/providers.py`` and
+    ``kadi/weather/series.py``) to be checked by blocking Ruff and mypy CI jobs
+    without lifting enforcement prematurely onto unmigrated legacy sibling files.
+    """
+    enforced_statuses = set(registry.mypy_enforced_statuses)
+    strict_map: dict[str, tuple[str, str]] = {}
+    for mod_name in _load_strict_mypy_modules(pyproject_path):
+        rel_base = mod_name.replace(".", "/")
+        file_path = f"{rel_base}.py"
+        init_path = f"{rel_base}/__init__.py"
+        resolved = (
+            file_path
+            if exists(file_path)
+            else (init_path if exists(init_path) else None)
+        )
+        if resolved is None:
+            continue
+        owner = _find_module_for_path(resolved, registry)
+        if owner is not None and owner.status not in enforced_statuses:
+            strict_map[resolved] = (owner.key, mod_name)
+    return strict_map
+
+
 def compute_scope(
     changes: Sequence[FileChange],
     registry: Registry,
     path_exists: Callable[[str], bool] | None = None,
+    pyproject_path: Path = DEFAULT_PYPROJECT_PATH,
 ) -> ScopeResult:
     """Compute targeted CI commands from a list of git file changes.
 
@@ -321,6 +395,8 @@ def compute_scope(
         changes: Changed files from git diff.
         registry: Loaded module migration registry.
         path_exists: Optional predicate to check if a path exists on disk.
+        pyproject_path: Path to ``pyproject.toml`` used to discover per-file
+            strict mypy overrides within incrementally migrated packages.
 
     Returns:
         Structured ``ScopeResult`` with targets and boolean run flags.
@@ -330,6 +406,9 @@ def compute_scope(
             mapped to any registered module.
     """
     exists = path_exists if path_exists is not None else lambda p: Path(p).exists()
+    strict_submodules = _resolve_incremental_strict_submodules(
+        registry, exists, pyproject_path
+    )
 
     detected_modules: set[str] = set()
     impacted_modules: set[str] = set()
@@ -377,6 +456,11 @@ def compute_scope(
                     )
                 detected_modules.add(module.key)
                 impacted_modules.add(module.key)
+                if changed_path in strict_submodules and exists(changed_path):
+                    _, strict_mod = strict_submodules[changed_path]
+                    ruff_targets.append(changed_path)
+                    mypy_targets.append(changed_path)
+                    mypy_modules.add(strict_mod)
                 if module.transversal:
                     transversal_changed = True
                     run_full_tests = True
@@ -429,8 +513,17 @@ def compute_scope(
             ruff_targets.extend(_existing_paths(module.paths, exists))
             mypy_modules.add(mod_key)
             mypy_targets.extend(_existing_paths(module.paths, exists))
+        else:
+            for strict_path, (owner_key, strict_mod) in sorted(
+                strict_submodules.items()
+            ):
+                if owner_key == mod_key and exists(strict_path):
+                    ruff_targets.append(strict_path)
+                    mypy_targets.append(strict_path)
+                    mypy_modules.add(strict_mod)
 
-    # Transversal or config changes re-validate all migrated/enforced modules.
+    # Transversal or config changes re-validate all migrated/enforced modules
+    # as well as individual strict-mypy submodules within incrementally migrated packages.
     if transversal_changed or config_changed:
         for mod_key, module in sorted(registry.modules.items()):
             if module.status in enforced_statuses:
@@ -438,6 +531,11 @@ def compute_scope(
                 mypy_modules.add(mod_key)
                 ruff_targets.extend(_existing_paths(module.paths, exists))
                 mypy_targets.extend(_existing_paths(module.paths, exists))
+        for strict_path, (_, strict_mod) in sorted(strict_submodules.items()):
+            if exists(strict_path):
+                mypy_modules.add(strict_mod)
+                ruff_targets.append(strict_path)
+                mypy_targets.append(strict_path)
 
     if run_full_tests and exists("tests"):
         test_targets = ["tests"]

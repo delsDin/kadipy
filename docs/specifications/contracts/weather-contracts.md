@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Approved by maintainer (`2026-12-27`, Phase 4 T1 merged via PR #352 `c75576b` and PR #353 `ab50bf8`; `CR-0001`/`DC-WE-01` implemented in T2 PR #355 `34a5960`; `CR-0002`/`DC-WE-02` applied in PR #354 `e201b04` and `Location` implemented in PR #355 `34a5960`; `CR-0003`/`DC-WE-05` formally approved and applied in `EXIGENCE.md` before T3 on `2026-12-28`; `DC-WE-03` and `DC-WE-04` remain `not_opened` / `not_applied` before T7 and T8 respectively; external expert reviews remain tracked in Section 19.2) |
+| Status | Approved by maintainer (`2026-12-27`, Phase 4 T1 merged via PR #352 `c75576b` and PR #353 `ab50bf8`; `CR-0001`/`DC-WE-01` implemented in T2 PR #355 `34a5960`; `CR-0002`/`DC-WE-02` applied in PR #354 `e201b04` and `Location` implemented in PR #355 `34a5960`; `CR-0003`/`DC-WE-05` approved and merged in PR #357 `3606709`; T3 Open-Meteo & daily series implemented locally on `feat/phase4-t3-open-meteo-series` with maintainer T3 clarifications 1A/2A/3A/3B/4a-c applied; `DC-WE-03` and `DC-WE-04` remain `not_opened` / `not_applied` before T7 and T8 respectively; external expert reviews remain tracked in Section 19.2) |
 | Target branch | `refactor/v2.0.0` |
 | Input baseline SHA | `ab50bf8333a03f3e4a4af10badd6df408cc32a25` (PR #353 merged after PR #352 `c75576b`, PR #351 `38acd47`, and PR #350 `7aed7d1`) |
 | Governing ADRs | `ADR-0001`, `ADR-0004`, `ADR-0005`, `ADR-0006`, `ADR-0010` (`D6`) |
@@ -194,12 +194,14 @@ def validate_weather_series(
 
 def build_daily_series(
     df: pd.DataFrame,
+    location: Location,
     *,
     start: DateInput,
     end: DateInput,
     source: str,
     provenance: tuple[ProvenanceEntry, ...],
     max_gap_days: int = 3,
+    unpublished_dates: tuple[date, ...] = (),
     simulated: bool = False,
 ) -> WeatherSeries: ...
 
@@ -608,10 +610,10 @@ class SoilProvider(Protocol):
   - Forecast: `https://api.open-meteo.com/v1/forecast` (`FR-WE-10`, `FR-WE-11`).
   - Archive (ERA5): `https://archive-api.open-meteo.com/v1/archive` (`FR-WE-10`).
 - **Requested daily variables:**
-  - Forecast: `temperature_2m_min`, `temperature_2m_max`, `precipitation_sum`, `precipitation_probability_max` (horizon `forecast_days` in `[1, 16]`; `days < 1` or `days > 16` raises `ValidationError(..., argument="days")`, `FR-WE-11`).
-  - Archive: `temperature_2m_min`, `temperature_2m_max`, `precipitation_sum`, and optional radiation/wind/humidity (`shortwave_radiation_sum`, `wind_speed_10m_mean`, `relative_humidity_2m_mean`) when requested for Penman-Monteith (`wind_speed_10m_mean` converted explicitly from `km/h` to `m/s` at 2 m via FAO-56 Eq. 47 when provided).
-- **Schema validation (`FR-WE-16`):** Missing required keys (`daily`, `time`, or requested arrays), mismatched array lengths, or non-JSON responses raise `SourceUnavailableError(..., source="open-meteo")`.
-- **Licensing disclosure:** ERA5 data is CC BY 4.0; the hosted free Open-Meteo API tier is restricted to non-commercial use (commercial API key or AGPLv3 self-hosting required for commercial deployments). Documentation must state this clearly.
+  - Forecast: `temperature_2m_min`, `temperature_2m_max`, `precipitation_sum`, `precipitation_probability_max` (horizon `forecast_days` in `[1, 16]`; `days < 1` or `days > 16` raises `ValidationError(..., argument="days")`, `FR-WE-11`; query timezone fixed to `"Africa/Porto-Novo"`). `precipitation_probability_max` (mapped to `precip_prob_pct`) is the daily maximum of hourly precipitation probabilities (`> 0.1 mm/h`), never a daily accumulation exceedance probability.
+  - Archive: `temperature_2m_min`, `temperature_2m_max`, `precipitation_sum` by default (`include_penman_vars: bool = False` keyword-only option on `OpenMeteoProvider.fetch_history(...)`, keeping the `WeatherProvider` protocol unchanged). When `include_penman_vars=True`, additionally requests `shortwave_radiation_sum`, `wind_speed_10m_mean` (converted explicitly from `km/h` or `m/s` at 10 m to `m/s` at 2 m via FAO-56 Eq. 47: $u_2 = u_{10} \cdot 4.87 / \ln(67.8 \times 10 - 5.42)$), and `relative_humidity_2m_mean`.
+- **Schema validation (`FR-WE-16`):** Missing required keys (`daily`, `time`, or requested arrays), duplicate or invalid ISO dates, non-contiguous forecast horizons, mismatched array lengths, non-numeric/non-finite entries, or non-JSON responses raise `SourceUnavailableError(..., source="open-meteo")` without caching or fallback.
+- **Licensing disclosure:** ERA5 reanalysis data (ECMWF / Copernicus Climate Change Service) is licensed under CC BY 4.0; the hosted free Open-Meteo API tier is strictly restricted to non-commercial use (commercial deployments require an official Open-Meteo commercial API plan or a compliant AGPLv3 self-hosted deployment). Documentation must state this clearly.
 
 ### 5.3 `ChirpsProvider` (Explicit Optional Source Behind `extra="geo"`, `ADR-0010`)
 
@@ -668,7 +670,7 @@ Every weather tabular payload uses a daily `DatetimeIndex` named `"date"` (sorte
 
 - **Daily continuity (`FR-WE-20`):** `build_daily_series` reindexes onto a complete daily calendar grid `pd.date_range(start, end, freq="D")` with no missing dates and no duplicate dates.
 - **Physical validation (`FR-WE-22`):** Any finite temperature outside `[-5.0, 55.0] degC`, any `temp_min_c > temp_max_c`, any negative `precip_mm`, any `+/-inf`, any `relative_humidity_pct` outside `[0.0, 100.0]`, or any negative `wind_speed_m_s` / `solar_radiation_mj_m2` raises `ValidationError` naming the offending column/argument.
-- **Temperature gap filling (`FR-WE-21`):** Consecutive missing runs of length `1..3` days (`max_gap_days=3`) in `temp_min_c` and `temp_max_c` are filled by linear interpolation between flanking valid observations; runs of `>= 4` consecutive missing days remain `NaN`. `temp_mean_c` is computed as `(temp_min_c + temp_max_c) / 2.0` (`FR-WE-24`) after gap handling.
+- **Temperature gap filling (`FR-WE-21`):** Consecutive interior missing runs of length `1..3` days (`max_gap_days=3`) in `temp_min_c` and `temp_max_c` are filled independently by linear interpolation between flanking valid observations; runs of `>= 4` consecutive missing days and leading/trailing edge gaps remain completely `NaN` (no partial interpolation). `WeatherSeries.filled_temp_gap_days` counts the number of **distinct calendar days** on which at least one temperature column (`temp_min_c` or `temp_max_c`) was interpolated (`0 <= filled_temp_gap_days <= len(df)`). `temp_mean_c` is computed as `(temp_min_c + temp_max_c) / 2.0` (`FR-WE-24`) after gap handling.
 - **Precipitation gap policy (`CR-0003` / `DC-WE-05` on `FR-WE-21`, formally approved and applied `2026-12-28`):** Missing precipitation values (`NaN`) are **never** filled with `0.0`, regardless of gap length (`1..3` days or `>= 4` days), and are counted in `WeatherSeries.missing_precip_days`. Unpublished CHIRPS dates are strictly excluded and listed in `WeatherSeries.unpublished_dates` (`FR-WE-12`). `EXIGENCE.md` (`FR-WE-21`) has been updated accordingly under `CR-0003` (`DC-WE-05`) prior to lot T3 implementation.
 
 ---
@@ -1090,7 +1092,7 @@ All errors raised by `kadi.weather` inherit exclusively from `kadi.errors.KadiEr
 - **Unified cache (`kadi.cache.CacheStore`):**
   - Replaces legacy SQLite `WeatherLoader` cache and `~/.kadi/soilgrids_cache.json`.
   - Lazily instantiated on first operational call (never in `Weather.__init__`, `FR-WE-70`).
-  - Deterministic keys via `build_cache_key(namespace, parts)` with explicit `schema_version` (`"weather.open_meteo.v1"`, `"weather.chirps.v1"`, `"weather.soilgrids.v1"`).
+  - Deterministic keys via `build_cache_key(namespace, parts)` with explicit `schema_version` (`"weather.open_meteo.v1"`, `"weather.chirps.v1"`, `"weather.soilgrids.v1"`). Open-Meteo keys distinguish `endpoint`, `lat`, `lon`, `days` (forecast) or `(start, end)` (history), requested `variables`, and `timezone` without exposing secrets; each cached Open-Meteo entry is stored as a single atomic RFC 8259 JSON record alongside its UTC `ProvenanceEntry(source="open-meteo", simulated=False, fetched_at_utc=...)`.
   - Zero `pickle` serialization (uses `CacheStore` Arrow IPC / JSON).
   - **Default TTLs (`FR-WE-14`, `FR-WE-15`), all overridable per call:**
     - Forecast (`"weather.open_meteo.forecast"`): `86_400.0 s` (24 hours).
