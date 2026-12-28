@@ -55,17 +55,22 @@ class _DummyTransport:
 @pytest.mark.unit
 @pytest.mark.requirement("CC-07")
 @pytest.mark.requirement("CC-11")
-def test_weather_package_exports_exact_t4_public_api() -> None:
-    """kadi.weather exposes the exact approved T2+T3+T4 public English symbols."""
+def test_weather_package_exports_exact_t5_public_api() -> None:
+    """kadi.weather exposes the exact approved T2+T3+T4+T5 public English symbols."""
     expected = [
         "CHIRPS_DEFAULT_AVAILABILITY_LAG_DAYS",
         "CHIRPS_V3_DAILY_RNL_URL",
+        "CROP_PARAMS",
         "SOILGRIDS_CLASSIFICATION_URL",
         "WRB_TO_SOIL_CLASS",
         "AgroclimaticZone",
+        "CessationResult",
         "ChirpsProvider",
+        "CropGrowthParams",
         "ForecastProvider",
+        "GDDResult",
         "Location",
+        "OnsetResult",
         "OpenMeteoProvider",
         "RainfallRegime",
         "SoilClass",
@@ -76,8 +81,11 @@ def test_weather_package_exports_exact_t4_public_api() -> None:
         "WeatherSeries",
         "WeatherSourceName",
         "build_daily_series",
+        "cessation",
         "fetch_merged_history",
+        "growing_degree_days",
         "merge_precipitation_series",
+        "onset",
         "validate_weather_series",
     ]
     assert kadi.weather.__all__ == expected

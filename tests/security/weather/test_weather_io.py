@@ -110,8 +110,10 @@ socket.create_connection = _forbid("socket.create_connection")
 importlib.resources.files = lambda *a, **k: (events.append(("resources.files", a)), _orig_resources_files(*a, **k))[1]
 
 import kadi.weather
+import kadi.weather.growth
 import kadi.weather.location
 import kadi.weather.providers
+import kadi.weather.season
 import kadi.weather.series
 import kadi.weather.session
 
@@ -317,7 +319,12 @@ def test_t3_modules_forbid_direct_requests_pickle_and_legacy_imports() -> None:
         "kadi.market",
     }
     forbidden_top_level_geo = {"rasterio", "rioxarray", "xarray", "netCDF4", "shapely"}
-    for rel_path in ("kadi/weather/providers.py", "kadi/weather/series.py"):
+    for rel_path in (
+        "kadi/weather/providers.py",
+        "kadi/weather/series.py",
+        "kadi/weather/season.py",
+        "kadi/weather/growth.py",
+    ):
         source = (_REPO_ROOT / rel_path).read_text(encoding="utf-8")
         tree = ast.parse(source, filename=rel_path)
         for top_stmt in tree.body:

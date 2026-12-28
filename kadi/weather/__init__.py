@@ -11,6 +11,12 @@ from __future__ import annotations
 
 import warnings
 
+from kadi.weather.growth import (
+    CROP_PARAMS,
+    CropGrowthParams,
+    GDDResult,
+    growing_degree_days,
+)
 from kadi.weather.location import AgroclimaticZone, Location, RainfallRegime
 from kadi.weather.providers import (
     CHIRPS_DEFAULT_AVAILABILITY_LAG_DAYS,
@@ -27,6 +33,12 @@ from kadi.weather.providers import (
     WeatherSourceName,
     fetch_merged_history,
 )
+from kadi.weather.season import (
+    CessationResult,
+    OnsetResult,
+    cessation,
+    onset,
+)
 from kadi.weather.series import (
     WeatherSeries,
     build_daily_series,
@@ -38,12 +50,17 @@ from kadi.weather.session import Weather
 __all__ = [
     "CHIRPS_DEFAULT_AVAILABILITY_LAG_DAYS",
     "CHIRPS_V3_DAILY_RNL_URL",
+    "CROP_PARAMS",
     "SOILGRIDS_CLASSIFICATION_URL",
     "WRB_TO_SOIL_CLASS",
     "AgroclimaticZone",
+    "CessationResult",
     "ChirpsProvider",
+    "CropGrowthParams",
     "ForecastProvider",
+    "GDDResult",
     "Location",
+    "OnsetResult",
     "OpenMeteoProvider",
     "RainfallRegime",
     "SoilClass",
@@ -54,8 +71,11 @@ __all__ = [
     "WeatherSeries",
     "WeatherSourceName",
     "build_daily_series",
+    "cessation",
     "fetch_merged_history",
+    "growing_degree_days",
     "merge_precipitation_series",
+    "onset",
     "validate_weather_series",
 ]
 
