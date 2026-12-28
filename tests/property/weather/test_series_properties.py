@@ -256,3 +256,47 @@ def test_property_merge_precipitation_series_preserves_priority_nan_and_viral_si
         else:
             assert np.isnan(df["precip_mm"].iloc[idx])
             assert df["source"].iloc[idx] == "open-meteo"
+
+
+@pytest.mark.property
+@pytest.mark.requirement("FR-WE-21")
+@pytest.mark.requirement("FR-WE-23")
+@settings(max_examples=40, deadline=None)
+@given(
+    n=st.integers(min_value=3, max_value=15),
+    data=st.data(),
+)
+def test_property_merge_filled_temp_gap_days_equals_distinct_union(
+    n: int,
+    data: st.DataObject,
+) -> None:
+    """Merged filled_temp_gap_days always equals the exact cardinality of distinct interpolated days."""
+    p_missing = data.draw(st.lists(st.booleans(), min_size=n, max_size=n))
+    s_missing = data.draw(st.lists(st.booleans(), min_size=n, max_size=n))
+    dates = pd.date_range("2026-06-01", periods=n, freq="D")
+    ts = datetime(2026, 7, 1, tzinfo=UTC)
+
+    def _build(missing_mask: list[bool], src: str) -> object:
+        tmin = [np.nan if m else 23.0 for m in missing_mask]
+        tmax = [np.nan if m else 33.0 for m in missing_mask]
+        return build_daily_series(
+            pd.DataFrame(
+                {"temp_min_c": tmin, "temp_max_c": tmax, "precip_mm": [2.0] * n},
+                index=dates,
+            ),
+            _PARAKOU,
+            start=dates[0],
+            end=dates[-1],
+            source=src,
+            provenance=(ProvenanceEntry(src, False, ts),),
+        )
+
+    s1 = _build(p_missing, "chirps")
+    s2 = _build(s_missing, "open-meteo")
+    merged = merge_precipitation_series(s1, s2)  # type: ignore[arg-type]
+
+    assert s1._filled_temp_gap_dates is not None  # type: ignore[attr-defined]
+    assert s2._filled_temp_gap_dates is not None  # type: ignore[attr-defined]
+    expected_union = s1._filled_temp_gap_dates | s2._filled_temp_gap_dates  # type: ignore[attr-defined]
+    assert merged.filled_temp_gap_days == len(expected_union)
+    assert 0 <= merged.filled_temp_gap_days <= n

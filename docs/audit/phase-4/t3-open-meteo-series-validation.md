@@ -93,8 +93,8 @@
 | Validation configuration CI (`pre-commit validate-config`, `ISSUE_TEMPLATE` YAML, `test_ci_quality_scope.py`) | Succès (`0` erreur) |
 | Tests sécurité désérialisation + API racine + suite legacy `tests/weather/` | `263 passed` (`122` tests legacy `tests/weather/` tous verts, aucune régression) |
 | Doctests (`location.py`, `providers.py`, `series.py`) + tests T2/T3 (`unit`, `property`, `security`, `performance`, `integration` simulée) | **`171 passed in 5.31s`** (`0` échec, `0` warning) |
-| Suite complète hors ligne `pytest --cov=kadi --cov-branch` | **`1 286 passed, 1 skipped` (`xlrd`), `4 deselected` (`integration`)** en `58,70 s` ; couverture globale **`88 %`** (`>= 85 %`) |
-| Couverture modules T2/T3 (lignes + branches) | `kadi/weather/series.py` : **`99 %`** (`323/323` stmts, `153/154` branches) ; `kadi/weather/providers.py` : **`99 %`** (`294/294` stmts, `99/100` branches) ; `kadi/weather/location.py` : **`100 %`** ; `kadi/weather/_benin_boundary.py` : **`100 %`** ; `kadi/weather/session.py` : `80 %` (`100 %` sur la partie T2/T3) |
+| Suite complète hors ligne `pytest -q` | **`1 292 passed, 1 skipped` (`xlrd`), `4 deselected` (`integration`)** en `57,48 s` (suite ciblée + doctests + `test_ci_quality_scope.py` + `tests/weather/` : **`434 passed`** en `14,59 s`) |
+| Couverture modules T2/T3 (lignes + branches) | `kadi/weather/series.py` : **`99 %`** (`359/359` stmts, `169/170` branches) ; `kadi/weather/providers.py` : **`99 %`** (`294/294` stmts, `99/100` branches) ; `kadi/weather/location.py` : **`100 %`** (`98/98` stmts, `40/40` branches) ; `kadi/weather/_benin_boundary.py` : **`100 %`** (`17/17` stmts) ; `kadi/weather/session.py` : `80 %` (`100 %` sur la partie T2/T3) |
 | Isolation sécurité sous-processus (`tests/security/weather/test_weather_initialization.py`, `tests/security/weather/test_weather_io.py`) | `0` lecture/écriture fichier, `0` SQLite, `0` réseau, `0` `requests`/`certifi` à l'import, `0` `kadi._legacy`/`kadi._sources`, `0` paquet `geo` (y compris en exécution Open-Meteo), `0` fuite de jeton dans logs/erreurs/provenance/SQLite |
 
 ### Inventaire des tests historiques vs nouveaux tests v2
@@ -109,6 +109,20 @@
   - `tests/property/weather/test_gap_filling_properties.py`
   - `tests/security/weather/test_weather_io.py` (regroupé avec `tests/security/weather/test_weather_initialization.py` déplacé depuis `tests/security/` pour symétrie avec `tests/security/io/` et `tests/security/processing/`, conformément à `weather-contracts.md` §18)
   - `tests/integration/weather/test_open_meteo_transport.py`
+
+### Corrections post-revue PR #358 (`2026-12-28`)
+
+1. **Calcul exact de `filled_temp_gap_days` après fusion (`kadi/weather/series.py::merge_precipitation_series`) :**
+   - Ajout d'un slot interne privé `_filled_temp_gap_dates: frozenset[date] | None` sur `WeatherSeries` (sans modification de l'API publique, de `__eq__`, de `repr` ni de l'encapsulation `to_dataframe()`).
+   - `build_daily_series()` enregistre les dates calendaires exactes où au moins une température a été interpolée ; `merge_precipitation_series()` calcule l'union exacte `p_dates | s_dates` et propage cet ensemble au résultat fusionné (fusions chaînées exactes). Si deux séries construites manuellement ont toutes deux `filled_temp_gap_days > 0` sans dates connues, la fonction lève `ValidationError` au lieu d'additionner ou d'inventer un compteur.
+   - Tests ajoutés : `test_merge_precipitation_series_counts_distinct_filled_temp_gap_days` (5 cas obligatoires + fusion chaînée + garde-fou construction manuelle) et `test_property_merge_filled_temp_gap_days_equals_distinct_union`.
+2. **Renforcement des invariants d'index dans `WeatherSeries._validate_dataframe_coherence()` (`kadi/weather/series.py`) :**
+   - Validation complète avant la copie défensive et sans mutation du `DataFrame` de l'appelant : `DatetimeIndex`, absence de `NaT`, index strictement croissant, absence de doublons exacts ou sur un même jour calendaire (y compris timestamps subjournaliers et conversion `Africa/Porto-Novo` `CC-12`), continuité journalière entre la première et la dernière observation, bornes `[start_date, end_date]`, et cohérence de `missing_precip_days` avec les `NaN` de `precip_mm` (y compris sur `DataFrame` à 0 colonne mais lignes non vides via `len(data) == 0`).
+   - Tests ajoutés : `test_weather_series_rejects_invalid_index_structures_and_preserves_caller_df` (7 cas obligatoires + cas tz-aware UTC/Bénin + `DataFrame` 0 colonne + non-mutation vérifiée par `assert_frame_equal` en succès et en échec).
+3. **Détection CI mypy strict et Ruff sur les sous-modules météo migrés (`scripts/ci_detect_quality_scope.py`, `.github/workflows/quality.yml`) :**
+   - Lecture des sections `[[tool.mypy.overrides]]` avec `strict = true` de `pyproject.toml` pour inclure automatiquement les sous-modules migrés (`kadi/weather/series.py`, `kadi/weather/providers.py`, `kadi/weather/location.py`, `kadi/weather/_benin_boundary.py`, `kadi/weather/__init__.py`) dans `mypy_targets`, `mypy_modules` et `ruff_targets` sans modifier le statut `not_started` de `kadi.weather` dans `module-migration-registry.json`, sans `ignore_errors` et sans relâcher `strict = true`.
+   - Journalisation explicite `echo "Running mypy on: ${TARGETS[*]}"` ajoutée dans `.github/workflows/quality.yml` (`mypy-targeted`).
+   - Tests ajoutés dans `tests/test_ci_quality_scope.py` : détection sur modification directe, sur modification de configuration (`pyproject.toml`), sur impact consommateur (`kadi.core`), hook pre-commit, et test négatif prouvant que `mypy --config-file pyproject.toml` échoue (code de retour non nul) si une erreur de typage est introduite dans `kadi/weather/series.py` ou `kadi/weather/providers.py`.
 
 ---
 

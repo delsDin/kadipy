@@ -148,6 +148,7 @@ jobs:
         run: |
           set -euo pipefail
           read -r -a TARGETS <<< "$MYPY_TARGETS"
+          echo "Running mypy on: ${TARGETS[*]}"
           uv run --locked mypy "${TARGETS[@]}"
 
   tests-targeted:

@@ -127,16 +127,20 @@ def _parse_date_sequence(values: object) -> pd.DatetimeIndex:
     return pd.DatetimeIndex(parsed, name="date")
 
 
+def _to_benin_midnight_index(index: pd.DatetimeIndex) -> pd.DatetimeIndex:
+    """Project a non-NaT ``DatetimeIndex`` onto Benin civil midnight without mutating input."""
+    if index.tz is not None:
+        return index.tz_convert(_BENIN_TZ).tz_localize(None).normalize()
+    return index.normalize()
+
+
 def _normalize_datetime_index(index: pd.DatetimeIndex) -> pd.DatetimeIndex:
     """Normalize an existing ``DatetimeIndex`` to Benin civil midnight timestamps."""
     if index.isna().any():
         raise ValidationError(
             "date index contains missing (NaT) values", argument="date"
         )
-    normalized = index
-    if normalized.tz is not None:
-        normalized = normalized.tz_convert(_BENIN_TZ).tz_localize(None)
-    normalized = normalized.normalize()
+    normalized = _to_benin_midnight_index(index)
     normalized.name = "date"
     return normalized
 
@@ -438,6 +442,9 @@ class WeatherSeries:
     simulated: bool
     input_provenance: tuple[ProvenanceEntry, ...]
     _data: pd.DataFrame = field(init=False, repr=False, compare=False)
+    _filled_temp_gap_dates: frozenset[date] | None = field(
+        init=False, repr=False, compare=False
+    )
 
     def __post_init__(self, data: pd.DataFrame) -> None:
         """Validate metadata/data invariants and store a deep defensive copy."""
@@ -475,11 +482,54 @@ class WeatherSeries:
             )
 
         self._validate_dataframe_coherence(data)
+        object.__setattr__(
+            self,
+            "_filled_temp_gap_dates",
+            frozenset() if self.filled_temp_gap_days == 0 else None,
+        )
         object.__setattr__(self, "_data", data.copy(deep=True))
+
+    def _validate_daily_index(self, data: pd.DataFrame) -> None:
+        """Validate strict daily DatetimeIndex invariants without mutating ``data``."""
+        if not isinstance(data.index, pd.DatetimeIndex):
+            raise ValidationError(
+                "data must be indexed by a DatetimeIndex", argument="data"
+            )
+        if data.index.isna().any():
+            raise ValidationError(
+                "data index must not contain NaT values", argument="data"
+            )
+        if data.index.has_duplicates:
+            raise ValidationError(
+                "data index must not contain duplicate dates", argument="data"
+            )
+        if not data.index.is_monotonic_increasing:
+            raise ValidationError(
+                "data index must be strictly increasing", argument="data"
+            )
+        normalized = _to_benin_midnight_index(data.index)
+        if normalized.has_duplicates:
+            raise ValidationError(
+                "data index must not contain duplicate calendar dates",
+                argument="data",
+            )
+        first_day = normalized[0].date()
+        last_day = normalized[-1].date()
+        if first_day < self.start_date or last_day > self.end_date:
+            raise ValidationError(
+                "data dates must lie within [start_date, end_date]",
+                argument="data",
+            )
+        expected_days = (last_day - first_day).days + 1
+        if len(normalized) != expected_days:
+            raise ValidationError(
+                "data index must be continuous daily between first and last observations",
+                argument="data",
+            )
 
     def _validate_dataframe_coherence(self, data: pd.DataFrame) -> None:
         """Verify that stored tabular contents agree with summary metadata."""
-        if data.empty:
+        if len(data) == 0:
             if self.filled_temp_gap_days != 0:
                 raise ValidationError(
                     "filled_temp_gap_days must be 0 for an empty DataFrame",
@@ -492,21 +542,7 @@ class WeatherSeries:
                 )
             return
 
-        if not isinstance(data.index, pd.DatetimeIndex):
-            raise ValidationError(
-                "data must be indexed by a DatetimeIndex", argument="data"
-            )
-        if data.index.isna().any():
-            raise ValidationError(
-                "data index must not contain NaT values", argument="data"
-            )
-        first_day = data.index.min().date()
-        last_day = data.index.max().date()
-        if first_day < self.start_date or last_day > self.end_date:
-            raise ValidationError(
-                "data dates must lie within [start_date, end_date]",
-                argument="data",
-            )
+        self._validate_daily_index(data)
         if self.filled_temp_gap_days > len(data):
             raise ValidationError(
                 "filled_temp_gap_days cannot exceed the number of rows in data",
@@ -735,13 +771,15 @@ def build_daily_series(
     ordered_cols = _canonical_column_order(aligned.columns.tolist())
     aligned = aligned[ordered_cols]
 
-    filled_temp_gap_days = int(np.count_nonzero(tmin_filled | tmax_filled))
+    filled_day_mask = tmin_filled | tmax_filled
+    filled_dates = frozenset(ts.date() for ts in aligned.index[filled_day_mask])
+    filled_temp_gap_days = len(filled_dates)
     missing_precip_days = int(aligned["precip_mm"].isna().sum())
     effective_simulated = simulated or any(
         entry.simulated for entry in clean_provenance
     )
 
-    return WeatherSeries(
+    series = WeatherSeries(
         data=aligned,
         location=location,
         start_date=start_date,
@@ -752,6 +790,39 @@ def build_daily_series(
         missing_precip_days=missing_precip_days,
         simulated=effective_simulated,
         input_provenance=clean_provenance,
+    )
+    return _attach_filled_temp_gap_dates(series, filled_dates)
+
+
+def _attach_filled_temp_gap_dates(
+    series: WeatherSeries,
+    filled_dates: frozenset[date],
+) -> WeatherSeries:
+    """Attach exact interpolated calendar dates internally to a ``WeatherSeries``."""
+    object.__setattr__(series, "_filled_temp_gap_dates", filled_dates)
+    return series
+
+
+def _resolve_merged_filled_temp_gap_dates(
+    primary: WeatherSeries,
+    secondary: WeatherSeries,
+) -> tuple[int, frozenset[date] | None]:
+    """Compute exact distinct interpolated calendar days across two merged series."""
+    p_dates = primary._filled_temp_gap_dates
+    s_dates = secondary._filled_temp_gap_dates
+    if p_dates is not None and s_dates is not None:
+        merged_dates = p_dates | s_dates
+        return len(merged_dates), merged_dates
+    if primary.filled_temp_gap_days == 0:
+        return secondary.filled_temp_gap_days, s_dates
+    if secondary.filled_temp_gap_days == 0:
+        return primary.filled_temp_gap_days, p_dates
+    missing_arg = "primary" if p_dates is None else "secondary"
+    raise ValidationError(
+        "cannot determine distinct filled_temp_gap_days when merging manually "
+        "constructed series with unknown interpolated dates; construct inputs "
+        "via build_daily_series()",
+        argument=missing_arg,
     )
 
 
@@ -915,12 +986,12 @@ def merge_precipitation_series(
         or secondary.simulated
         or any(entry.simulated for entry in combined_provenance)
     )
-    filled_days = min(
-        len(merged), primary.filled_temp_gap_days + secondary.filled_temp_gap_days
+    filled_days, merged_filled_dates = _resolve_merged_filled_temp_gap_dates(
+        primary, secondary
     )
     missing_precip = int(merged["precip_mm"].isna().sum())
 
-    return WeatherSeries(
+    result = WeatherSeries(
         data=merged,
         location=primary.location,
         start_date=start_date,
@@ -932,3 +1003,6 @@ def merge_precipitation_series(
         simulated=effective_simulated,
         input_provenance=combined_provenance,
     )
+    if merged_filled_dates is not None:
+        return _attach_filled_temp_gap_dates(result, merged_filled_dates)
+    return result

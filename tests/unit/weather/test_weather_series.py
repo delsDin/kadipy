@@ -218,3 +218,144 @@ def test_weather_series_validates_metadata_and_coherence_invariants() -> None:
         }  # type: ignore[arg-type]
     )
     assert "precip_mm" not in temp_only.to_dataframe().columns
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-WE-74")
+@pytest.mark.requirement("FR-WE-20")
+def test_weather_series_rejects_invalid_index_structures_and_preserves_caller_df() -> (
+    None
+):
+    """WeatherSeries rejects duplicate, unsorted, discontinuous, NaT, and out-of-bounds indices without mutating input."""
+    loc = Location(lat=6.3654, lon=2.4183, name="Cotonou")
+    prov = (ProvenanceEntry("open-meteo", False, datetime(2026, 6, 10, tzinfo=UTC)),)
+
+    def _frame(dates: list[object]) -> pd.DataFrame:
+        n = len(dates)
+        return pd.DataFrame(
+            {
+                "precip_mm": [0.0] * n,
+                "temp_min_c": [24.0] * n,
+                "temp_max_c": [32.0] * n,
+                "temp_mean_c": [28.0] * n,
+                "source": ["open-meteo"] * n,
+            },
+            index=pd.DatetimeIndex(dates, name="date"),
+        )
+
+    invalid_cases: list[tuple[str, pd.DataFrame, date, date]] = [
+        (
+            "duplicate_exact_dates",
+            _frame(["2026-06-01", "2026-06-02", "2026-06-02"]),
+            date(2026, 6, 1),
+            date(2026, 6, 3),
+        ),
+        (
+            "duplicate_same_calendar_day_subdaily",
+            _frame(["2026-06-01 00:00", "2026-06-01 12:00"]),
+            date(2026, 6, 1),
+            date(2026, 6, 2),
+        ),
+        (
+            "duplicate_same_benin_day_from_utc_tz",
+            _frame(["2026-06-01T23:30:00Z", "2026-06-02T00:30:00Z"]),
+            date(2026, 6, 1),
+            date(2026, 6, 3),
+        ),
+        (
+            "zero_column_frame_unsorted_index",
+            pd.DataFrame(
+                index=pd.DatetimeIndex(["2026-06-03", "2026-06-01"], name="date")
+            ),
+            date(2026, 6, 1),
+            date(2026, 6, 3),
+        ),
+        (
+            "unsorted_descending_dates",
+            _frame(["2026-06-03", "2026-06-02", "2026-06-01"]),
+            date(2026, 6, 1),
+            date(2026, 6, 3),
+        ),
+        (
+            "unsorted_swapped_dates",
+            _frame(["2026-06-01", "2026-06-03", "2026-06-02"]),
+            date(2026, 6, 1),
+            date(2026, 6, 3),
+        ),
+        (
+            "missing_day_discontinuous",
+            _frame(["2026-06-01", "2026-06-03", "2026-06-04"]),
+            date(2026, 6, 1),
+            date(2026, 6, 4),
+        ),
+        (
+            "contains_nat",
+            _frame(["2026-06-01", pd.NaT, "2026-06-03"]),
+            date(2026, 6, 1),
+            date(2026, 6, 3),
+        ),
+        (
+            "exceeds_start_date_bound",
+            _frame(["2026-05-31", "2026-06-01", "2026-06-02"]),
+            date(2026, 6, 1),
+            date(2026, 6, 3),
+        ),
+        (
+            "exceeds_end_date_bound",
+            _frame(["2026-06-01", "2026-06-02", "2026-06-03"]),
+            date(2026, 6, 1),
+            date(2026, 6, 2),
+        ),
+    ]
+
+    for label, bad_df, s_date, e_date in invalid_cases:
+        snapshot = bad_df.copy(deep=True)
+        with pytest.raises(ValidationError) as exc_info:
+            WeatherSeries(
+                data=bad_df,
+                location=loc,
+                start_date=s_date,
+                end_date=e_date,
+                source="open-meteo",
+                unpublished_dates=(),
+                filled_temp_gap_days=0,
+                missing_precip_days=0,
+                simulated=False,
+                input_provenance=prov,
+            )
+        assert exc_info.value.argument == "data", label
+        pd.testing.assert_frame_equal(bad_df, snapshot)
+
+    # Valid sorted, continuous daily index (including leap day) succeeds without mutating caller df.
+    valid_leap = _frame(["2024-02-28", "2024-02-29", "2024-03-01"])
+    valid_snapshot = valid_leap.copy(deep=True)
+    series = WeatherSeries(
+        data=valid_leap,
+        location=loc,
+        start_date=date(2024, 2, 28),
+        end_date=date(2024, 3, 1),
+        source="open-meteo",
+        unpublished_dates=(),
+        filled_temp_gap_days=0,
+        missing_precip_days=0,
+        simulated=False,
+        input_provenance=prov,
+    )
+    pd.testing.assert_frame_equal(valid_leap, valid_snapshot)
+    assert len(series.to_dataframe()) == 3
+
+    # Continuous subset within [start_date, end_date] (for example trailing unpublished dates) is valid.
+    subset_df = _frame(["2026-06-01", "2026-06-02"])
+    subset_series = WeatherSeries(
+        data=subset_df,
+        location=loc,
+        start_date=date(2026, 6, 1),
+        end_date=date(2026, 6, 3),
+        source="chirps",
+        unpublished_dates=(date(2026, 6, 3),),
+        filled_temp_gap_days=0,
+        missing_precip_days=0,
+        simulated=False,
+        input_provenance=prov,
+    )
+    assert len(subset_series.to_dataframe()) == 2

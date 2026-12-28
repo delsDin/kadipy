@@ -717,3 +717,162 @@ def test_merge_precipitation_series_combines_sources_provenance_and_unpublished_
     df_extra = merged_extra.to_dataframe()
     assert df_extra["custom_primary_flag"].iloc[0] == 1.0
     assert df_extra["precip_prob_pct"].iloc[0] == 45.0
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-WE-21")
+@pytest.mark.requirement("FR-WE-23")
+def test_merge_precipitation_series_counts_distinct_filled_temp_gap_days(
+    parakou: Location,
+) -> None:
+    """Merged filled_temp_gap_days counts exact distinct interpolated calendar days across all cases."""
+    ts1 = datetime(2026, 6, 15, 8, 0, tzinfo=UTC)
+    ts2 = datetime(2026, 6, 15, 9, 0, tzinfo=UTC)
+
+    def _series_with_gaps(
+        start: str,
+        end: str,
+        gap_dates: set[str],
+        *,
+        source: str,
+        ts: datetime,
+    ) -> object:
+        grid = pd.date_range(start, end, freq="D")
+        tmin = [np.nan if d.strftime("%Y-%m-%d") in gap_dates else 23.0 for d in grid]
+        tmax = [np.nan if d.strftime("%Y-%m-%d") in gap_dates else 33.0 for d in grid]
+        precip = [5.0 for _ in grid]
+        return build_daily_series(
+            pd.DataFrame(
+                {"temp_min_c": tmin, "temp_max_c": tmax, "precip_mm": precip},
+                index=grid,
+            ),
+            parakou,
+            start=start,
+            end=end,
+            source=source,
+            provenance=(ProvenanceEntry(source, False, ts),),
+        )
+
+    # 1. Two series with distinct interpolated days: {06-02} and {06-04} -> 2.
+    s_distinct_1 = _series_with_gaps(
+        "2026-06-01", "2026-06-05", {"2026-06-02"}, source="chirps", ts=ts1
+    )
+    s_distinct_2 = _series_with_gaps(
+        "2026-06-01", "2026-06-05", {"2026-06-04"}, source="open-meteo", ts=ts2
+    )
+    merged_distinct = merge_precipitation_series(s_distinct_1, s_distinct_2)  # type: ignore[arg-type]
+    assert merged_distinct.filled_temp_gap_days == 2
+
+    # 2. Two series sharing a common interpolated day: {06-02, 06-03} and {06-03, 06-04} -> 3 (not 4).
+    s_overlap_1 = _series_with_gaps(
+        "2026-06-01",
+        "2026-06-06",
+        {"2026-06-02", "2026-06-03"},
+        source="chirps",
+        ts=ts1,
+    )
+    s_overlap_2 = _series_with_gaps(
+        "2026-06-01",
+        "2026-06-06",
+        {"2026-06-03", "2026-06-04"},
+        source="open-meteo",
+        ts=ts2,
+    )
+    merged_overlap = merge_precipitation_series(s_overlap_1, s_overlap_2)  # type: ignore[arg-type]
+    assert merged_overlap.filled_temp_gap_days == 3
+
+    # 3. Two series with identical interpolated days: {06-02, 06-03} and {06-02, 06-03} -> 2 (not 4).
+    s_same_1 = _series_with_gaps(
+        "2026-06-01",
+        "2026-06-05",
+        {"2026-06-02", "2026-06-03"},
+        source="chirps",
+        ts=ts1,
+    )
+    s_same_2 = _series_with_gaps(
+        "2026-06-01",
+        "2026-06-05",
+        {"2026-06-02", "2026-06-03"},
+        source="open-meteo",
+        ts=ts2,
+    )
+    merged_same = merge_precipitation_series(s_same_1, s_same_2)  # type: ignore[arg-type]
+    assert merged_same.filled_temp_gap_days == 2
+
+    # 4. One series without interpolation (and both without interpolation).
+    s_clean = _series_with_gaps(
+        "2026-06-01", "2026-06-05", set(), source="chirps", ts=ts1
+    )
+    assert merge_precipitation_series(s_clean, s_distinct_2).filled_temp_gap_days == 1  # type: ignore[arg-type]
+    assert merge_precipitation_series(s_distinct_1, s_clean).filled_temp_gap_days == 1  # type: ignore[arg-type]
+    assert merge_precipitation_series(s_clean, s_clean).filled_temp_gap_days == 0  # type: ignore[arg-type]
+
+    # 5. Interpolated days of one source absent from the other source's calendar window, plus chained merge.
+    s_early = _series_with_gaps(
+        "2026-06-01", "2026-06-04", {"2026-06-02"}, source="chirps", ts=ts1
+    )
+    s_late = _series_with_gaps(
+        "2026-06-05",
+        "2026-06-08",
+        {"2026-06-06", "2026-06-07"},
+        source="open-meteo",
+        ts=ts2,
+    )
+    merged_disjoint = merge_precipitation_series(s_early, s_late)  # type: ignore[arg-type]
+    assert merged_disjoint.filled_temp_gap_days == 3
+
+    # Chained merge preserves exact date set without double counting.
+    s_third = _series_with_gaps(
+        "2026-06-01",
+        "2026-06-08",
+        {"2026-06-02", "2026-06-05"},
+        source="open-meteo",
+        ts=ts2,
+    )
+    merged_chained = merge_precipitation_series(merged_disjoint, s_third)  # type: ignore[arg-type]
+    assert merged_chained.filled_temp_gap_days == 4
+
+    # Direct WeatherSeries construction with unknown interpolated dates refuses to guess when both > 0.
+    from kadi.weather.series import WeatherSeries
+
+    raw_df = pd.DataFrame(
+        {
+            "precip_mm": [1.0, 2.0, 3.0],
+            "temp_min_c": [23.0, 23.5, 24.0],
+            "temp_max_c": [33.0, 33.5, 34.0],
+            "temp_mean_c": [28.0, 28.5, 29.0],
+            "source": ["open-meteo"] * 3,
+        },
+        index=pd.date_range("2026-06-01", periods=3, freq="D", name="date"),
+    )
+    manual_1 = WeatherSeries(
+        data=raw_df,
+        location=parakou,
+        start_date=date(2026, 6, 1),
+        end_date=date(2026, 6, 3),
+        source="chirps",
+        unpublished_dates=(),
+        filled_temp_gap_days=1,
+        missing_precip_days=0,
+        simulated=False,
+        input_provenance=(ProvenanceEntry("chirps", False, ts1),),
+    )
+    manual_2 = WeatherSeries(
+        data=raw_df,
+        location=parakou,
+        start_date=date(2026, 6, 1),
+        end_date=date(2026, 6, 3),
+        source="open-meteo",
+        unpublished_dates=(),
+        filled_temp_gap_days=1,
+        missing_precip_days=0,
+        simulated=False,
+        input_provenance=(ProvenanceEntry("open-meteo", False, ts2),),
+    )
+    with pytest.raises(ValidationError) as exc_unknown:
+        merge_precipitation_series(manual_1, manual_2)
+    assert exc_unknown.value.argument == "primary"
+
+    # When one side has 0 interpolated days, the exact count is preserved without guessing.
+    assert merge_precipitation_series(s_clean, manual_2).filled_temp_gap_days == 1  # type: ignore[arg-type]
+    assert merge_precipitation_series(manual_1, s_clean).filled_temp_gap_days == 1  # type: ignore[arg-type]
