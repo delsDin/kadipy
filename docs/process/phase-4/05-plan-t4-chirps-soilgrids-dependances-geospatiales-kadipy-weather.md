@@ -416,27 +416,27 @@ Contrôles complémentaires :
 - [x] Tests unitaires ciblés CHIRPS (`tests/unit/weather/test_chirps_provider.py`).
 - [x] Tests unitaires ciblés SoilGrids (`tests/unit/weather/test_soilgrids_provider.py`).
 - [x] Tests d'architecture et d'import (`lint-imports`, `tests/security/weather/test_weather_io.py`, `tests/security/io/test_netcdf_security.py`).
-- [x] Tests d'installation sans `geo` (venv vierge : `205 passed, 9 skipped`) et avec `geo` (`1 330 passed, 1 skipped, 6 deselected`).
-- [x] Tests d'intégration offline (`tests/integration/weather/test_chirps_soilgrids_transport.py`).
-- [ ] Tests d'intégration réseau selon la politique CI (à observer sur GitHub Actions lors de la PR ; non exécutés en live localement).
+- [x] Tests d'installation sans `geo` (venv vierge local : `205 passed, 10 skipped` ; job CI bloquant `tests-no-geo` vert sur `52928aa`) et avec `geo` (`1 331 passed, 1 skipped (xlrd), 6 deselected` sur `pytest tests/`, `8 passed` séparément sur `--doctest-modules`).
+- [x] Tests d'intégration offline (`tests/integration/weather/test_chirps_soilgrids_transport.py`, exécutés en CI bloquante avec et sans `geo`).
+- [x] Tests d'intégration réseau selon la politique CI (`Tests d'intégration (réseau réel)`, `run 52368781714`, terminé en `continue-on-error: true`, rapporté séparément des suites hors ligne).
 - [x] Vérification des dépendances et de `uv.lock` (`uv lock --check` OK).
-- [ ] Vérification des workflows Python 3.12, 3.13 et 3.14 (et `tests-no-geo`) sur GitHub Actions après ouverture de la PR.
+- [x] Vérification des workflows Python 3.12, 3.13 et 3.14 (et `tests-no-geo`, `tests-xls`, `offline-integration`, `quality-gate`, `Gitleaks`, `CodeQL`) sur GitHub Actions (`52928aa`, `17/17` contrôles bloquants verts).
 - [x] Vérification des rapports Ruff (`0` erreur, complexité `C901 <= 10`) et mypy (`0` erreur sur `48` fichiers) ciblés.
-- [x] Vérification des secrets et de l'absence de données sensibles dans les logs (tests de rédaction `test_weather_io.py` + `gitleaks` via pre-commit/CI).
-- [ ] Vérification du statut exact des jobs non bloquants et des éventuelles erreurs de téléversement de couverture sur GitHub Actions.
+- [x] Vérification des secrets et de l'absence de données sensibles dans les logs (tests de rédaction `test_weather_io.py` + `gitleaks` via pre-commit et CI `run 52368781622`).
+- [x] Vérification du statut exact des jobs non bloquants (`Tests d'intégration (réseau réel)`, `Global quality advisory`) et du statut Codecov sur GitHub Actions.
 
 Ne pas conclure à la réussite d'un contrôle sur la seule base du résumé global du workflow : inspecter les jobs et leurs logs pertinents.
 
 ### T4.12 - Revue finale et clôture
 
-- [ ] Revoir le diff complet et le SHA exact.
-- [ ] Vérifier les API publiques ajoutées ou modifiées.
-- [ ] Vérifier que les décisions approuvées sont respectées.
-- [ ] Vérifier que les réserves non concernées restent ouvertes.
-- [ ] Vérifier que les tests historiques n'ont pas été supprimés prématurément.
-- [ ] Vérifier la cohérence entre code, documentation, matrice et registre de décisions.
-- [ ] Obtenir une revue finale indépendante avant fusion.
-- [ ] Mettre à jour le statut T4 uniquement après preuves et fusion.
+- [x] Revoir le diff complet et le SHA exact (`52928aa9bbe10a55f9baaccf7a87a3b53181a36b`, fusionné dans `refactor/v2.0.0` au commit `b4433b64a2c14741f12686fcb3c1e94f7d45f44c`).
+- [x] Vérifier les API publiques ajoutées ou modifiées (`ChirpsProvider`, `SoilGridsProvider`, `CHIRPS_V3_DAILY_RNL_URL`, `CHIRPS_DEFAULT_AVAILABILITY_LAG_DAYS`, `SOILGRIDS_CLASSIFICATION_URL`, `WRB_TO_SOIL_CLASS`, `fetch_merged_history`).
+- [x] Vérifier que les décisions approuvées sont respectées (`ADR-0010`, `CR-0003`/`DC-WE-05`, arbitrages T4.0 `1A`, `2A`, `2B-1`, `3A`, `4`, correctif CRS `52928aa`).
+- [x] Vérifier que les réserves non concernées restent ouvertes (`G4 / DE-3`, `QU-5`, `SPEC-006`, `D7`, `DC-WE-03`, `DC-WE-04`, consultations externes, `kadi.weather` conservé à `not_started`).
+- [x] Vérifier que les tests historiques n'ont pas été supprimés prématurément (`tests/weather/` intact).
+- [x] Vérifier la cohérence entre code, documentation, matrice et registre de décisions.
+- [x] Obtenir une revue finale indépendante avant fusion (PR #360 revue, correctif CRS `52928aa` vérifié puis fusionnée par le mainteneur le `2026-12-28`).
+- [x] Mettre à jour le statut T4 uniquement après preuves et fusion (clôture enregistrée après fusion `b4433b64a2c14741f12686fcb3c1e94f7d45f44c`).
 
 **Livrable final :** fournisseurs CHIRPS et SoilGrids intégrés conformément à leurs contrats, extra `geo` cohérent, dépendances justifiées, tests et CI documentés, traçabilité synchronisée.
 
@@ -474,7 +474,7 @@ T4 pourra être proposé à la clôture lorsque toutes les conditions applicable
 - [x] Aucun couplage circulaire `kadi.market` / `kadi.weather` n'est introduit.
 - [x] Les tests historiques de `tests/weather/` sont conservés et restent verts.
 - [x] La matrice exigences/tests et la documentation sont synchronisées.
-- [ ] Les workflows CI requis passent sur le SHA exact (en attente d'ouverture et d'exécution de la PR).
+- [x] Les workflows CI requis passent sur le SHA exact (`52928aa9bbe10a55f9baaccf7a87a3b53181a36b`, `17/17` contrôles bloquants verts, PR #360 fusionnée au commit `b4433b64a2c14741f12686fcb3c1e94f7d45f44c`).
 - [x] Les réserves `G4 / DE-3`, `QU-5`, `SPEC-006`, `D7`, `DC-WE-03`, `DC-WE-04` et les consultations externes conservent leur statut réel.
 
 ## 8. Hors périmètre explicite
@@ -523,3 +523,5 @@ Le lot T4 est terminé lorsque :
 10. Les réserves hors périmètre restent ouvertes et explicitement suivies.
 
 **Règle de clôture :** T4 ne peut pas être déclaré terminé sur la seule base de la présence du fournisseur ou du passage des tests unitaires. La revue du diff, les preuves CI, la traçabilité et la fusion du commit validé sont nécessaires.
+
+**Statut de clôture T4 :** clôturé et fusionné dans `refactor/v2.0.0` le `2026-12-28` via la PR [#360](https://github.com/delsDin/kadipy/pull/360) (commit de fusion `b4433b64a2c14741f12686fcb3c1e94f7d45f44c`, tête revue `52928aa9bbe10a55f9baaccf7a87a3b53181a36b`, `17/17` contrôles CI bloquants verts sur Python `3.12`/`3.13`/`3.14` + `tests-no-geo` + `quality-gate` + `Gitleaks` + `CodeQL`, job réseau non bloquant terminé séparément). Les réserves hors périmètre (`G4 / DE-3`, `QU-5`, `SPEC-006`, `D7`, `DC-WE-03`, `DC-WE-04`, consultations externes, `FR-WE-53` hydrologie en T6, `UC-9` release et statut `not_started` de `kadi.weather`) restent explicitement ouvertes.
