@@ -1,6 +1,6 @@
 # ADR-0009 - Politique NetCDF, géométrie et dépendances optionnelles en Phase 3 (G3)
 
-- **Statut :** Accepted
+- **Statut :** Superseded by [ADR-0010](./ADR-0010-chirps-and-geo-optional-extra.md) (effective in Phase 4 T4, `2026-12-28`)
 - **Date :** 2026-12-20
 - **Décision liée :** G3 (Phase 3, T1 ; ne ferme pas D6)
 - **Décideur(s) :** Mainteneur (`@delsDin`)

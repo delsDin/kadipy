@@ -16,13 +16,13 @@ Ce dossier conserve les décisions d'architecture structurantes de KadiPy 2.0.0.
 | `D8` | Langue anglaise du code, des docstrings et de la documentation technique | **`Accepted`** (2026-12-13) | [ADR-0006](./ADR-0006-english-code-and-technical-docs.md) | Mainteneur | Résolu (P0.7/P0.8) |
 | `G1` | Injection du transport HTTP dans `kadi.io` par protocole local (`HttpRequester`) | **`Accepted`** (2026-12-20) | [ADR-0007](./ADR-0007-io-http-requester-protocol.md) | Mainteneur | Résolu (Phase 3, T1) |
 | `G2` | Injection du cache partagé dans `kadi.processing` par port local (`PipelineCachePort`) | **`Accepted`** (2026-12-20) | [ADR-0008](./ADR-0008-processing-pipeline-cache-port.md) | Mainteneur | Résolu (Phase 3, T1) |
-| `G3` | Politique NetCDF, géométrie et extras en Phase 3 (imports paresseux, `D6` maintenue ouverte) | **`Accepted`** (2026-12-20) | [ADR-0009](./ADR-0009-netcdf-and-optional-extras-phase3.md) | Mainteneur | Résolu (Phase 3, T1) |
+| `G3` | Politique NetCDF, géométrie et extras en Phase 3 (imports paresseux, `D6` maintenue ouverte) | **`Superseded by ADR-0010`** (2026-12-28) | [ADR-0009](./ADR-0009-netcdf-and-optional-extras-phase3.md) | Mainteneur | Remplacé en Phase 4, T4 |
 
 ---
 
 ## 2. Préparation des gates ouverts (`D7`) et historique du gate `D6`
 
-`D6` a été formellement arbitrée et acceptée le `2026-12-27` par le mainteneur dans [ADR-0010](./ADR-0010-chirps-and-geo-optional-extra.md) (Option `D6-C`, extra unifié `geo`, séparation stricte de SoilGrids ; migration effective de `pyproject.toml` planifiée dans les lots post-T1). Conformément au plan P0.8 (section 8), `D7` reste volontairement au statut `Open` jusqu'à sa revue dédiée avant la Phase 5.
+`D6` a été formellement arbitrée et acceptée le `2026-12-27` par le mainteneur dans [ADR-0010](./ADR-0010-chirps-and-geo-optional-extra.md) (Option `D6-C`, extra unifié `geo`, séparation stricte de SoilGrids ; bascule effective dans `pyproject.toml`, `uv.lock`, `kadi.io.netcdf`, `kadi.processing.normalize` et la CI réalisée en Phase 4 T4, remplaçant `ADR-0009`). Conformément au plan P0.8 (section 8), `D7` reste volontairement au statut `Open` jusqu'à sa revue dédiée avant la Phase 5.
 
 ### Gate `D6` - Résolu (`Accepted`, 2026-12-27)
 

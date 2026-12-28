@@ -4,11 +4,12 @@
 # sur la branche principale. Il garantit que le code ne casse pas avant
 # toute fusion ou publication.
 #
-# Quatre jobs distincts :
-#   - tests               : tests unitaires standard (sans appels réseau réels, sans extra xls)
+# Cinq jobs distincts :
+#   - tests               : tests unitaires complets avec extra geo (sans appels réseau réels, sans extra xls)
+#   - tests-no-geo        : installation minimale sans extra geo (ADR-0010, FR-WE-13)
 #   - tests-xls           : tests Excel avec l'extra optionnel xls (xlrd<2.0)
 #   - offline-integration : tests d'intégration hors ligne UC-1/UC-7/UC-10 (bloquants)
-#   - integration         : tests d'intégration (vrais appels API, bloquants tolérés)
+#   - integration         : tests d'intégration (vrais appels API, non bloquants)
 
 name: Tests
 
@@ -59,13 +60,13 @@ jobs:
       - name: Synchronisation verrouillée (.kadi_venv)
         run: |
           uv lock --check
-          uv sync --locked --group dev --extra geospatial
+          uv sync --locked --group dev --extra geo
 
       # Étape 5 : Exécution des tests unitaires avec rapport de couverture
       # Les tests d'intégration sont exclus automatiquement via pyproject.toml (addopts = '-m "not integration"')
       - name: Exécution des tests avec couverture
         run: |
-          uv run --locked python -m pytest tests/ -v --tb=short \
+          uv run --locked --no-sync python -m pytest tests/ -v --tb=short \
             --cov=kadi \
             --cov-report=xml \
             --cov-report=term-missing \
@@ -90,6 +91,57 @@ jobs:
         with:
           files: coverage.xml
           fail_ci_if_error: false
+
+  # Job bloquant dédié à l'installation de base sans extra geo (ADR-0010, FR-WE-13, FR-IO-30, FR-DA-36).
+  # Vérifie que les paquets géospatiaux/NetCDF ne sont pas installés en base, que
+  # les parcours météo standards (Open-Meteo, SoilGrids, Location, WeatherSeries)
+  # fonctionnent sans geo, et que CHIRPS, NetCDF et add_geometry lèvent
+  # ConfigurationError(..., extra="geo").
+  tests-no-geo:
+    name: "Base install without geo extra (Python 3.12)"
+    runs-on: ubuntu-latest
+
+    env:
+      UV_PROJECT_ENVIRONMENT: .kadi_venv
+
+    steps:
+      - name: Récupération du dépôt
+        uses: actions/checkout@v4
+
+      - name: Installation de uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.16"
+          enable-cache: true
+
+      - name: Configuration de Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Synchronisation verrouillée sans extra geo (.kadi_venv)
+        run: |
+          uv lock --check
+          uv sync --locked --group dev
+
+      - name: Vérification sans extra geo et exécution des tests de base
+        run: |
+          uv run --locked --no-sync python -c "
+          import importlib.util
+          for pkg in ('xarray', 'netCDF4', 'shapely', 'rioxarray', 'rasterio'):
+              assert importlib.util.find_spec(pkg) is None, f'{pkg} must not be installed without geo extra'
+          import kadi
+          import kadi.weather
+          print('Base install OK: 0 geo packages installed.')
+          "
+          uv run --locked --no-sync python -m pytest \
+            tests/unit/weather/ \
+            tests/property/weather/ \
+            tests/security/weather/ \
+            tests/security/io/test_netcdf_security.py \
+            tests/security/processing/test_normalize_security.py \
+            tests/integration/weather/ \
+            -v --tb=short
 
   # Job dédié à l'extra optionnel xls (xlrd<2.0, ADR-0009)
   # La matrice principale teste l'environnement standard sans xlrd (ConfigurationError) ;
@@ -159,11 +211,11 @@ jobs:
       - name: Synchronisation verrouillée (.kadi_venv)
         run: |
           uv lock --check
-          uv sync --locked --group dev --extra geospatial
+          uv sync --locked --group dev --extra geo
 
       - name: Exécution des tests d'intégration hors ligne
         run: |
-          uv run --locked python -m pytest \
+          uv run --locked --no-sync python -m pytest \
             tests/integration/io_processing/ \
             tests/integration/processing/ \
             -v --tb=short \
@@ -199,7 +251,7 @@ jobs:
 
       - name: Synchronisation verrouillée (.kadi_venv)
         run: |
-          uv sync --locked --group dev --extra geospatial
+          uv sync --locked --group dev --extra geo
 
       # Les tests d'intégration font de vrais appels réseau vers Open-Meteo,
       # WFP DataBridges et OSRM. Un timeout de 60 secondes par test évite
@@ -208,4 +260,4 @@ jobs:
       - name: Exécution des tests d'intégration
         continue-on-error: true
         run: |
-          uv run --locked python -m pytest tests/integrations/ -v --tb=short -m integration --timeout=60
+          uv run --locked --no-sync python -m pytest tests/integrations/ -v --tb=short -m integration --timeout=60

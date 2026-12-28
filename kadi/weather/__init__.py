@@ -13,12 +13,19 @@ import warnings
 
 from kadi.weather.location import AgroclimaticZone, Location, RainfallRegime
 from kadi.weather.providers import (
+    CHIRPS_DEFAULT_AVAILABILITY_LAG_DAYS,
+    CHIRPS_V3_DAILY_RNL_URL,
+    SOILGRIDS_CLASSIFICATION_URL,
+    WRB_TO_SOIL_CLASS,
+    ChirpsProvider,
     ForecastProvider,
     OpenMeteoProvider,
     SoilClass,
+    SoilGridsProvider,
     SoilProvider,
     WeatherProvider,
     WeatherSourceName,
+    fetch_merged_history,
 )
 from kadi.weather.series import (
     WeatherSeries,
@@ -29,18 +36,25 @@ from kadi.weather.series import (
 from kadi.weather.session import Weather
 
 __all__ = [
+    "CHIRPS_DEFAULT_AVAILABILITY_LAG_DAYS",
+    "CHIRPS_V3_DAILY_RNL_URL",
+    "SOILGRIDS_CLASSIFICATION_URL",
+    "WRB_TO_SOIL_CLASS",
     "AgroclimaticZone",
+    "ChirpsProvider",
     "ForecastProvider",
     "Location",
     "OpenMeteoProvider",
     "RainfallRegime",
     "SoilClass",
+    "SoilGridsProvider",
     "SoilProvider",
     "Weather",
     "WeatherProvider",
     "WeatherSeries",
     "WeatherSourceName",
     "build_daily_series",
+    "fetch_merged_history",
     "merge_precipitation_series",
     "validate_weather_series",
 ]

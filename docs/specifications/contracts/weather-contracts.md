@@ -78,10 +78,14 @@ kadi/weather/
 
 ```python
 __all__ = [
+    "CHIRPS_DEFAULT_AVAILABILITY_LAG_DAYS",
+    "CHIRPS_V3_DAILY_RNL_URL",
     "CROP_KC",
     "CROP_PARAMS",
     "PROVISIONAL_FORECAST_WEIGHTS",
+    "SOILGRIDS_CLASSIFICATION_URL",
     "SOIL_PARAMS",
+    "WRB_TO_SOIL_CLASS",
     "AgroclimaticZone",
     "CessationResult",
     "ChirpsProvider",
@@ -119,6 +123,7 @@ __all__ = [
     "et0_hargreaves",
     "et0_penman_monteith",
     "export_locality_report",
+    "fetch_merged_history",
     "growing_degree_days",
     "hurst_exponent",
     "locality_report",
@@ -211,6 +216,16 @@ def merge_precipitation_series(
     *,
     primary_label: str = "chirps",
     secondary_label: str = "open-meteo",
+) -> WeatherSeries: ...
+
+def fetch_merged_history(
+    location: Location,
+    *,
+    start: DateInput,
+    end: DateInput,
+    primary_provider: WeatherProvider,
+    secondary_provider: WeatherProvider,
+    ttl_s: float = 31_536_000.0,
 ) -> WeatherSeries: ...
 ```
 
@@ -617,20 +632,21 @@ class SoilProvider(Protocol):
 
 ### 5.3 `ChirpsProvider` (Explicit Optional Source Behind `extra="geo"`, `ADR-0010`)
 
-- **Activation:** Only invoked when caller explicitly passes `source="chirps"` or `source="merged"`, or instantiates `ChirpsProvider` directly.
-- **Optional dependency gate (`FR-WE-13`, `ADR-0010`):** Lazily imports required packages from `extra="geo"` (`rasterio`, `rioxarray`, `xarray`, `netCDF4`) at call time. If any is missing, raises `ConfigurationError(..., key=<pkg>, extra="geo")`.
-- **Target official endpoint (`D6-C`):** CHC/UCSB CHIRPS v3.0 (`https://data.chc.ucsb.edu/products/CHIRPS/v3.0/`, public domain / CC BY 4.0; legacy `CHIRPS-2.0/` returns HTTP 404 and CHIRPS v2.0 production ends Dec 2026).
-- **Publication lag rule (`FR-WE-12`):** Official CHIRPS v3.0 Final products are published in the third week of the following month (`~21 days` lag, configurable cutoff rule). Dates whose publication is not yet established are **strictly excluded** from the returned series and listed explicitly in `WeatherSeries.unpublished_dates` (never filled with `0.0` and never silently substituted by Open-Meteo).
-- **No silent fallback (`CC-01`):** Network failure, HTTP 403/404/5xx, or corrupted raster raises `SourceUnavailableError(..., source="chirps")`.
-- **Transport alignment (`CC-08` to `CC-10`):** HTTP fetches must enforce HTTPS, explicit timeout, bounded retries, and local cache (`CacheStore` or bounded raster tile/COG Range strategy documented in T4; daily CHIRPS v3.0 `rnl` combines pentadal CHIRPS totals with ERA5 daily disaggregation, which must be noted in provenance/docs).
+- **Activation:** Only invoked when caller explicitly instantiates `ChirpsProvider` or invokes `fetch_merged_history(...)` / `source="chirps"` or `"merged"`.
+- **Optional dependency gate (`FR-WE-13`, `ADR-0010`):** Lazily imports `rasterio` at call time (`fetch_history`). If missing, raises `ConfigurationError(..., key="rasterio", extra="geo")` before issuing any HTTP call.
+- **Target official endpoint (`D6-C`):** CHC/UCSB CHIRPS v3.0 daily `rnl` GeoTIFFs (`CHIRPS_V3_DAILY_RNL_URL = "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/daily/final/rnl"`, public domain / CC BY 4.0; legacy `CHIRPS-2.0/` returns HTTP 404 and CHIRPS v2.0 production ends Dec 2026).
+- **Publication lag rule (`FR-WE-12`):** Official CHIRPS v3.0 Final products are published in the third week of the following month (`CHIRPS_DEFAULT_AVAILABILITY_LAG_DAYS = 21` days after month end, configurable). Dates whose publication is not yet established are **strictly excluded** from the returned series and listed explicitly in `WeatherSeries.unpublished_dates` (never filled with `0.0` and never silently substituted by Open-Meteo).
+- **NoData, CRS validation, and dry days (`CR-0003` / `DC-WE-05`):** Raster NoData (`-9999.0`), `NaN`, or negative fill pixels are converted to `NaN` (counted in `missing_precip_days`); dry days measured at `0.0 mm` are preserved. Every raster must declare a valid CRS: rasters with missing, empty, or untransformable CRS raise `SourceUnavailableError(..., source="chirps")`. For `EPSG:4326` (WGS84), `(loc.lon, loc.lat)` is indexed directly; for any other valid geographic (for example `EPSG:4269`) or projected (for example `EPSG:32631`) CRS, WGS84 coordinates are transformed explicitly into the dataset CRS via `rasterio.warp.transform` before checking bounds and indexing the pixel. Non-finite `+/-inf` pixels or transformed coordinates outside raster bounds raise `SourceUnavailableError(..., source="chirps")`.
+- **No silent fallback (`CC-01`):** Network failure, HTTP 403/404/5xx, empty/oversized payload (`max_response_bytes = 64 MiB`), or corrupted GeoTIFF raises `SourceUnavailableError(..., source="chirps")` without caching or fallback. Requests exceeding `max_days_per_request` (default `92`) raise `ValidationError(argument="end")`.
+- **Transport and cache alignment (`CC-08` to `CC-10`, `FR-WE-14`):** All HTTP requests run exclusively through `kadi._http.HttpClient` and decode in memory via `rasterio.io.MemoryFile` (zero disk GeoTIFFs, zero `/vsicurl/` bypass). Extracted daily values are cached per `(endpoint, lat, lon, date)` in `kadi.cache.CacheStore` (`namespace="weather.chirps.history"`, `schema_version="weather.chirps.v1"`, default `ttl_s = 31_536_000.0`, zero `pickle`). Daily CHIRPS v3.0 `rnl` combines pentadal CHIRPS totals with ERA5 daily disaggregation.
 
 ### 5.4 `SoilGridsProvider` (Base Install, Strictly Separated From `geo`, `ADR-0010`)
 
-- **Endpoint:** `https://rest.isric.org/soilgrids/v2.0/classification/query` (CC BY 4.0) via `kadi._http.HttpClient`.
+- **Endpoint:** `SOILGRIDS_CLASSIFICATION_URL = "https://rest.isric.org/soilgrids/v2.0/classification/query"` (CC BY 4.0) via `kadi._http.HttpClient`.
 - **Zero `geo` dependency:** Consumes lightweight JSON (`~200 B`) with stdlib `json` only.
-- **WRB-to-`SoilClass` mapping:** Explicit, documented mapping table from ISRIC WRB classes to canonical English `SoilClass` (`"ferruginous"`, `"ferrallitic"`, `"sandy"`, `"loamy"`).
-- **No silent fallback (`CC-01`):** Replaces legacy silent `"ferrugineux"` fallback. Timeout, HTTP failure, or unmapped/missing WRB class raises `SourceUnavailableError(..., source="soilgrids")`.
-- **Caching:** Cached in `CacheStore` under namespace `"weather.soilgrids"` with default `ttl_s = 31_536_000.0` (365 days), configurable per call.
+- **WRB-to-`SoilClass` mapping (`PARAM-WE-05`):** Immutable `WRB_TO_SOIL_CLASS: Mapping[str, SoilClass]` mapping 32 FAO/IUSS WRB Reference Soil Groups (supporting singular/plural ISRIC labels and WRB qualifiers) to canonical English `SoilClass` (`"ferruginous"`, `"ferrallitic"`, `"sandy"`, `"loamy"`).
+- **No silent fallback (`CC-01`):** Replaces legacy silent `"ferrugineux"` fallback. Timeout, HTTP failure, malformed JSON, or unmapped/missing WRB class raises `SourceUnavailableError(..., source="soilgrids")` without caching.
+- **Caching:** Cached in `CacheStore` under namespace `"weather.soilgrids"` (`schema_version="weather.soilgrids.v1"`) keyed by exact `(endpoint, lat, lon, number_classes)` with default `ttl_s = 31_536_000.0` (365 days), configurable per call.
 
 ---
 
@@ -1115,7 +1131,7 @@ All errors raised by `kadi.weather` inherit exclusively from `kadi.errors.KadiEr
 | `xarray`, `netCDF4`, `rioxarray`, `rasterio` | `extra="geo"` | `ChirpsProvider` only | Strictly lazy inside CHIRPS call | `ConfigurationError(key=<pkg>, extra="geo")` |
 | `shapely` | `extra="geo"` | Not used by `kadi.weather` (`DE-1` is pure Python) | N/A | N/A |
 
-- No `pyproject.toml` or `uv.lock` changes occur during T1. The unified rename `geospatial` -> `geo` and migration of `xarray`, `netCDF4`, `shapely` out of base dependencies will be executed in a coordinated post-T1 lot (T4 / extras migration) along with CI matrix runs with and without `kadipy[geo]`.
+- Unified `extra="geo"` (`xarray>=2023.1`, `netCDF4>=1.6`, `shapely>=2.0`, `rioxarray>=0.14`, `rasterio>=1.3`) applied in Phase 4 T4 (`pyproject.toml`, `uv.lock`, `kadi/io/netcdf.py`, `kadi/processing/normalize.py`, `kadi/weather/providers.py`, `ADR-0009` superseded by `ADR-0010`), verified in CI both with (`--extra geo`) and without (`tests-no-geo`) optional geospatial packages.
 
 ---
 

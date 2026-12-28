@@ -111,12 +111,12 @@ def test_missing_netcdf_dependency_raises_configuration_error(
     with pytest.raises(ConfigurationError) as err_read:
         read_netcdf(target)
     assert err_read.value.key == missing_pkg
-    assert err_read.value.extra == "geospatial"
+    assert err_read.value.extra == "geo"
 
     with pytest.raises(ConfigurationError) as err_write:
         write_netcdf(pd.DataFrame({"rain_mm": [1.0]}), target)
     assert err_write.value.key == missing_pkg
-    assert err_write.value.extra == "geospatial"
+    assert err_write.value.extra == "geo"
 
 
 # ---------------------------------------------------------------------------

@@ -93,16 +93,16 @@ jobs:
       - name: Verify lockfile and sync environment
         run: |
           uv lock --check
-          uv sync --locked --group dev --extra geospatial
+          uv sync --locked --group dev --extra geo
 
       - name: Validate configuration and scope detector (when config changed)
         if: ${{ needs.detect-scope.outputs.run_config_validation == 'true' }}
         run: |
-          uv run --locked pre-commit validate-config
-          uv run --locked python -c "import pathlib, yaml; [yaml.safe_load(p.read_text(encoding='utf-8')) for p in pathlib.Path('.github/ISSUE_TEMPLATE').glob('*.yml')]"
-          uv run --locked ruff check scripts/ci_detect_quality_scope.py tests/test_ci_quality_scope.py
-          uv run --locked ruff format --check scripts/ci_detect_quality_scope.py tests/test_ci_quality_scope.py
-          uv run --locked python -m pytest tests/test_ci_quality_scope.py -q
+          uv run --locked --no-sync pre-commit validate-config
+          uv run --locked --no-sync python -c "import pathlib, yaml; [yaml.safe_load(p.read_text(encoding='utf-8')) for p in pathlib.Path('.github/ISSUE_TEMPLATE').glob('*.yml')]"
+          uv run --locked --no-sync ruff check scripts/ci_detect_quality_scope.py tests/test_ci_quality_scope.py
+          uv run --locked --no-sync ruff format --check scripts/ci_detect_quality_scope.py tests/test_ci_quality_scope.py
+          uv run --locked --no-sync python -m pytest tests/test_ci_quality_scope.py -q
 
       - name: Run targeted Ruff lint and format checks
         if: ${{ needs.detect-scope.outputs.run_ruff == 'true' }}
@@ -111,8 +111,8 @@ jobs:
         run: |
           set -euo pipefail
           read -r -a TARGETS <<< "$RUFF_TARGETS"
-          uv run --locked ruff check "${TARGETS[@]}"
-          uv run --locked ruff format --check "${TARGETS[@]}"
+          uv run --locked --no-sync ruff check "${TARGETS[@]}"
+          uv run --locked --no-sync ruff format --check "${TARGETS[@]}"
 
   mypy-targeted:
     name: "Mypy targeted (blocking)"
@@ -138,7 +138,7 @@ jobs:
       - name: Verify lockfile and sync environment
         run: |
           uv lock --check
-          uv sync --locked --group dev --extra geospatial
+          uv sync --locked --group dev --extra geo
 
       # Do NOT pass global --strict here: per-module strictness is controlled
       # by [[tool.mypy.overrides]] in pyproject.toml.
@@ -149,7 +149,7 @@ jobs:
           set -euo pipefail
           read -r -a TARGETS <<< "$MYPY_TARGETS"
           echo "Running mypy on: ${TARGETS[*]}"
-          uv run --locked mypy "${TARGETS[@]}"
+          uv run --locked --no-sync mypy "${TARGETS[@]}"
 
   tests-targeted:
     name: "Tests targeted (blocking)"
@@ -175,7 +175,7 @@ jobs:
       - name: Verify lockfile and sync environment
         run: |
           uv lock --check
-          uv sync --locked --group dev --extra geospatial
+          uv sync --locked --group dev --extra geo
 
       - name: Run targeted pytest suite
         env:
@@ -183,7 +183,7 @@ jobs:
         run: |
           set -euo pipefail
           read -r -a TARGETS <<< "$TEST_TARGETS"
-          uv run --locked python -m pytest "${TARGETS[@]}"
+          uv run --locked --no-sync python -m pytest "${TARGETS[@]}"
 
   import-linter:
     name: "Import contracts (blocking)"
@@ -207,10 +207,10 @@ jobs:
       - name: Verify lockfile and sync environment
         run: |
           uv lock --check
-          uv sync --locked --group dev --extra geospatial
+          uv sync --locked --group dev --extra geo
 
       - name: Check import contracts
-        run: uv run --locked lint-imports
+        run: uv run --locked --no-sync lint-imports
 
   quality-gate:
     name: "quality-gate"
@@ -293,18 +293,18 @@ jobs:
       - name: Verify lockfile and sync environment
         run: |
           uv lock --check
-          uv sync --locked --group dev --extra geospatial
+          uv sync --locked --group dev --extra geo
 
       # Informative only during incremental migration (Phase 1 to Phase 5).
       # Not part of quality-gate until all modules reach quality_validated.
       - name: Global Ruff lint advisory (kadi/)
         continue-on-error: true
-        run: uv run --locked ruff check kadi/
+        run: uv run --locked --no-sync ruff check kadi/
 
       - name: Global Ruff format advisory (kadi/)
         continue-on-error: true
-        run: uv run --locked ruff format --check kadi/
+        run: uv run --locked --no-sync ruff format --check kadi/
 
       - name: Global mypy strict advisory (kadi/)
         continue-on-error: true
-        run: uv run --locked mypy --config-file /dev/null --python-version 3.12 --strict --ignore-missing-imports kadi/
+        run: uv run --locked --no-sync mypy --config-file /dev/null --python-version 3.12 --strict --ignore-missing-imports kadi/

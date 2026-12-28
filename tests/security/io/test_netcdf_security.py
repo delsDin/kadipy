@@ -53,6 +53,8 @@ def test_isolated_subprocess_import_blocker_raises_configuration_error(
     blocked_pkg: str,
 ) -> None:
     """Even in a fresh Python process without xarray/netCDF4, import succeeds and call raises ConfigurationError."""
+    if blocked_pkg == "netCDF4":
+        pytest.importorskip("xarray")
     script = (
         "import importlib.abc, sys\n"
         f"BLOCKED = {blocked_pkg!r}\n"
@@ -72,7 +74,7 @@ def test_isolated_subprocess_import_blocker_raises_configuration_error(
         "        fn(*args)\n"
         "    except ConfigurationError as exc:\n"
         "        assert exc.key == BLOCKED, exc.key\n"
-        "        assert exc.extra == 'geospatial', exc.extra\n"
+        "        assert exc.extra == 'geo', exc.extra\n"
         "    else:\n"
         "        raise AssertionError('Expected ConfigurationError')\n"
     )
@@ -119,6 +121,8 @@ def test_netcdf_errors_and_logs_do_not_leak_corrupt_payload(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Corrupted NetCDF files raise DataError without leaking file bytes."""
+    pytest.importorskip("xarray")
+    pytest.importorskip("netCDF4")
     secret_marker = "SECRET_NC_PAYLOAD_TOKEN_999111"
     bad = tmp_path / "corrupt_secret.nc"
     bad.write_bytes(f"CORRUPT_{secret_marker}_BYTES".encode())

@@ -745,5 +745,5 @@ def test_add_geometry_missing_shapely_raises_configuration_error(
         add_geometry(df, lat_col="lat", lon_col="lon")
 
     assert exc_info.value.key == "shapely"
-    assert exc_info.value.extra == "geospatial"
+    assert exc_info.value.extra == "geo"
     assert isinstance(exc_info.value.__cause__, ImportError)

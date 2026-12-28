@@ -26,7 +26,7 @@ This guide documents breaking changes and step-by-step migration patterns from K
 | `ExcelSource(path).write(df)` | `kadi.io.write_excel(df, path)` | Writes `.xlsx` only (`.xls` writing is unsupported). |
 | `JSONSource(path).read()` | `kadi.io.read_json(path, flatten=True)` | Strict RFC 8259 UTF-8 parsing, iterative flattening without exploding lists, key-collision detection (`DataError`), scalar root rejected with `ValidationError`. |
 | `JSONSource(path).write(df)` | `kadi.io.write_json(df, path, orient="records")` | Atomic UTF-8 write supporting `records`, `index`, `columns`, `values`. |
-| `NetCDFSource(path).read(...)` | `kadi.io.read_netcdf(path, ...)` | Lazy `xarray`/`netCDF4` imports (`kadipy[geospatial]`), all variables preserved when `variable=None`, inclusive ascending/descending spatial slicing, UTC `time_bounds`, no implicit Benin bounding box. |
+| `NetCDFSource(path).read(...)` | `kadi.io.read_netcdf(path, ...)` | Lazy `xarray`/`netCDF4` imports (`kadipy[geo]`, `ADR-0010`), all variables preserved when `variable=None`, inclusive ascending/descending spatial slicing, UTC `time_bounds`, no implicit Benin bounding box. |
 | `NetCDFSource(path).write(df)` | `kadi.io.write_netcdf(df, path, index_cols=...)` | Atomic write via `netcdf4`, lossless `Int64`/`UInt64` and string missing-value preservation. |
 | Format-specific write | `kadi.io.write(df, target, format=...)` | Dispatches by extension or HTTPS URL; rejects contradicting `format` or inapplicable arguments. |
 | `source.info()` | `kadi.io.info(path, sheet=0)` | Local files only; returns immutable `IOInfo` dataclass; streaming constant-memory row count for CSV and metadata-only inspection for NetCDF. |
@@ -122,7 +122,7 @@ In `v2.0.0`, `kadi.processing` provides pure, non-mutating functions and a decla
 | `Normalizer().convert_currency(df, ...)` | `kadi.processing.convert_currency(df, ..., rate=...)` | Explicit finite `rate > 0` required (zero implicit rates, zero network calls). |
 | `Normalizer().std_crops(df, ...)` | `kadi.processing.to_crop_code(df, ..., mapping=...)` | Explicit `mapping` required while built-in tables are gated by `G4` / `DE-3` (`ConfigurationError(key="crops_reference")` if omitted). |
 | `Normalizer().std_markets(df, ...)` | `kadi.processing.to_market(df, ..., reference=...)` | Explicit `reference` required while `G4` / `DE-3` is open; adds `market_lat` and `market_lon` `float64` columns. |
-| `Normalizer().add_geometry(df, ...)` | `kadi.processing.add_geometry(df, lat_col=..., lon_col=...)` | Lazy `shapely` import (`kadipy[geospatial]`, `ADR-0009`), WGS84 `EPSG:4326` validation. |
+| `Normalizer().add_geometry(df, ...)` | `kadi.processing.add_geometry(df, lat_col=..., lon_col=...)` | Lazy `shapely` import (`kadipy[geo]`, `ADR-0010`), WGS84 `EPSG:4326` validation. |
 | `Pipeline().load(...).add_step(...).run(cache=True)` | `kadi.processing.Pipeline(steps=[PipelineStep(...)]).run(source, cache=adapter)` | Declarative allowlisted steps, JSON-serializable (`to_dict` / `from_dict`), deterministic SHA-256 fingerprint, explicit `PipelineCachePort` injection. |
 
 ### 4.2 Migrating the Pipeline and Replacing Legacy `pickle` Cache (`ADR-0008`)

@@ -66,8 +66,8 @@ pip install -e ".[dev]"
 # Support for legacy Excel files (.xls, pre-2003)
 pip install "kadipy[xls]"
 
-# Geospatial processing (CHIRPS raster clipping)
-pip install "kadipy[geospatial]"
+# Geospatial and NetCDF processing (CHIRPS, NetCDF, geometries)
+pip install "kadipy[geo]"
 ```
 
 ### Environment Configuration

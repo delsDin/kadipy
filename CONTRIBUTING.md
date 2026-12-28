@@ -52,24 +52,24 @@ L'environnement virtuel officiel du dépôt est `.kadi_venv` (configuré via `UV
 
    ```bash
    export UV_PROJECT_ENVIRONMENT=.kadi_venv
-   uv sync --locked --group dev --extra geospatial
+   uv sync --locked --group dev --extra geo
    ```
 
    Sous PowerShell :
 
    ```powershell
    $env:UV_PROJECT_ENVIRONMENT = ".kadi_venv"
-   uv sync --locked --group dev --extra geospatial
+   uv sync --locked --group dev --extra geo
    ```
 
 3. Exécutez les commandes standardisées dans l'environnement géré par `uv` :
 
    ```bash
-   uv run --locked ruff check kadi/
-   uv run --locked ruff format --check kadi/
-   uv run --locked mypy --strict kadi/
-   uv run --locked python -m pytest
-   uv run --locked python -m build
+   uv run --locked --no-sync ruff check kadi/
+   uv run --locked --no-sync ruff format --check kadi/
+   uv run --locked --no-sync mypy --strict kadi/
+   uv run --locked --no-sync python -m pytest
+   uv run --locked --no-sync python -m build
    uv lock --check
    uv tree
    ```
@@ -105,7 +105,7 @@ Ne jamais éditer `uv.lock` manuellement. Toute mise à jour de dépendance doit
 2. Mettre à jour `pyproject.toml` si nécessaire (après approbation selon le processus de changement).
 3. Regénérer le verrou avec `uv lock` (ou cibler un paquet : `uv lock --upgrade-package <nom>`).
 4. Inspecter le diff de `uv.lock` et l'arbre (`uv tree`).
-5. Exécuter `uv sync --locked --group dev --extra geospatial` puis `uv run --locked python -m pytest` et `uv run --locked python -m build`.
+5. Exécuter `uv sync --locked --group dev --extra geo` puis `uv run --locked --no-sync python -m pytest` et `uv run --locked --no-sync python -m build`.
 
 ### Alternative développeurs Conda (`environment.yml`)
 
