@@ -23,7 +23,7 @@ import json
 import math
 import zipfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 HDX_DATASET_URL = "https://data.humdata.org/dataset/cod-ab-ben"
 HDX_PACKAGE_API_URL = "https://data.humdata.org/api/3/action/package_show"
@@ -43,6 +43,20 @@ type Point2D = tuple[float, float]
 type Ring2D = tuple[Point2D, ...]
 type PolygonParts = tuple[tuple[Ring2D, tuple[Ring2D, ...]], ...]
 type YStripTable = tuple[tuple[int, ...], ...]
+type SegmentRelation = Literal[
+    "none",
+    "proper_crossing",
+    "collinear_overlap",
+    "endpoint_touch",
+    "t_touch",
+]
+
+_ANY_INTERSECTION: frozenset[SegmentRelation] = frozenset(
+    {"proper_crossing", "collinear_overlap", "endpoint_touch", "t_touch"}
+)
+_CROSSING_OR_OVERLAP: frozenset[SegmentRelation] = frozenset(
+    {"proper_crossing", "collinear_overlap"}
+)
 
 
 def _ring_signed_area(ring: Ring2D) -> float:
@@ -60,34 +74,82 @@ def _cross2d(o: Point2D, a: Point2D, b: Point2D) -> float:
     return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
 
 
-def _on_segment_bbox(p: Point2D, a: Point2D, b: Point2D) -> bool:
-    """Return ``True`` when collinear point ``p`` lies inside segment ``ab`` bbox."""
-    return min(a[0], b[0]) <= p[0] <= max(a[0], b[0]) and min(a[1], b[1]) <= p[
-        1
-    ] <= max(a[1], b[1])
+def _points_coincide(p: Point2D, q: Point2D) -> bool:
+    """Return ``True`` when two points coincide within ``_SEGMENT_EPS``."""
+    return math.hypot(p[0] - q[0], p[1] - q[1]) <= _SEGMENT_EPS
 
 
-def _segments_intersect(a: Point2D, b: Point2D, c: Point2D, d: Point2D) -> bool:
-    """Return ``True`` when closed segments ``ab`` and ``cd`` intersect."""
-    if (
-        max(a[0], b[0]) < min(c[0], d[0])
-        or max(c[0], d[0]) < min(a[0], b[0])
-        or max(a[1], b[1]) < min(c[1], d[1])
-        or max(c[1], d[1]) < min(a[1], b[1])
+def _point_on_segment_eps(
+    px: float, py: float, ax: float, ay: float, bx: float, by: float
+) -> bool:
+    """Return ``True`` when ``(px, py)`` lies on segment ``ab`` within ``_SEGMENT_EPS``."""
+    if not (
+        min(ax, bx) - _SEGMENT_EPS <= px <= max(ax, bx) + _SEGMENT_EPS
+        and min(ay, by) - _SEGMENT_EPS <= py <= max(ay, by) + _SEGMENT_EPS
     ):
         return False
+    dx, dy = bx - ax, by - ay
+    len_sq = dx * dx + dy * dy
+    if len_sq == 0.0:
+        return math.hypot(px - ax, py - ay) <= _SEGMENT_EPS
+    cross = dx * (py - ay) - dy * (px - ax)
+    return (cross * cross) <= (_SEGMENT_EPS * _SEGMENT_EPS * len_sq)
+
+
+def _classify_boundary_hits(
+    a: Point2D, b: Point2D, c: Point2D, d: Point2D
+) -> SegmentRelation:
+    """Classify endpoint-on-segment contacts symmetrically and without sign bias."""
+    hits: list[Point2D] = []
+    if _point_on_segment_eps(a[0], a[1], c[0], c[1], d[0], d[1]):
+        hits.append(a)
+    if _point_on_segment_eps(b[0], b[1], c[0], c[1], d[0], d[1]):
+        hits.append(b)
+    if _point_on_segment_eps(c[0], c[1], a[0], a[1], b[0], b[1]):
+        hits.append(c)
+    if _point_on_segment_eps(d[0], d[1], a[0], a[1], b[0], b[1]):
+        hits.append(d)
+    if not hits:
+        return "none"
+    first = hits[0]
+    if any(not _points_coincide(first, pt) for pt in hits[1:]):
+        return "collinear_overlap"
+    if (
+        _points_coincide(a, c)
+        or _points_coincide(a, d)
+        or _points_coincide(b, c)
+        or _points_coincide(b, d)
+    ):
+        return "endpoint_touch"
+    return "t_touch"
+
+
+def _classify_segment_relation(
+    a: Point2D, b: Point2D, c: Point2D, d: Point2D
+) -> SegmentRelation:
+    """Classify the geometric relation between closed segments ``ab`` and ``cd``.
+
+    Returns one of ``"none"``, ``"proper_crossing"``, ``"collinear_overlap"``,
+    ``"endpoint_touch"``, or ``"t_touch"``. The result is strictly invariant
+    under reversing either segment or swapping ``ab`` with ``cd``.
+    """
+    if (
+        max(a[0], b[0]) + _SEGMENT_EPS < min(c[0], d[0])
+        or max(c[0], d[0]) + _SEGMENT_EPS < min(a[0], b[0])
+        or max(a[1], b[1]) + _SEGMENT_EPS < min(c[1], d[1])
+        or max(c[1], d[1]) + _SEGMENT_EPS < min(a[1], b[1])
+    ):
+        return "none"
+    contact = _classify_boundary_hits(a, b, c, d)
+    if contact != "none":
+        return contact
     d1 = _cross2d(c, d, a)
     d2 = _cross2d(c, d, b)
     d3 = _cross2d(a, b, c)
     d4 = _cross2d(a, b, d)
-    if ((d1 > 0.0) != (d2 > 0.0)) and ((d3 > 0.0) != (d4 > 0.0)):
-        return True
-    return (
-        (d1 == 0.0 and _on_segment_bbox(a, c, d))
-        or (d2 == 0.0 and _on_segment_bbox(b, c, d))
-        or (d3 == 0.0 and _on_segment_bbox(c, a, b))
-        or (d4 == 0.0 and _on_segment_bbox(d, a, b))
-    )
+    if (d1 * d2 < 0.0) and (d3 * d4 < 0.0):
+        return "proper_crossing"
+    return "none"
 
 
 def _edges_are_adjacent(idx_a: int, idx_b: int, n_edges: int) -> bool:
@@ -111,41 +173,13 @@ def _find_ring_self_intersection(ring: Ring2D) -> tuple[int, int] | None:
         a, b = ring[idx_i], ring[idx_i + 1]
         for pos_j in range(pos_i + 1, n_edges):
             min_x_j, _, idx_j = edges[pos_j]
-            if min_x_j > max_x_i:
+            if min_x_j > max_x_i + _SEGMENT_EPS:
                 break
             if _edges_are_adjacent(idx_i, idx_j, n_edges):
                 continue
-            if _segments_intersect(a, b, ring[idx_j], ring[idx_j + 1]):
+            if _classify_segment_relation(a, b, ring[idx_j], ring[idx_j + 1]) != "none":
                 return (idx_i, idx_j)
     return None
-
-
-def _collinear_overlap_positive(a: Point2D, b: Point2D, c: Point2D, d: Point2D) -> bool:
-    """Return ``True`` when collinear segments ``ab`` and ``cd`` overlap positively."""
-    axis = 0 if abs(a[0] - b[0]) >= abs(a[1] - b[1]) else 1
-    lo = max(min(a[axis], b[axis]), min(c[axis], d[axis]))
-    hi = min(max(a[axis], b[axis]), max(c[axis], d[axis]))
-    return (hi - lo) > _SEGMENT_EPS
-
-
-def _segments_cross_or_overlap(a: Point2D, b: Point2D, c: Point2D, d: Point2D) -> bool:
-    """Return ``True`` when segments ``ab`` and ``cd`` properly cross or overlap."""
-    if (
-        max(a[0], b[0]) < min(c[0], d[0])
-        or max(c[0], d[0]) < min(a[0], b[0])
-        or max(a[1], b[1]) < min(c[1], d[1])
-        or max(c[1], d[1]) < min(a[1], b[1])
-    ):
-        return False
-    d1 = _cross2d(c, d, a)
-    d2 = _cross2d(c, d, b)
-    d3 = _cross2d(a, b, c)
-    d4 = _cross2d(a, b, d)
-    if ((d1 > 0.0) != (d2 > 0.0)) and ((d3 > 0.0) != (d4 > 0.0)):
-        return True
-    if d1 == 0.0 and d2 == 0.0 and d3 == 0.0 and d4 == 0.0:
-        return _collinear_overlap_positive(a, b, c, d)
-    return False
 
 
 def _ring_bbox(ring: Ring2D) -> tuple[float, float, float, float]:
@@ -161,17 +195,22 @@ def _bboxes_disjoint(
 ) -> bool:
     """Return ``True`` when two axis-aligned bounding boxes do not touch."""
     return (
-        box_a[2] < box_b[0]
-        or box_b[2] < box_a[0]
-        or box_a[3] < box_b[1]
-        or box_b[3] < box_a[1]
+        box_a[2] + _SEGMENT_EPS < box_b[0]
+        or box_b[2] + _SEGMENT_EPS < box_a[0]
+        or box_a[3] + _SEGMENT_EPS < box_b[1]
+        or box_b[3] + _SEGMENT_EPS < box_a[1]
     )
 
 
-def _rings_cross_or_share_edge(ring_a: Ring2D, ring_b: Ring2D) -> bool:
-    """Detect any proper crossing or collinear edge overlap between two rings."""
+def _find_ring_pair_relation(
+    ring_a: Ring2D,
+    ring_b: Ring2D,
+    *,
+    forbidden: frozenset[SegmentRelation],
+) -> SegmentRelation | None:
+    """Return the first forbidden segment relation between ``ring_a`` and ``ring_b``."""
     if _bboxes_disjoint(_ring_bbox(ring_a), _ring_bbox(ring_b)):
-        return False
+        return None
     edges_a = sorted(
         (min(ring_a[i][0], ring_a[i + 1][0]), max(ring_a[i][0], ring_a[i + 1][0]), i)
         for i in range(len(ring_a) - 1)
@@ -182,33 +221,17 @@ def _rings_cross_or_share_edge(ring_a: Ring2D, ring_b: Ring2D) -> bool:
     )
     start_b = 0
     for min_xa, max_xa, idx_a in edges_a:
-        while start_b < len(edges_b) and edges_b[start_b][1] < min_xa:
+        while start_b < len(edges_b) and edges_b[start_b][1] + _SEGMENT_EPS < min_xa:
             start_b += 1
         a1, a2 = ring_a[idx_a], ring_a[idx_a + 1]
         for pos_b in range(start_b, len(edges_b)):
             min_xb, _, idx_b = edges_b[pos_b]
-            if min_xb > max_xa:
+            if min_xb > max_xa + _SEGMENT_EPS:
                 break
-            if _segments_cross_or_overlap(a1, a2, ring_b[idx_b], ring_b[idx_b + 1]):
-                return True
-    return False
-
-
-def _point_on_segment_eps(
-    px: float, py: float, ax: float, ay: float, bx: float, by: float
-) -> bool:
-    """Return ``True`` when ``(px, py)`` lies on segment ``ab`` within ``_SEGMENT_EPS``."""
-    if not (
-        min(ax, bx) - _SEGMENT_EPS <= px <= max(ax, bx) + _SEGMENT_EPS
-        and min(ay, by) - _SEGMENT_EPS <= py <= max(ay, by) + _SEGMENT_EPS
-    ):
-        return False
-    dx, dy = bx - ax, by - ay
-    len_sq = dx * dx + dy * dy
-    if len_sq == 0.0:
-        return math.hypot(px - ax, py - ay) <= _SEGMENT_EPS
-    cross = dx * (py - ay) - dy * (px - ax)
-    return (cross * cross) <= (_SEGMENT_EPS * _SEGMENT_EPS * len_sq)
+            rel = _classify_segment_relation(a1, a2, ring_b[idx_b], ring_b[idx_b + 1])
+            if rel in forbidden:
+                return rel
+    return None
 
 
 def _classify_point_in_ring(px: float, py: float, ring: Ring2D) -> int:
@@ -270,8 +293,59 @@ def _validate_ring(raw_ring: list[list[float]]) -> Ring2D:
     return ring
 
 
+def _validate_shapely_part(
+    exterior: Ring2D,
+    holes: tuple[Ring2D, ...],
+    *,
+    part_idx: int,
+    polygon_cls: Any,
+    explain_fn: Any,
+) -> Any:
+    """Validate one polygon part with Shapely/GEOS plus strict disjoint hole rules."""
+    ext_poly = polygon_cls(exterior)
+    if not ext_poly.is_valid:
+        raise ValueError(
+            f"Invalid exterior ring topology in part {part_idx}: {explain_fn(ext_poly)}"
+        )
+    hole_polys: list[Any] = []
+    for hole_idx, hole in enumerate(holes):
+        hole_poly = polygon_cls(hole)
+        if not hole_poly.is_valid:
+            raise ValueError(
+                f"Invalid hole {hole_idx} topology in part {part_idx}: "
+                f"{explain_fn(hole_poly)}"
+            )
+        if not ext_poly.contains(hole_poly) or ext_poly.boundary.intersects(
+            hole_poly.boundary
+        ):
+            raise ValueError(
+                f"Invalid polygon topology in part {part_idx}: "
+                f"hole {hole_idx} touches or is not strictly inside exterior ring."
+            )
+        hole_polys.append(hole_poly)
+
+    for idx_a in range(len(hole_polys)):
+        for idx_b in range(idx_a + 1, len(hole_polys)):
+            if hole_polys[idx_a].intersects(hole_polys[idx_b]):
+                raise ValueError(
+                    f"Invalid polygon topology in part {part_idx}: "
+                    f"holes {idx_a} and {idx_b} touch, overlap, or nest."
+                )
+
+    poly = polygon_cls(exterior, holes)
+    if not poly.is_valid:
+        raise ValueError(
+            f"Invalid polygon topology in part {part_idx}: {explain_fn(poly)}"
+        )
+    return poly
+
+
 def _validate_topology_shapely(parts: PolygonParts) -> bool:
     """Validate polygon parts using Shapely/GEOS when installed.
+
+    Enforces OGC validity plus strict interior disjointness for holes (no
+    hole-exterior or hole-hole boundary contact), while preserving OGC
+    point-touch validity between distinct MultiPolygon parts.
 
     Returns:
         ``True`` if Shapely performed validation, ``False`` if Shapely is absent.
@@ -282,31 +356,16 @@ def _validate_topology_shapely(parts: PolygonParts) -> bool:
     except ImportError:
         return False
 
-    polygons: list[Any] = []
-    for part_idx, (exterior, holes) in enumerate(parts):
-        ext_poly = Polygon(exterior)
-        if not ext_poly.is_valid:
-            reason = explain_validity(ext_poly)
-            raise ValueError(
-                f"Invalid exterior ring topology in part {part_idx}: {reason}"
-            )
-        for hole_idx, hole in enumerate(holes):
-            hole_poly = Polygon(hole)
-            if not hole_poly.is_valid:
-                reason = explain_validity(hole_poly)
-                raise ValueError(
-                    f"Invalid hole {hole_idx} topology in part {part_idx}: {reason}"
-                )
-            if not ext_poly.covers(hole_poly):
-                raise ValueError(
-                    f"Invalid polygon topology in part {part_idx}: "
-                    f"hole {hole_idx} is not contained within exterior ring."
-                )
-        poly = Polygon(exterior, holes)
-        if not poly.is_valid:
-            reason = explain_validity(poly)
-            raise ValueError(f"Invalid polygon topology in part {part_idx}: {reason}")
-        polygons.append(poly)
+    polygons = [
+        _validate_shapely_part(
+            exterior,
+            holes,
+            part_idx=part_idx,
+            polygon_cls=Polygon,
+            explain_fn=explain_validity,
+        )
+        for part_idx, (exterior, holes) in enumerate(parts)
+    ]
 
     geom = MultiPolygon(polygons)
     if geom.is_empty or not geom.is_valid:
@@ -318,31 +377,32 @@ def _validate_topology_shapely(parts: PolygonParts) -> bool:
 def _validate_hole_against_exterior(
     hole: Ring2D, exterior: Ring2D, *, part_idx: int, hole_idx: int
 ) -> None:
-    """Ensure a hole lies inside its exterior without crossing or sharing edges."""
-    if _rings_cross_or_share_edge(hole, exterior):
+    """Ensure a hole lies strictly inside its exterior with zero boundary contact."""
+    rel = _find_ring_pair_relation(hole, exterior, forbidden=_ANY_INTERSECTION)
+    if rel is not None:
         raise ValueError(
             f"Invalid polygon topology in part {part_idx}: "
-            f"hole {hole_idx} crosses or overlaps exterior ring."
+            f"hole {hole_idx} intersects exterior ring ({rel})."
         )
-    states = [
-        _classify_point_in_ring(px, py, exterior)
+    if any(
+        _classify_point_in_ring(px, py, exterior) != 2
         for px, py in _ring_sample_points(hole)
-    ]
-    if any(state == 0 for state in states) or not any(state == 2 for state in states):
+    ):
         raise ValueError(
             f"Invalid polygon topology in part {part_idx}: "
-            f"hole {hole_idx} is not contained within exterior ring."
+            f"hole {hole_idx} is not strictly contained within exterior ring."
         )
 
 
 def _validate_hole_pair(
     hole_a: Ring2D, hole_b: Ring2D, *, part_idx: int, idx_a: int, idx_b: int
 ) -> None:
-    """Ensure two holes in the same part neither overlap nor nest."""
-    if _rings_cross_or_share_edge(hole_a, hole_b):
+    """Ensure two holes in the same part are strictly disjoint (no touch or nesting)."""
+    rel = _find_ring_pair_relation(hole_a, hole_b, forbidden=_ANY_INTERSECTION)
+    if rel is not None:
         raise ValueError(
             f"Invalid polygon topology in part {part_idx}: "
-            f"holes {idx_a} and {idx_b} cross or overlap."
+            f"holes {idx_a} and {idx_b} intersect ({rel})."
         )
     a_in_b = any(
         _classify_point_in_ring(px, py, hole_b) == 2
@@ -366,16 +426,21 @@ def _validate_multipart_pair(
     idx_a: int,
     idx_b: int,
 ) -> None:
-    """Ensure two MultiPolygon parts neither cross, share edges, nor overlap interiors."""
+    """Ensure two MultiPolygon parts follow OGC rules (point touches allowed)."""
     ext_a, holes_a = part_a
     ext_b, holes_b = part_b
-    if _rings_cross_or_share_edge(ext_a, ext_b):
+    rel = _find_ring_pair_relation(ext_a, ext_b, forbidden=_CROSSING_OR_OVERLAP)
+    if rel is not None:
         raise ValueError(
             f"Invalid MultiPolygon topology: parts {idx_a} and {idx_b} "
-            "cross or share an edge."
+            f"cross or share an edge ({rel})."
         )
-    if any(_rings_cross_or_share_edge(ext_b, h) for h in holes_a) or any(
-        _rings_cross_or_share_edge(ext_a, h) for h in holes_b
+    if any(
+        _find_ring_pair_relation(ext_b, h, forbidden=_CROSSING_OR_OVERLAP) is not None
+        for h in holes_a
+    ) or any(
+        _find_ring_pair_relation(ext_a, h, forbidden=_CROSSING_OR_OVERLAP) is not None
+        for h in holes_b
     ):
         raise ValueError(
             f"Invalid MultiPolygon topology: parts {idx_a} and {idx_b} "

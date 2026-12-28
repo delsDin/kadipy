@@ -763,6 +763,202 @@ def test_boundary_generator_pure_python_and_shapely_topology_parity() -> None:
 
 
 @pytest.mark.unit
+@pytest.mark.requirement("FR-WE-02")
+def test_segment_relation_classifier_is_orientation_invariant() -> None:
+    """Segment relation classification is symmetric across all 8 endpoint/pair flips."""
+    import sys
+
+    scripts_dir = str(Path(__file__).resolve().parents[3] / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    gen = importlib.import_module("generate_benin_boundary")
+
+    cases: list[
+        tuple[
+            str,
+            tuple[float, float],
+            tuple[float, float],
+            tuple[float, float],
+            tuple[float, float],
+        ]
+    ] = [
+        ("proper_crossing", (0.0, 7.0), (4.0, 9.0), (0.0, 9.0), (4.0, 7.0)),
+        ("endpoint_touch", (0.0, 7.0), (2.0, 7.0), (2.0, 7.0), (2.0, 9.0)),
+        ("endpoint_touch", (0.0, 7.0), (2.0, 7.0), (2.0, 7.0), (4.0, 7.0)),
+        ("t_touch", (0.0, 7.0), (4.0, 7.0), (2.0, 7.0), (2.0, 8.0)),
+        ("collinear_overlap", (0.0, 7.0), (3.0, 7.0), (1.0, 7.0), (4.0, 7.0)),
+        ("collinear_overlap", (0.0, 7.0), (4.0, 7.0), (1.0, 7.0), (3.0, 7.0)),
+        ("none", (0.0, 7.0), (1.0, 7.0), (2.0, 7.0), (3.0, 7.0)),
+        ("none", (0.0, 7.0), (2.0, 7.0), (0.0, 8.0), (2.0, 8.0)),
+    ]
+
+    for expected, a, b, c, d in cases:
+        permutations = [
+            (a, b, c, d),
+            (b, a, c, d),
+            (a, b, d, c),
+            (b, a, d, c),
+            (c, d, a, b),
+            (d, c, a, b),
+            (c, d, b, a),
+            (d, c, b, a),
+        ]
+        for seg1_a, seg1_b, seg2_a, seg2_b in permutations:
+            assert (
+                gen._classify_segment_relation(seg1_a, seg1_b, seg2_a, seg2_b)
+                == expected
+            )
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-WE-02")
+def test_point_touch_rules_and_orientation_invariance_match_shapely() -> None:
+    """Hole point touches fail regardless of CW/CCW orientation; MultiPolygon point touch passes."""
+    import sys
+
+    scripts_dir = str(Path(__file__).resolve().parents[3] / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    gen = importlib.import_module("generate_benin_boundary")
+
+    def _make_fc(geometry: dict[str, object]) -> bytes:
+        return json.dumps(
+            {
+                "type": "FeatureCollection",
+                "crs": {
+                    "type": "name",
+                    "properties": {"name": "urn:ogc:def:crs:OGC:1.3:CRS84"},
+                },
+                "features": [
+                    {
+                        "type": "Feature",
+                        "properties": {
+                            "adm0_pcode": "BEN",
+                            "version": 1,
+                            "valid_from": "2023-06-01",
+                            "updated": "2026-12-18",
+                        },
+                        "geometry": geometry,
+                    }
+                ],
+            }
+        ).encode("utf-8")
+
+    def _reverse_geometry(geometry: dict[str, object]) -> dict[str, object]:
+        geom_type = geometry["type"]
+        coords = geometry["coordinates"]
+        if geom_type == "Polygon":
+            return {
+                "type": "Polygon",
+                "coordinates": [list(reversed(ring)) for ring in coords],  # type: ignore[union-attr]
+            }
+        return {
+            "type": "MultiPolygon",
+            "coordinates": [
+                [list(reversed(ring)) for ring in poly]  # type: ignore[union-attr]
+                for poly in coords  # type: ignore[union-attr]
+            ],
+        }
+
+    ext = [[0.0, 7.0], [4.0, 7.0], [4.0, 10.0], [0.0, 10.0], [0.0, 7.0]]
+
+    invalid_point_touch_geometries: list[tuple[str, dict[str, object]]] = [
+        (
+            "hole_touches_exterior_at_single_edge_point",
+            {
+                "type": "Polygon",
+                "coordinates": [
+                    ext,
+                    [[2.0, 7.0], [3.0, 8.0], [1.0, 8.0], [2.0, 7.0]],
+                ],
+            },
+        ),
+        (
+            "hole_touches_exterior_at_single_corner",
+            {
+                "type": "Polygon",
+                "coordinates": [
+                    ext,
+                    [[0.0, 7.0], [2.0, 7.5], [1.0, 8.5], [0.0, 7.0]],
+                ],
+            },
+        ),
+        (
+            "hole_touches_exterior_at_two_points_disconnecting_interior",
+            {
+                "type": "Polygon",
+                "coordinates": [
+                    ext,
+                    [[0.0, 8.0], [2.0, 9.0], [4.0, 8.0], [2.0, 7.5], [0.0, 8.0]],
+                ],
+            },
+        ),
+        (
+            "two_holes_touch_at_single_vertex",
+            {
+                "type": "Polygon",
+                "coordinates": [
+                    ext,
+                    [[0.5, 7.5], [2.0, 8.0], [1.0, 9.0], [0.5, 7.5]],
+                    [[2.0, 8.0], [3.5, 7.5], [3.0, 9.0], [2.0, 8.0]],
+                ],
+            },
+        ),
+        (
+            "two_holes_touch_at_single_t_junction",
+            {
+                "type": "Polygon",
+                "coordinates": [
+                    ext,
+                    [[0.5, 7.5], [2.0, 7.5], [2.0, 9.5], [0.5, 9.5], [0.5, 7.5]],
+                    [[2.0, 8.5], [3.5, 8.0], [3.5, 9.0], [2.0, 8.5]],
+                ],
+            },
+        ),
+    ]
+
+    for label, geom in invalid_point_touch_geometries:
+        for orientation, variant in (("ccw", geom), ("cw", _reverse_geometry(geom))):
+            payload = _make_fc(variant)
+            for use_shapely in (True, False):
+                with pytest.raises(ValueError, match="(?i)topology"):
+                    gen.render_boundary_module(payload, use_shapely=use_shapely)
+            assert label and orientation
+
+    valid_multipolygon_point_touches: list[tuple[str, dict[str, object]]] = [
+        (
+            "multipolygon_parts_touch_at_single_corner",
+            {
+                "type": "MultiPolygon",
+                "coordinates": [
+                    [[[0.0, 7.0], [2.0, 7.0], [2.0, 9.0], [0.0, 9.0], [0.0, 7.0]]],
+                    [[[2.0, 9.0], [4.0, 9.0], [4.0, 11.0], [2.0, 11.0], [2.0, 9.0]]],
+                ],
+            },
+        ),
+        (
+            "multipolygon_parts_touch_at_single_t_point",
+            {
+                "type": "MultiPolygon",
+                "coordinates": [
+                    [[[0.0, 7.0], [2.0, 7.0], [2.0, 9.0], [0.0, 9.0], [0.0, 7.0]]],
+                    [[[2.0, 8.0], [3.5, 7.5], [3.5, 8.5], [2.0, 8.0]]],
+                ],
+            },
+        ),
+    ]
+
+    for label, geom in valid_multipolygon_point_touches:
+        for orientation, variant in (("ccw", geom), ("cw", _reverse_geometry(geom))):
+            payload = _make_fc(variant)
+            out_shapely = gen.render_boundary_module(payload, use_shapely=True)
+            out_pure = gen.render_boundary_module(payload, use_shapely=False)
+            assert out_shapely == out_pure, (
+                f"Validator mismatch on {label} ({orientation})"
+            )
+
+
+@pytest.mark.unit
 @pytest.mark.requirement("CC-07")
 def test_weather_package_exports_and_unknown_attribute_behavior() -> None:
     """kadi.weather exports the T2 v2 symbols cleanly and rejects unknown attributes."""
