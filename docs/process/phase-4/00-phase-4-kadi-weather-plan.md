@@ -7,8 +7,8 @@
 | Phase | 4 - Agroclimatologie et météo |
 | Module principal | `kadi.weather` |
 | Environnement | `.kadi_venv` |
-| Statut | T0 fusionné (`7aed7d1`, `38acd47`) ; T1 et nomenclature publique fusionnés (`c75576b`, `ab50bf8`) ; T2 fusionné dans `refactor/v2.0.0` (Étape 0 : PR #354 `e201b04` ; Étapes 1 à 7 : PR #355 `34a5960`, CI `17/17` verte sur `442d65b`) ; prêt pour l'ouverture de T3 après formalisation de `DC-WE-05` (`DC-WE-03`, `DC-WE-04` et `DC-WE-05` toujours `not_opened` / `not_applied` avant T7, T8 et T3) ; validations externes d'experts maintenues en suivi ; `kadi.weather` conservé à `not_started` dans le registre de migration. |
-| Branche de travail proposée | Branches dédiées par lot à partir de T3 (précédent lot T2 fusionné via PR #355 `34a5960`) |
+| Statut | T0 fusionné (`7aed7d1`, `38acd47`) ; T1 et nomenclature publique fusionnés (`c75576b`, `ab50bf8`) ; T2 fusionné dans `refactor/v2.0.0` (PR #354 `e201b04`, PR #355 `34a5960`, PR #356 `9cdaba7`, CI `17/17` verte sur `442d65b`) ; T3 Étape 0 (`CR-0003`/`DC-WE-05`) approuvée et appliquée le `2026-12-28` sur `docs/phase4-t3-gate-dc-we-05` (`DC-WE-03` et `DC-WE-04` toujours `not_opened` / `not_applied` avant T7 et T8) ; validations externes d'experts maintenues en suivi ; `kadi.weather` conservé à `not_started` dans le registre de migration. |
+| Branche de travail proposée | `docs/phase4-t3-gate-dc-we-05` (Étape 0 T3), puis `feat/phase4-t3-open-meteo-series` après fusion |
 | Références | `REACTORISATION.md`, `EXIGENCE.md`, `USE-CASE.md`, `DEMARCHE-REFACTORISATION.md`, `CORE-CONTRACTS.md`, `docs/specifications/contracts/weather-contracts.md`, ADR-0001 à ADR-0010 et registre des décisions |
 
 > **Règle de démarrage :** la Phase 4 peut commencer par l'inventaire T0 et la préparation des décisions. Aucun lot de réécriture fonctionnelle dépendant de CHIRPS ou de l'architecture géospatiale ne doit commencer avant une décision explicite sur `D6`. Les autres décisions métier et scientifiques requises doivent être approuvées avant de figer les algorithmes concernés.
@@ -88,11 +88,11 @@ La Phase 4 doit satisfaire au minimum les objectifs suivants :
 
 `D6` est désormais arbitrée dans [ADR-0010](../../adr/ADR-0010-chirps-and-geo-optional-extra.md) (qui remplacera la politique transitoire d'`ADR-0009` lors du lot d'implémentation post-T1). L'état des cinq demandes de changement normatives (distinct des orientations scientifiques T1 et des consultations externes encore en attente) est le suivant :
 
-1. **`CR-0001` (`DC-WE-01`, polygone national ADM0 du Bénin) :** `approved` / `applied` dans `EXIGENCE.md`, `USE-CASE.md` et `traceability-matrix.csv` (`2026-12-27`, porte normative T2 levée après fusion).
-2. **`CR-0002` (`DC-WE-02`, régime `transitional` pour `centre`) :** `approved` / `applied` dans `EXIGENCE.md`, `USE-CASE.md` et `traceability-matrix.csv` (`2026-12-27`, porte normative T2/T5 levée après fusion).
+1. **`CR-0001` (`DC-WE-01`, polygone national ADM0 du Bénin) :** `implemented` (normatif PR #354 `e201b04`, code T2 PR #355 `34a5960`).
+2. **`CR-0002` (`DC-WE-02`, régime `transitional` pour `centre`) :** `approved` / `applied` (normatif PR #354 `e201b04`, `Location` T2 implémentée PR #355 `34a5960`, `season` T5 en attente).
 3. **`DC-WE-03` (7 classes SPI McKee/OMM, `FR-WE-62`) :** `not_opened` / `not_applied` (orientation T1 uniquement ; doit être formellement ouverte, approuvée et appliquée avant le démarrage de T7).
 4. **`DC-WE-04` (module de simulation isolé `kadi.weather.simulation`, `FR-WE-73`, `UC-8`) :** `not_opened` / `not_applied` (orientation T1 uniquement ; doit être formellement ouverte, approuvée et appliquée avant le démarrage de T8).
-5. **`DC-WE-05` (précipitations manquantes conservées à `NaN`, `FR-WE-21`) :** `not_opened` / `not_applied` (orientation T1 uniquement ; doit être formellement ouverte, approuvée et appliquée avant le démarrage de T3).
+5. **`CR-0003` (`DC-WE-05`, précipitations manquantes conservées à `NaN`, `FR-WE-21`) :** `approved` / `applied` dans `EXIGENCE.md` (`SHA-256 f0f660da...`) et `traceability-matrix.csv` (`2026-12-28`, porte normative T3 levée après fusion de la PR d'Étape 0).
 
 ### 3.2 Réserves antérieures à suivre sans les absorber dans cette phase
 

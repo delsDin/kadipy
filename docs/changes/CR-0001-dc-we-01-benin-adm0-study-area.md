@@ -1,6 +1,6 @@
 # CR-0001 (`DC-WE-01`) - Remplacer la boîte englobante provisoire du Bénin par le polygone national ADM0 UN SALB / HDX
 
-- **Statut :** Approved *(normatif appliqué dans `EXIGENCE.md`, `USE-CASE.md` et `traceability-matrix.csv` ; implémentation code prévue en T2)*
+- **Statut :** Implemented *(normatif appliqué PR #354 `e201b04` ; implémentation code T2 fusionnée PR #355 `34a5960`, CI `17/17` verte sur `442d65b`)*
 - **Date de création :** 2026-12-27
 - **Auteur :** Mainteneur (`@delsDin`) avec assistance agent de développement
 - **Décideur :** Mainteneur (`@delsDin`)
@@ -83,4 +83,4 @@
 - **Décision :** Approuvé
 - **Date :** 2026-12-27
 - **Conditions ou commentaires :** Orientation `DE-1-A` validée en T1 puis approuvée formellement le `2026-12-27` pour application normative avant démarrage du code T2. Le suivi géomaticien reste explicitement ouvert et optionnel ; l'alignement ultérieur de `kadi.processing.check_coordinates` (`FR-DA-22`) reste hors périmètre T2.
-- **PR / Commit d'implémentation :** Application normative sur branche `docs/phase4-t2-gates-dc-we-01-02` (implémentation code prévue en PR T2 `feat/phase4-t2-location-config`).
+- **PR / Commit d'implémentation :** Application normative PR #354 (`e201b04`) ; implémentation code T2 fusionnée dans `refactor/v2.0.0` via PR #355 (`34a5960afe84c2bef6c9ed0977601ed36a734c23`, tête `442d65b`).

@@ -208,7 +208,7 @@ Note : les noms de zones passent du français (`Sud`, `Centre`, `Nord`) à l'ang
 | ID | Exigence | Critère de vérification |
 |---|---|---|
 | FR-WE-20 | Le système doit produire une série journalière continue (une ligne par jour, sans trou de date) entre deux dates. | Test sur série avec jours manquants. |
-| FR-WE-21 | Le système doit combler les trous d'au plus 3 jours consécutifs par interpolation linéaire pour les températures, et par zéro pour les précipitations. Au-delà, les valeurs restent manquantes. | Test paramétré sur trous de 3 et 4 jours. |
+| FR-WE-21 | Le système doit combler les trous d'au plus 3 jours consécutifs par interpolation linéaire entre observations valides pour les températures (au-delà ou aux bords de série, les valeurs restent `NaN`), conserver les précipitations manquantes à `NaN` quelle que soit la durée de la lacune (sans jamais les remplacer par `0,0`) et comptabiliser ces jours dans `missing_precip_days` (`DC-WE-05`). | Test paramétré sur trous de températures de 1 à 3 jours, 4 jours et bords de série, et sur précipitations `NaN` vs `0,0 mm` avec vérification de `missing_precip_days`. |
 | FR-WE-22 | Le système doit lever `ValidationError` si une température est hors de [−5 ; 55] °C ou une précipitation négative. | Test paramétré. |
 | FR-WE-23 | La série fusionnée (CHIRPS et Open-Meteo) doit indiquer, pour chaque jour, la source retenue. | Test sur fusion mixte. |
 | FR-WE-24 | Le système doit calculer la température moyenne journalière `(min + max) / 2`. | Test arithmétique. |
