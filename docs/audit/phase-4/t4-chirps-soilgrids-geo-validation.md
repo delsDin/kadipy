@@ -5,7 +5,8 @@
 | Dépôt | `delsDin/kadipy` |
 | Branche cible | `refactor/v2.0.0` |
 | SHA d'entrée T4 | `50dd014` (PR #359 clôture T3 fusionnée après PR #358 `9a12bc4` et PR #357 `3606709`) |
-| Branche de travail T4 | `feat/phase4-t4-chirps-soilgrids-geo` |
+| Branche de travail T4 | `feat/phase4-t4-chirps-soilgrids-geo` (fusionnée via PR #360) |
+| PR et SHA de fusion | PR #360 fusionnée dans `refactor/v2.0.0` au commit `b4433b64a2c14741f12686fcb3c1e94f7d45f44c` (tête revue `52928aa9bbe10a55f9baaccf7a87a3b53181a36b`) |
 | Date | `2026-12-28` |
 | Environnement | `.kadi_venv` (Python `3.14.4`) + environnement vierge sans `geo` vérifié |
 | Statut registre `kadi.weather` | `not_started` (conservé conformément au plan Phase 4 ; T4 ne vaut pas validation globale de `kadi.weather`) |
@@ -62,9 +63,19 @@
 
 ---
 
-## 4. Réserves et étapes suivantes maintenues ouvertes
+## 4. Résultats CI GitHub Actions et fusion PR #360 (`52928aa9bbe10a55f9baaccf7a87a3b53181a36b`)
 
-- **CI multi-version et revue PR :** la validation CI GitHub (`Python 3.12`/`3.13`/`3.14`, `tests-no-geo`, `quality-gate` incluant `Mypy targeted` sur `providers.py`, et le job non bloquant `Tests d'intégration (réseau réel)`) reste à observer après ouverture de la PR T4.
+- **PR #360 fusionnée dans `refactor/v2.0.0` :** `b4433b64a2c14741f12686fcb3c1e94f7d45f44c` (`2` commits : `12bc9d7` implémentation T4 + `52928aa` validation stricte des CRS CHIRPS et transformation via `rasterio.warp.transform`).
+- **Tests (`run 52368781714`) :** `Python 3.12` (`success`), `Python 3.13` (`success`), `Python 3.14` (`success`), `Base install without geo extra (Python 3.12)` (`success`), `Excel optional extra (.xls, Python 3.12)` (`success`), `Offline integration (UC-1, UC-7, UC-10, Python 3.12)` (`success`).
+- **Quality (`run 52368781747`) :** `quality-gate` (`Detect quality scope`, `Ruff targeted`, `Mypy targeted`, `Tests targeted`, `Import contracts`) (`success`), `Global quality advisory (kadi/)` (`success`).
+- **Sécurité :** `Gitleaks secret scan` (`run 52368781622`, `success`), `CodeQL`, `Analyze (python)` et `Analyze (actions)` (`run 52368770226`, `success`).
+- **Intégration réseau réel (rapportée séparément, non bloquante `continue-on-error: true`) :** `Tests d'intégration (réseau réel)` (`run 52368781714`, `job 161980274221`) terminé (`success`) ; conformément à la politique CI, ce job non bloquant reste toujours évalué séparément des suites déterministes hors ligne.
+
+---
+
+## 5. Réserves et étapes suivantes maintenues ouvertes
+
+- **Clôture T4 effectuée :** PR #360 fusionnée (`b4433b6`) avec `17/17` contrôles CI bloquants verts sur `52928aa`.
 - **Lot T5 non démarré :** phénologie (`season.py` : Sivakumar / Walter-Anyadike / cessation) et degrés-jours (`growth.py`).
 - **Lot T6 non démarré :** `soil_parameters()` et hydrologie (`FR-WE-53` reste partiel côté table hydrologique jusqu'à T6).
 - **Réserves antérieures inchangées :** `G4 / DE-3`, `QU-5`, `SPEC-006`, `D7`.
