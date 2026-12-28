@@ -240,8 +240,10 @@ module = [
     "kadi.processing.*",
     "kadi.weather",
     "kadi.weather._benin_boundary",
+    "kadi.weather.growth",
     "kadi.weather.location",
     "kadi.weather.providers",
+    "kadi.weather.season",
     "kadi.weather.series",
 ]
 strict = true

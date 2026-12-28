@@ -7,8 +7,8 @@
 | Phase | 4 - Agroclimatologie et météo |
 | Module principal | `kadi.weather` |
 | Environnement | `.kadi_venv` |
-| Statut | T0 fusionné (`7aed7d1`, `38acd47`) ; T1 et nomenclature publique fusionnés (`c75576b`, `ab50bf8`) ; T2 fusionné dans `refactor/v2.0.0` (PR #354 `e201b04`, PR #355 `34a5960`, PR #356 `9cdaba7`, CI `17/17` verte sur `442d65b`) ; T3 fusionné dans `refactor/v2.0.0` (PR #357 `3606709`, PR #358 `9a12bc4`, PR #359 `50dd014`, CI `17/17` verte sur `502ecd8`) ; T4 fusionné dans `refactor/v2.0.0` le `2026-12-28` (PR #360 `b4433b6`, tête revue `52928aa`, `17/17` contrôles CI bloquants verts sur Python `3.12`/`3.13`/`3.14` + `tests-no-geo`, job réseau non bloquant terminé séparément) ; T5 (`season`/`growth`) non démarré ; `DC-WE-03` et `DC-WE-04` toujours `not_opened` / `not_applied` avant T7 et T8 ; validations externes d'experts maintenues en suivi ; `kadi.weather` conservé à `not_started` dans le registre de migration. |
-| Branche de travail proposée | `docs/phase4-t4-closure-sync` (synchronisation de clôture T4 après fusion PR #360 `b4433b6` ; prochaine étape : T5 `season`/`growth`) |
+| Statut | T0 fusionné (`7aed7d1`, `38acd47`) ; T1 et nomenclature publique fusionnés (`c75576b`, `ab50bf8`) ; T2 fusionné dans `refactor/v2.0.0` (PR #354 `e201b04`, PR #355 `34a5960`, PR #356 `9cdaba7`, CI `17/17` verte sur `442d65b`) ; T3 fusionné dans `refactor/v2.0.0` (PR #357 `3606709`, PR #358 `9a12bc4`, PR #359 `50dd014`, CI `17/17` verte sur `502ecd8`) ; T4 fusionné dans `refactor/v2.0.0` (PR #360 `b4433b6`, PR #361 `be847c3`, `17/17` contrôles CI bloquants verts sur `52928aa`) ; T5 (`season`/`growth`) implémenté et vérifié localement le `2026-12-28` sur `feat/phase4-t5-season-growth` (arbitrages `1A`/`2A`/`3A`/`3B`/`4`, PR et CI multi-version en attente ; façade `Weather` différée à T8) ; T6 non démarré ; `DC-WE-03` et `DC-WE-04` toujours `not_opened` / `not_applied` avant T7 et T8 ; validations externes d'experts maintenues en suivi ; `kadi.weather` conservé à `not_started` dans le registre de migration. |
+| Branche de travail proposée | `feat/phase4-t5-season-growth` (T5 en cours de validation locale avant PR ; PR #360 `b4433b6` et PR #361 `be847c3` fusionnées) |
 | Références | `REACTORISATION.md`, `EXIGENCE.md`, `USE-CASE.md`, `DEMARCHE-REFACTORISATION.md`, `CORE-CONTRACTS.md`, `docs/specifications/contracts/weather-contracts.md`, ADR-0001 à ADR-0010 et registre des décisions |
 
 > **Règle de démarrage :** la Phase 4 peut commencer par l'inventaire T0 et la préparation des décisions. Aucun lot de réécriture fonctionnelle dépendant de CHIRPS ou de l'architecture géospatiale ne doit commencer avant une décision explicite sur `D6`. Les autres décisions métier et scientifiques requises doivent être approuvées avant de figer les algorithmes concernés.
@@ -247,19 +247,21 @@ Exigences principales : `FR-WE-12`, `FR-WE-13`, `FR-WE-14`, `FR-WE-16`, `FR-WE-2
 
 ### T5 - Phénologie et degrés-jours de croissance
 
-**Objectif :** transformer les séries météorologiques en indicateurs de saison et de croissance (après avis agronome sur les paramètres `PARAM-WE-02`).
+**Objectif :** transformer les séries météorologiques en indicateurs de saison et de croissance (modules purs `kadi.weather.season` et `kadi.weather.growth`, suivi agronome `PARAM-WE-02` maintenu ouvert).
 
-- [ ] Implémenter l'algorithme Sivakumar (1988) pour le régime `unimodal` selon le contrat approuvé.
-- [ ] Implémenter Walter-Anyadike cumulatif progressif pour les régimes `bimodal` et `transitional` (retournant `(S1, S2)`, `onset_2=None` autorisé).
-- [ ] Implémenter la cessation à rebours (`>= 20 mm`) et garantir qu'elle n'est jamais antérieure à l'onset de la même saison (`duration_days` calculé dans tous les régimes).
-- [ ] Signaler `reliable=False` lorsque la climatologie dispose de moins de 30 ans de données, sans empêcher le calcul exploratoire.
-- [ ] Implémenter les GDD journaliers (`FR-WE-40` sans plafond par défaut + `t_upper: float | None = None`) avec `Tbase` et paramètres propres à chaque culture.
-- [ ] Documenter la provenance, l'unité et la version de chaque paramètre cultural (sans créer de table bloquée par `G4 / DE-3`).
-- [ ] Retourner le cumul, le pourcentage du cycle et le stade, avec plafonnement à 100 %.
-- [ ] Distinguer données de température absentes (`DataError`) et température sous le seuil de base (`0,0`).
-- [ ] Supprimer les alias et paramètres dépréciés v1.x non retenus dans l'API v2.
+- [x] Implémenter l'algorithme Sivakumar (1988) pour le régime `unimodal` selon le contrat approuvé (`kadi/weather/season.py`).
+- [x] Implémenter Walter-Anyadike cumulatif progressif pour les régimes `bimodal` et `transitional` (retournant `(S1, S2)`, `onset_2=None` autorisé et protégé sur saison sèche `< 50,8 mm`).
+- [x] Implémenter la cessation à rebours (`>= 20 mm`) et garantir qu'elle n'est jamais antérieure à l'onset de la même saison (`duration_days_1`/`duration_days_2` calculés dans tous les régimes).
+- [x] Signaler `reliable=False` lorsque la climatologie dispose de moins de 30 années calendaires complètes sans `NaN`, sans empêcher le calcul exploratoire.
+- [x] Implémenter les GDD journaliers (`FR-WE-40` sans plafond par défaut + `t_upper: float | None = None` avant moyenne) avec `Tbase` et paramètres propres à chaque culture (`kadi/weather/growth.py`).
+- [x] Documenter la provenance, l'unité et le statut provisoire de chaque paramètre cultural (`CROP_PARAMS` + `docs/audit/phase-4/t5-scientific-parameters-register.md`, sans créer de table bloquée par `G4 / DE-3`).
+- [x] Retourner le cumul, le pourcentage du cycle et le stade, avec plafonnement à 100 %.
+- [x] Distinguer données de température absentes (`DataError`) et température sous le seuil de base (`0,0`).
+- [x] Supprimer les alias et paramètres dépréciés v1.x non retenus dans l'API v2 (zéro alias `"manioc"` dans `CROP_PARAMS` ; retrait de `Phenology` historique coordonné avec la bascule homogène de `Weather` en T8, arbitrage `1A`).
 
 Exigences principales : `FR-WE-30` à `FR-WE-36` et `FR-WE-40` à `FR-WE-44`.
+
+**Sortie T5 (en attente de PR et CI multi-version) :** implémenté et vérifié localement sur `feat/phase4-t5-season-growth` (`docs/audit/phase-4/t5-season-growth-validation.md`, `season.py` `98 %` et `growth.py` `99 %` lignes/branches, oracle gelé UC-2 exact `2004.35` / `1906.30`, `pytest tests/` `1 357 passed, 1 skipped, 6 deselected`, doctests `11 passed`, venv vierge sans `geo` `230 passed, 10 skipped`) ; T6 (`water`) non démarré, façade `Weather` différée à T8 (`1A`), et `kadi.weather` maintenu à `not_started` dans le registre de migration.
 
 ### T6 - Hydrologie et bilan hydrique
 
