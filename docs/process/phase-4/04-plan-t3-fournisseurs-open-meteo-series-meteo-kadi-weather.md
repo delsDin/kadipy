@@ -9,7 +9,7 @@
 | Module principal | `kadi.weather` |
 | Environnement | `.kadi_venv` |
 | Prérequis | T0, T1 et T2 fusionnés ; `DC-WE-05` formellement ouverte, approuvée et appliquée avant toute implémentation fonctionnelle |
-| Statut | Étape 0 (`CR-0003` / `DC-WE-05`) approuvée et appliquée localement le `2026-12-28` sur `docs/phase4-t3-gate-dc-we-05` (PR documentaire à fusionner avant l'implémentation Étapes 1 à 9) |
+| Statut | Étape 0 (`CR-0003` / `DC-WE-05`) fusionnée (PR #357 `3606709`) ; Étapes 1 à 8 implémentées et vérifiées localement le `2026-12-28` sur `feat/phase4-t3-open-meteo-series` (Étape 9 CI multi-version et fusion PR en attente) |
 | Livrable principal | `docs/process/phase-4/04-plan-t3-fournisseurs-open-meteo-series-meteo-kadi-weather.md` |
 | Références | Plan Phase 4, plans T1/T2, `weather-contracts.md`, `EXIGENCE.md`, matrice de traçabilité, `ADR-0010` |
 
@@ -35,7 +35,7 @@ T3 ne réalise pas les algorithmes de phénologie, croissance, hydrologie ou sé
 
 L'orientation scientifique T1 prévoyait l'Option B pour `FR-WE-21` : interpoler les températures minimales et maximales uniquement pour les lacunes consécutives de 1 à 3 jours entre deux observations valides, conserver les précipitations manquantes à `NaN` quelle que soit la longueur de la lacune, et compter ces jours dans `WeatherSeries.missing_precip_days`.
 
-Avant `CR-0003`, `docs/specifications/EXIGENCE.md` indiquait que les lacunes de précipitations de 1 à 3 jours étaient comblées par zéro. Ce conflit normatif a été formellement résolu le `2026-12-28` par l'ouverture, l'approbation du mainteneur et l'application de `CR-0003` (`DC-WE-05`) dans `EXIGENCE.md` (`SHA-256 f0f660da...`), `weather-contracts.md` et les matrices de traçabilité (PR #357, à fusionner avant tout code T3).
+Avant `CR-0003`, `docs/specifications/EXIGENCE.md` indiquait que les lacunes de précipitations de 1 à 3 jours étaient comblées par zéro. Ce conflit normatif a été formellement résolu le `2026-12-28` par l'ouverture, l'approbation du mainteneur, l'application de `CR-0003` (`DC-WE-05`) dans `EXIGENCE.md` (`SHA-256 f0f660da...`), `weather-contracts.md` et les matrices de traçabilité, et la fusion de la PR #357 (`3606709b0bef99627e45a6ad522e8fdc905889d1`).
 
 ### 2.2 Conditions bloquantes
 
@@ -45,7 +45,7 @@ Avant `CR-0003`, `docs/specifications/EXIGENCE.md` indiquait que les lacunes de 
 - [x] Décrire les impacts sur `build_daily_series`, `validate_weather_series`, `WeatherSeries`, les futurs algorithmes (T5/T6/T7) et les tests.
 - [x] Obtenir l'approbation formelle du mainteneur (`2026-12-28`, `CR-0003` §7 et `docs/changes/README.md`).
 - [x] Appliquer la décision dans `EXIGENCE.md` (`SHA-256 f0f660da...`), `weather-contracts.md`, le registre des décisions et les matrices de traçabilité (`USE-CASE.md` vérifié inchangé).
-- [x] Vérifier la cohérence de tous les documents normatifs et archiver la preuve d'approbation (`CR-0003` ; fusion de la PR d'Étape 0 requise avant démarrage du code).
+- [x] Vérifier la cohérence de tous les documents normatifs et archiver la preuve d'approbation (`CR-0003` fusionnée dans `refactor/v2.0.0` via PR #357 `3606709`).
 
 **Point d'arrêt :** tant que `DC-WE-05` n'est pas `approved` et `applied`, aucune implémentation de `series.py` ou de l'adaptation fournisseur qui construit les séries ne commence. L'orientation T1 ne remplace pas cette porte formelle.
 
@@ -244,7 +244,7 @@ Lever `ValidationError` avec la colonne ou l'argument fautif pour les températu
 | `precip_mm` | toute longueur | conserver `NaN`, jamais `0.0` |
 | `precip_prob_pct` | toute longueur | conserver `NaN`, aucune imputation implicite |
 
-`filled_temp_gap_days` compte les valeurs de température effectivement interpolées selon une convention documentée. `missing_precip_days` compte les jours du calendrier final où `precip_mm` est manquant. Une mesure `0.0 mm` reste valide et ne doit jamais être confondue avec une absence de mesure.
+`filled_temp_gap_days` compte le nombre de **jours calendaires distincts** sur lesquels au moins une des deux températures (`temp_min_c` ou `temp_max_c`) a été interpolée (convention 2A approuvée le `2026-12-28`, `0 <= filled_temp_gap_days <= len(df)`). `missing_precip_days` compte les jours du calendrier final où `precip_mm` est manquant. Une mesure `0.0 mm` reste valide et ne doit jamais être confondue avec une absence de mesure.
 
 ### 7.5 Température moyenne
 
@@ -327,113 +327,113 @@ Aucun fallback vers CHIRPS, zéro, valeur par défaut ou série synthétique lor
 - [x] Vérifier la cohérence de `FR-WE-21` dans `EXIGENCE.md`, `USE-CASE.md` (inchangé), `weather-contracts.md` et les matrices.
 - [x] Confirmer que D6-C et ADR-0010 restent applicables.
 - [x] Rappeler `G4 / DE-3`, `QU-5`, `SPEC-006`, `D7`, consultations externes, `DC-WE-03` et `DC-WE-04`.
-- [x] Archiver les preuves avant le premier changement fonctionnel (`docs/changes/CR-0003-dc-we-05-missing-precipitation-nan.md` ; fusion PR d'Étape 0 avant code).
+- [x] Archiver les preuves avant le premier changement fonctionnel (`docs/changes/CR-0003-dc-we-05-missing-precipitation-nan.md`, PR #357 `3606709` fusionnée).
 
 **Point d'arrêt :** si `DC-WE-05` n'est pas appliquée, arrêter avant toute implémentation de `series.py` ou de construction des séries.
 
 ### Étape 1 - Baseline et inventaire
 
-- [ ] Activer `.kadi_venv` et relever versions Python/dépendances.
-- [ ] Exécuter les tests fournisseurs et séries existants.
-- [ ] Exécuter `tests/weather/` sans suppression ni déplacement massif.
-- [ ] Relever passed, failed, skipped, deselected, warnings et durée.
-- [ ] Exécuter Ruff, format check, mypy strict ciblé, import-linter et couverture.
-- [ ] Examiner `HttpClient`, `CacheStore`, `Settings`, `ProvenanceEntry` et erreurs v2.
-- [ ] Inventorier les oracles déjà gelés dans `tests/reference/`.
-- [ ] Identifier les tests à conserver, migrer, remplacer ou déclarer obsolètes.
-- [ ] Produire une baseline T3 distincte des chiffres T0/T2.
+- [x] Activer `.kadi_venv` et relever versions Python/dépendances (`Python 3.14.4`, `pandas 3.1.2`, `numpy 2.5.5`, `requests 2.34.2`, `pytest 9.2.0`, `hypothesis 6.177.1`).
+- [x] Exécuter les tests fournisseurs et séries existants (`test_data.py` + `test_session.py` : `16 passed, 7 warnings`).
+- [x] Exécuter `tests/weather/` sans suppression ni déplacement massif (`122 passed, 36 warnings`).
+- [x] Relever passed, failed, skipped, deselected, warnings et durée (suite complète `1 209 passed, 1 skipped, 4 deselected`).
+- [x] Exécuter Ruff, format check, mypy strict ciblé, import-linter et couverture.
+- [x] Examiner `HttpClient`, `CacheStore`, `Settings`, `ProvenanceEntry` et erreurs v2.
+- [x] Inventorier les oracles déjà gelés dans `tests/reference/` (3 JSON Open-Meteo bruts).
+- [x] Identifier les tests à conserver, migrer, remplacer ou déclarer obsolètes.
+- [x] Produire une baseline T3 distincte des chiffres T0/T2 (`docs/audit/phase-4/t3-open-meteo-series-validation.md`).
 
 **Sortie :** baseline reproductible et inventaire des écarts.
 
 ### Étape 2 - Protocoles fournisseurs
 
-- [ ] Relire les signatures `WeatherProvider` et `ForecastProvider`.
-- [ ] Vérifier l'importabilité de `Location`, `WeatherSeries` et `ProvenanceEntry` sans effet de bord.
-- [ ] Définir les dépendances injectées et leur cycle de vie.
-- [ ] Ne pas imposer l'implémentation CHIRPS en T3.
-- [ ] Ajouter des tests de conformité d'un faux fournisseur.
+- [x] Relire les signatures `WeatherProvider` et `ForecastProvider` (`kadi/weather/providers.py`).
+- [x] Vérifier l'importabilité de `Location`, `WeatherSeries` et `ProvenanceEntry` sans effet de bord.
+- [x] Définir les dépendances injectées et leur cycle de vie (`close()`, `__enter__`/`__exit__`).
+- [x] Ne pas imposer l'implémentation CHIRPS en T3.
+- [x] Ajouter des tests de conformité d'un faux fournisseur (`tests/unit/weather/test_providers.py`).
 
 **Sortie :** protocoles stables, indépendants du réseau.
 
 ### Étape 3 - Client Open-Meteo
 
-- [ ] Implémenter Forecast et Archive.
-- [ ] Construire les paramètres de requête de manière déterministe.
-- [ ] Utiliser exclusivement `kadi._http.HttpClient`.
-- [ ] Centraliser validation des dates, coordonnées et horizons.
-- [ ] Demander les variables quotidiennes contractuelles.
-- [ ] Valider le JSON avant de construire un DataFrame.
-- [ ] Convertir les champs vers les unités canoniques.
-- [ ] Normaliser les dates selon le calendrier du Bénin.
-- [ ] Construire la provenance UTC.
-- [ ] Normaliser les erreurs de transport et réponses invalides.
-- [ ] Tester les réponses de référence et les réponses malformées.
+- [x] Implémenter Forecast et Archive (`OpenMeteoProvider`).
+- [x] Construire les paramètres de requête de manière déterministe.
+- [x] Utiliser exclusivement `kadi._http.HttpClient`.
+- [x] Centraliser validation des dates, coordonnées et horizons (`1..16`, `ValidationError(argument="days")`).
+- [x] Demander les variables quotidiennes contractuelles (plus `include_penman_vars: bool = False` optionnel avec conversion FAO-56 Eq. 47, décision 3B).
+- [x] Valider le JSON avant de construire un DataFrame (`SourceUnavailableError(source="open-meteo")`).
+- [x] Convertir les champs vers les unités canoniques.
+- [x] Normaliser les dates selon le calendrier du Bénin (`Africa/Porto-Novo`).
+- [x] Construire la provenance UTC (`ProvenanceEntry(source="open-meteo", simulated=False, fetched_at_utc=...)`, décision 3A).
+- [x] Normaliser les erreurs de transport et réponses invalides.
+- [x] Tester les réponses de référence et les réponses malformées.
 
 **Sortie :** `OpenMeteoProvider` opérationnel avec transport injectable.
 
 ### Étape 4 - Cache
 
-- [ ] Utiliser `CacheStore` et ses contrats existants.
-- [ ] Définir des clés distinctes Forecast / Archive.
-- [ ] Appliquer TTL par défaut et surchargeables.
-- [ ] Injecter une horloge déterministe.
-- [ ] Tester cache froid, chaud et expiration.
-- [ ] Vérifier qu'une erreur réseau ne crée pas de cache de succès.
-- [ ] Vérifier l'isolation des localités, périodes, horizons et variables.
-- [ ] Vérifier l'absence de `pickle` et de cache `_legacy`.
+- [x] Utiliser `CacheStore` et ses contrats existants.
+- [x] Définir des clés distinctes Forecast / Archive (`weather.open_meteo.forecast` / `weather.open_meteo.history`).
+- [x] Appliquer TTL par défaut (`86 400 s` / `31 536 000 s`) et surchargeables.
+- [x] Injecter une horloge déterministe.
+- [x] Tester cache froid, chaud et expiration.
+- [x] Vérifier qu'une erreur réseau ne crée pas de cache de succès.
+- [x] Vérifier l'isolation des localités, périodes, horizons et variables.
+- [x] Vérifier l'absence de `pickle` et de cache `_legacy`.
 
 **Sortie :** cache vérifiable sans réseau réel et conforme à ADR-0008.
 
 ### Étape 5 - `WeatherSeries` et validation
 
-- [ ] Implémenter le résultat immuable avec `InitVar` et stockage privé.
-- [ ] Garantir les copies défensives à la construction et à la lecture.
-- [ ] Implémenter `validate_weather_series`.
-- [ ] Valider types, index, doublons, unités et domaines physiques.
-- [ ] Préserver les valeurs manquantes légitimes.
-- [ ] Vérifier la non-mutation des entrées.
-- [ ] Tester l'égalité de résultats tabulaires équivalents.
+- [x] Implémenter le résultat immuable avec `InitVar` et stockage privé (`kadi/weather/series.py`).
+- [x] Garantir les copies défensives à la construction et à la lecture (`.to_dataframe()`, sans `.data` public).
+- [x] Implémenter `validate_weather_series`.
+- [x] Valider types, index, doublons, unités et domaines physiques (`FR-WE-22`).
+- [x] Préserver les valeurs manquantes légitimes.
+- [x] Vérifier la non-mutation des entrées.
+- [x] Tester l'égalité de résultats tabulaires équivalents.
 
 **Sortie :** modèle de série immuable et validateur indépendant du fournisseur.
 
 ### Étape 6 - Construction journalière
 
-- [ ] Implémenter `build_daily_series` selon la signature contractuelle.
-- [ ] Normaliser `start` et `end` et vérifier leur ordre.
-- [ ] Construire le calendrier quotidien complet, bornes incluses.
-- [ ] Réindexer sans inventer de mesures.
-- [ ] Interpoler uniquement les lacunes de température de 1 à 3 jours entre deux observations valides.
-- [ ] Laisser les lacunes de température de 4 jours ou plus et les lacunes de bord à `NaN`.
-- [ ] Conserver toutes les précipitations manquantes à `NaN` après application de `DC-WE-05`.
-- [ ] Calculer `temp_mean_c` après interpolation.
-- [ ] Calculer et vérifier les compteurs de lacunes.
-- [ ] Associer source et provenance.
-- [ ] Ajouter des tests de propriétés sur continuité, compteurs et non-imputation.
+- [x] Implémenter `build_daily_series` selon la signature contractuelle alignée (décision 1A : `location: Location` et `unpublished_dates: tuple[date, ...] = ()`) et le contrat pur `merge_precipitation_series` (décision 4a).
+- [x] Normaliser `start` et `end` et vérifier leur ordre.
+- [x] Construire le calendrier quotidien complet, bornes incluses (années bissextiles natives).
+- [x] Réindexer sans inventer de mesures.
+- [x] Interpoler uniquement les lacunes de température de 1 à 3 jours entre deux observations valides.
+- [x] Laisser les lacunes de température de 4 jours ou plus et les lacunes de bord à `NaN`.
+- [x] Conserver toutes les précipitations manquantes à `NaN` après application de `DC-WE-05`.
+- [x] Calculer `temp_mean_c` après interpolation.
+- [x] Calculer et vérifier les compteurs de lacunes (`filled_temp_gap_days` en jours calendaires distincts 2A, `missing_precip_days`).
+- [x] Associer source et provenance.
+- [x] Ajouter des tests de propriétés sur continuité, compteurs et non-imputation (`tests/property/weather/`).
 
 **Sortie :** séries quotidiennes déterministes et explicites sur les valeurs manquantes.
 
 ### Étape 7 - Intégration limitée
 
-- [ ] Faire retourner `WeatherSeries` par le fournisseur selon les protocoles.
-- [ ] Vérifier dates, source, provenance et compteurs.
-- [ ] Vérifier que le fournisseur ne contient aucune logique scientifique.
-- [ ] Vérifier que `Weather(...)` reste sans I/O.
-- [ ] Vérifier que le réseau n'est sollicité qu'à l'appel opérationnel.
-- [ ] Tester faux `HttpClient`, faux cache et horloge injectée.
-- [ ] Limiter les modifications de `session.py` au strict nécessaire.
+- [x] Faire retourner `WeatherSeries` par le fournisseur selon les protocoles.
+- [x] Vérifier dates, source, provenance et compteurs.
+- [x] Vérifier que le fournisseur ne contient aucune logique scientifique.
+- [x] Vérifier que `Weather(...)` reste sans I/O (`FR-WE-70`).
+- [x] Vérifier que le réseau n'est sollicité qu'à l'appel opérationnel.
+- [x] Tester faux `HttpClient`, faux cache et horloge injectée (`tests/integration/weather/test_open_meteo_transport.py`, décision 4c).
+- [x] Limiter les modifications de `session.py` au strict nécessaire (résolveurs paresseux sans I/O, décision 4b).
 
 **Sortie :** chaîne Open-Meteo testable avec dépendances simulées.
 
 ### Étape 8 - Documentation et traçabilité
 
-- [ ] Documenter endpoints, variables, unités, limites et conditions d'utilisation.
-- [ ] Documenter la signification de `precip_prob_pct`.
-- [ ] Documenter la politique des lacunes issue de `DC-WE-05`.
-- [ ] Documenter TTL, clés de cache et provenance.
-- [ ] Mettre à jour `weather-requirements-tests-matrix.csv` avec les tests exacts.
-- [ ] Distinguer implémenté, partiel, bloqué et non applicable.
-- [ ] Mettre à jour les plans T3 et Phase 4 sans marquer T4 terminé.
-- [ ] Conserver les réserves et consultations externes ouvertes.
+- [x] Documenter endpoints, variables, unités, limites et conditions d'utilisation (`weather-contracts.md`, docstrings Google `providers.py`/`series.py`, `t3-open-meteo-series-validation.md`).
+- [x] Documenter la signification de `precip_prob_pct`.
+- [x] Documenter la politique des lacunes issue de `DC-WE-05`.
+- [x] Documenter TTL, clés de cache et provenance.
+- [x] Mettre à jour `weather-requirements-tests-matrix.csv` et `traceability-matrix.csv` avec les tests exacts.
+- [x] Distinguer implémenté, partiel, bloqué et non applicable (`FR-WE-23` maintenu partiel jusqu'à T4).
+- [x] Mettre à jour les plans T3 et Phase 4 sans marquer T4 terminé.
+- [x] Conserver les réserves et consultations externes ouvertes.
 
 **Sortie :** documentation synchronisée et traçabilité démontrable.
 
@@ -469,9 +469,12 @@ tests/
 │       ├── test_series_properties.py
 │       └── test_gap_filling_properties.py
 ├── security/
-│   └── test_weather_io.py
-└── integrations/
-    └── test_open_meteo_transport.py
+│   └── weather/
+│       ├── test_weather_initialization.py
+│       └── test_weather_io.py
+└── integration/
+    └── weather/
+        └── test_open_meteo_transport.py  # hors ligne bloquant (sans marqueur integration)
 ```
 
 Chemins indicatifs à confronter à l'arborescence réelle. Ne pas créer de doublons. Conserver `tests/weather/` tant que chaque test historique n'a pas été migré, remplacé ou déclaré obsolète avec justification. T3 ne justifie pas la suppression du répertoire complet.
@@ -530,27 +533,27 @@ Ne pas marquer `FR-WE-23` entièrement terminée tant que la fusion réelle CHIR
 
 ## 15. Critères d'acceptation
 
-- [x] `DC-WE-05` (`CR-0003`) est formellement `approved` et `applied` (`2026-12-28`, fusion PR Étape 0 requise avant démarrage du code T3).
-- [ ] `OpenMeteoProvider` implémente les protocoles contractuels.
-- [ ] Tous les appels HTTP passent par `kadi._http`.
-- [ ] Forecast et Archive sont couverts par des tests simulés.
-- [ ] Horizon strict de 1 à 16 jours.
-- [ ] Réponses invalides rejetées selon le contrat.
-- [ ] Colonnes et unités canoniques respectées.
-- [ ] Dates conformes aux conventions du contrat.
-- [ ] Séries continues sur bornes inclusives.
-- [ ] Températures interpolées uniquement dans les cas autorisés.
-- [ ] Précipitations manquantes conservées à `NaN` et comptées.
-- [ ] `WeatherSeries` immuable et défensif.
-- [ ] Provenance et sources conservées.
-- [ ] TTL par défaut et personnalisés vérifiés.
-- [ ] Aucun fallback implicite vers CHIRPS, zéro ou simulation.
-- [ ] `Weather(...)` conserve sa garantie zéro I/O.
-- [ ] Aucun import circulaire ou dépendance interdite.
-- [ ] Matrice de traçabilité fondée sur des preuves réelles.
-- [ ] Tests ciblés et CI Python 3.12/3.13/3.14 verts.
-- [ ] Échecs réseau non bloquants correctement qualifiés.
-- [ ] Aucun finding P1/P2 non résolu.
+- [x] `DC-WE-05` (`CR-0003`) est formellement `approved` et `applied` (`2026-12-28`, PR #357 `3606709` fusionnée).
+- [x] `OpenMeteoProvider` implémente les protocoles contractuels.
+- [x] Tous les appels HTTP passent par `kadi._http`.
+- [x] Forecast et Archive sont couverts par des tests simulés.
+- [x] Horizon strict de 1 à 16 jours.
+- [x] Réponses invalides rejetées selon le contrat.
+- [x] Colonnes et unités canoniques respectées.
+- [x] Dates conformes aux conventions du contrat.
+- [x] Séries continues sur bornes inclusives.
+- [x] Températures interpolées uniquement dans les cas autorisés.
+- [x] Précipitations manquantes conservées à `NaN` et comptées.
+- [x] `WeatherSeries` immuable et défensif.
+- [x] Provenance et sources conservées.
+- [x] TTL par défaut et personnalisés vérifiés.
+- [x] Aucun fallback implicite vers CHIRPS, zéro ou simulation.
+- [x] `Weather(...)` conserve sa garantie zéro I/O.
+- [x] Aucun import circulaire ou dépendance interdite.
+- [x] Matrice de traçabilité fondée sur des preuves réelles.
+- [ ] Tests ciblés et CI Python 3.12/3.13/3.14 verts (vérifiés localement sur Python `3.14.4` ; CI multi-version en attente de PR).
+- [ ] Échecs réseau non bloquants correctement qualifiés (en attente d'exécution CI).
+- [ ] Aucun finding P1/P2 non résolu (en attente de revue PR).
 
 ## 16. Risques et maîtrise
 
@@ -602,22 +605,22 @@ T3 ne clôt pas :
 
 ## 19. Définition de terminé (DoD)
 
-- [x] Porte `DC-WE-05` (`CR-0003`) satisfaite et preuve conservée (`2026-12-28`, PR Étape 0 à fusionner avant code T3).
-- [ ] Baseline T3 archivée.
-- [ ] Protocoles fournisseurs conformes au contrat.
-- [ ] `OpenMeteoProvider` implémenté sur `kadi._http`.
-- [ ] Cache conforme aux TTL et sans `pickle`.
-- [ ] `WeatherSeries` immuable et défensif.
-- [ ] Validation et séries conformes à `FR-WE-20` à `FR-WE-24`.
-- [ ] Tests unitaires, propriétés, sécurité et intégration simulée ajoutés.
-- [ ] Tests historiques pertinents préservés ou migrés avec traçabilité.
-- [ ] Documentation Open-Meteo, licence et unités mise à jour.
-- [ ] Matrice exigences / tests / preuves mise à jour.
-- [ ] Ruff, format, mypy ciblé, import-linter et couverture vérifiés.
+- [x] Porte `DC-WE-05` (`CR-0003`) satisfaite et preuve conservée (`2026-12-28`, PR #357 `3606709` fusionnée).
+- [x] Baseline T3 archivée (`docs/audit/phase-4/t3-open-meteo-series-validation.md`).
+- [x] Protocoles fournisseurs conformes au contrat.
+- [x] `OpenMeteoProvider` implémenté sur `kadi._http`.
+- [x] Cache conforme aux TTL et sans `pickle`.
+- [x] `WeatherSeries` immuable et défensif.
+- [x] Validation et séries conformes à `FR-WE-20` à `FR-WE-24`.
+- [x] Tests unitaires, propriétés, sécurité et intégration simulée ajoutés.
+- [x] Tests historiques pertinents préservés ou migrés avec traçabilité.
+- [x] Documentation Open-Meteo, licence et unités mise à jour.
+- [x] Matrice exigences / tests / preuves mise à jour.
+- [x] Ruff, format, mypy ciblé, import-linter et couverture vérifiés localement.
 - [ ] CI Python 3.12, 3.13 et 3.14 verte.
 - [ ] Résultats des tests réseau réels correctement qualifiés.
 - [ ] Revue finale sans finding P1/P2 ouvert.
-- [ ] Réserves et consultations externes toujours visibles.
+- [x] Réserves et consultations externes toujours visibles.
 - [ ] PR fusionnée dans `refactor/v2.0.0` avec SHA et preuves archivés.
 
 ## 20. Ordre de livraison recommandé

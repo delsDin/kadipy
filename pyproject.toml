@@ -241,6 +241,7 @@ module = [
     "kadi.weather._benin_boundary",
     "kadi.weather.location",
     "kadi.weather.providers",
+    "kadi.weather.series",
 ]
 strict = true
 

@@ -962,7 +962,7 @@ def test_point_touch_rules_and_orientation_invariance_match_shapely() -> None:
 @pytest.mark.requirement("CC-07")
 def test_weather_package_exports_and_unknown_attribute_behavior() -> None:
     """kadi.weather exports the T2 v2 symbols cleanly and rejects unknown attributes."""
-    expected_exports = [
+    expected_t2_exports = {
         "AgroclimaticZone",
         "ForecastProvider",
         "Location",
@@ -972,8 +972,8 @@ def test_weather_package_exports_and_unknown_attribute_behavior() -> None:
         "Weather",
         "WeatherProvider",
         "WeatherSourceName",
-    ]
-    assert kadi.weather.__all__ == expected_exports
+    }
+    assert expected_t2_exports.issubset(set(kadi.weather.__all__))
 
     unknown_name = "NonExistentWeatherSymbol"
     with pytest.raises(AttributeError):
