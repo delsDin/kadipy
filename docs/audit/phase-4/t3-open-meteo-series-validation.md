@@ -5,7 +5,8 @@
 | Dépôt | `delsDin/kadipy` |
 | Branche cible | `refactor/v2.0.0` |
 | SHA d'entrée T3 | `3606709b0bef99627e45a6ad522e8fdc905889d1` (PR #357 `CR-0003` / `DC-WE-05` fusionnée après T2 PR #354/#355/#356) |
-| Branche de travail T3 | `feat/phase4-t3-open-meteo-series` |
+| Branche de travail T3 | `feat/phase4-t3-open-meteo-series` (fusionnée via PR #358) |
+| PR et SHA de fusion T3 | PR #358 fusionnée dans `refactor/v2.0.0` au SHA `9a12bc43d9e7416b8e63b1adf8bb84c6c3ca2962` (tête PR `502ecd8e1af7d688989e733682631be3e6ed366b`, CI `17/17` verte) |
 | Date | `2026-12-28` |
 | Environnement | `.kadi_venv` (Python `3.14.4`) |
 | Statut registre `kadi.weather` | `not_started` (conservé conformément au §18 du plan T3 ; T3 ne vaut pas validation globale de `kadi.weather`) |
@@ -124,11 +125,19 @@
    - Journalisation explicite `echo "Running mypy on: ${TARGETS[*]}"` ajoutée dans `.github/workflows/quality.yml` (`mypy-targeted`).
    - Tests ajoutés dans `tests/test_ci_quality_scope.py` : détection sur modification directe, sur modification de configuration (`pyproject.toml`), sur impact consommateur (`kadi.core`), hook pre-commit, et test négatif prouvant que `mypy --config-file pyproject.toml` échoue (code de retour non nul) si une erreur de typage est introduite dans `kadi/weather/series.py` ou `kadi/weather/providers.py`.
 
+### Validation CI GitHub Actions et fusion PR #358 (`2026-12-28`)
+
+- **PR :** `#358` (`feat(weather): implement Open-Meteo provider and daily weather series`), fusionnée dans `refactor/v2.0.0` au commit `9a12bc43d9e7416b8e63b1adf8bb84c6c3ca2962` (`2026-12-28T17:44:56Z`), depuis la tête PR `502ecd8e1af7d688989e733682631be3e6ed366b`.
+- **Résultat CI global :** **`17/17` checks verts (`success`)** :
+  - Workflow `Quality` (run `52347465308`) : `Detect quality scope` (`161906168968`), `Ruff targeted (blocking)` (`161906288597`), `Mypy targeted (blocking)` (`161906288699`, incluant explicitement `kadi/weather/series.py`, `kadi/weather/providers.py`, `kadi/weather/location.py`, `kadi/weather/_benin_boundary.py`, `kadi/weather/__init__.py` et `scripts/ci_detect_quality_scope.py`), `Tests targeted (blocking)` (`161906288645`), `Import contracts (blocking)` (`161906169085`), `quality-gate` (`161906947808`) et `Global quality advisory (kadi/)` (`161906168451`).
+  - Workflow `Tests` (run `52347465290`) : `Python 3.12` (`161906169051`), `Python 3.13` (`161906168471`), `Python 3.14` (`161906169182`), `Excel optional extra (.xls, Python 3.12)` (`161906169145`), `Offline integration (UC-1, UC-7, UC-10, Python 3.12)` (`161906169120`), et le job non bloquant `Tests d'intégration (réseau réel)` (`161907230171`, terminé `success` à `17:32:12Z`, qualifié distinctement des tests simulés bloquants).
+  - Sécurité : `Gitleaks secret scan` (`161906168172`), `Analyze (actions)` (`161906150308`), `Analyze (python)` (`161906149460`), `CodeQL` (`161906489359`).
+
 ---
 
 ## 5. Réserves et étapes suivantes maintenues ouvertes
 
-- **CI multi-version et revue PR :** la validation CI GitHub (Python `3.12`, `3.13`, `3.14`) et la qualification éventuelle du job réseau réel non bloquant restent à observer après ouverture de la PR T3.
+- **Clôture T3 :** lot T3 validé en CI multi-version (`17/17` sur `502ecd8`) et fusionné dans `refactor/v2.0.0` (`9a12bc4`). La clôture de T3 ne vaut pas validation globale de `kadi.weather` ni validation scientifique externe.
 - **Lot T4 non démarré :** `ChirpsProvider`, `SoilGridsProvider`, fusion effective CHIRPS / Open-Meteo (`FR-WE-23` maintenu **partiel**), et bascule coordonnée de l'extra `geo` dans `pyproject.toml` / `uv.lock` (`ADR-0010`).
 - **Réserves antérieures inchangées :** `G4 / DE-3`, `QU-5`, `SPEC-006`, `D7`.
 - **Demandes de changement ultérieures (`not_opened` / `not_applied`) :** `DC-WE-03` (avant T7), `DC-WE-04` (avant T8).
