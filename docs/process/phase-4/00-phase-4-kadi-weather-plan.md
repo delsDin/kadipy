@@ -190,7 +190,7 @@ Les modules météo ne doivent plus importer `kadi._legacy`, `kadi.exceptions`, 
 - [x] Ajouter les décisions approuvées au registre (`decision-register.md`) et à l'index ADR (`docs/adr/README.md`).
 - [x] Définir les dépendances optionnelles finales et leurs tests d'absence (`ADR-0010` et `weather-contracts.md` §16).
 
-**Sortie T1 :** dossier T1 et nomenclature publique fusionnés dans `refactor/v2.0.0` (PR #352 `c75576b`, PR #353 `ab50bf8`), signatures publiques, immutabilité tabulaire (`.to_dataframe()`) et schémas de données figés, critères de comparaison aux oracles acceptés ; `CR-0001`/`DC-WE-01` et `CR-0002`/`DC-WE-02` approuvées et appliquées pour T2 (Étape 0) ; `DC-WE-03` (avant T7), `DC-WE-04` (avant T8) et `DC-WE-05` (avant T3) restent `not_opened` / `not_applied`.
+**Sortie T1 :** dossier T1 et nomenclature publique fusionnés dans `refactor/v2.0.0` (PR #352 `c75576b`, PR #353 `ab50bf8`), signatures publiques, immutabilité tabulaire (`.to_dataframe()`) et schémas de données figés, critères de comparaison aux oracles acceptés. À la clôture de T1, `DC-WE-03`, `DC-WE-04` et `DC-WE-05` restaient `not_opened` / `not_applied` ; depuis, `CR-0001`/`DC-WE-01` et `CR-0002`/`DC-WE-02` ont été approuvées et appliquées pour T2 (PR #354 `e201b04`), puis `CR-0003`/`DC-WE-05` a été approuvée et appliquée le `2026-12-28` en préparation de T3 (PR #357), tandis que `DC-WE-03` (avant T7) et `DC-WE-04` (avant T8) restent `not_opened` / `not_applied`.
 
 ### T2 - Localisation et configuration météo
 
@@ -205,7 +205,7 @@ Les modules météo ne doivent plus importer `kadi._legacy`, `kadi.exceptions`, 
 
 Exigences principales : `FR-WE-01` à `FR-WE-04`, `FR-WE-70`, `CC-07`.
 
-**Sortie T2 :** fusionné dans `refactor/v2.0.0` le `2026-12-28` (Étape 0 : PR #354 `e201b04` ; implémentation complète : PR #355 `34a5960afe84c2bef6c9ed0977601ed36a734c23`, tête PR `442d65b`, CI `17/17` verte sur Python `3.12`/`3.13`/`3.14`, `100 %` lignes/branches sur `location.py`, `_benin_boundary.py` et `providers.py`, index statique `256` bandes `BENIN_ADM0_Y_STRIPS`, validateur topologique harmonisé indépendant de l'orientation). Les réserves antérieures (`G4`/`DE-3`, `QU-5`, `SPEC-006`, `D7`), les consultations externes en attente et le statut `not_started` de `kadi.weather` dans le registre restent inchangés. La porte d'entrée de T3 reste la formalisation de `DC-WE-05` (`FR-WE-21`).
+**Sortie T2 :** fusionné dans `refactor/v2.0.0` le `2026-12-28` (Étape 0 : PR #354 `e201b04` ; implémentation complète : PR #355 `34a5960afe84c2bef6c9ed0977601ed36a734c23`, tête PR `442d65b`, CI `17/17` verte sur Python `3.12`/`3.13`/`3.14`, `100 %` lignes/branches sur `location.py`, `_benin_boundary.py` et `providers.py`, index statique `256` bandes `BENIN_ADM0_Y_STRIPS`, validateur topologique harmonisé indépendant de l'orientation). Les réserves antérieures (`G4`/`DE-3`, `QU-5`, `SPEC-006`, `D7`), les consultations externes en attente et le statut `not_started` de `kadi.weather` dans le registre restent inchangés. La porte normative d'entrée de T3 (`CR-0003` / `DC-WE-05` sur `FR-WE-21`) a depuis été approuvée et appliquée le `2026-12-28` et sera levée après fusion de la PR #357.
 
 ### T3 - Fournisseurs Open-Meteo et séries météo
 
@@ -217,7 +217,8 @@ Exigences principales : `FR-WE-01` à `FR-WE-04`, `FR-WE-70`, `CC-07`.
 - [ ] Définir les schémas de réponse et convertir les champs vers les unités canoniques.
 - [ ] Implémenter la validation et la continuité des séries journalières.
 - [ ] Interpoler les températures uniquement pour les trous autorisés de 1 à 3 jours.
-- [ ] Appliquer `DC-WE-05` (`FR-WE-21` Option B) : ne jamais combler par `0,0` les précipitations manquantes (conserver `NaN` et compter `missing_precip_days`).
+- [x] Formaliser, approuver et appliquer la porte normative `CR-0003` / `DC-WE-05` dans `EXIGENCE.md` (`FR-WE-21` Option B, `2026-12-28`, PR #357 ; implémentation fonctionnelle ci-dessous à venir).
+- [ ] Implémenter dans `kadi/weather/series.py` la politique `FR-WE-21` Option B issue de `CR-0003` / `DC-WE-05` : ne jamais combler par `0,0` les précipitations manquantes (conserver `NaN` et compter `missing_precip_days`).
 - [ ] Ajouter la provenance par observation et par source.
 - [ ] Couvrir les TTL : 24 heures pour les prévisions et 365 jours pour l'historique par défaut, surchargeables par argument.
 - [ ] Tester les réponses malformées, les erreurs HTTP, le timeout, le retry, le cache froid, le cache chaud et l'expiration.

@@ -31,11 +31,11 @@ T3 ne réalise pas les algorithmes de phénologie, croissance, hydrologie ou sé
 
 ## 2. Porte d'entrée obligatoire : `DC-WE-05`
 
-### 2.1 Conflit normatif à résoudre
+### 2.1 Conflit normatif historique (résolu par `CR-0003` / `DC-WE-05`)
 
-L'orientation scientifique T1 prévoit l'Option B pour `FR-WE-21` : interpoler les températures minimales et maximales uniquement pour les lacunes consécutives de 1 à 3 jours, conserver les précipitations manquantes à `NaN` quelle que soit la longueur de la lacune, et compter ces jours dans `WeatherSeries.missing_precip_days`.
+L'orientation scientifique T1 prévoyait l'Option B pour `FR-WE-21` : interpoler les températures minimales et maximales uniquement pour les lacunes consécutives de 1 à 3 jours entre deux observations valides, conserver les précipitations manquantes à `NaN` quelle que soit la longueur de la lacune, et compter ces jours dans `WeatherSeries.missing_precip_days`.
 
-Or `docs/specifications/EXIGENCE.md` indique encore que les lacunes de précipitations de 1 à 3 jours sont comblées par zéro. Le contrat météo précise que `DC-WE-05` doit être formellement approuvée et appliquée avant T3.
+Avant `CR-0003`, `docs/specifications/EXIGENCE.md` indiquait que les lacunes de précipitations de 1 à 3 jours étaient comblées par zéro. Ce conflit normatif a été formellement résolu le `2026-12-28` par l'ouverture, l'approbation du mainteneur et l'application de `CR-0003` (`DC-WE-05`) dans `EXIGENCE.md` (`SHA-256 f0f660da...`), `weather-contracts.md` et les matrices de traçabilité (PR #357, à fusionner avant tout code T3).
 
 ### 2.2 Conditions bloquantes
 
