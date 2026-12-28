@@ -29,12 +29,13 @@ La préparation T5 s'appuie sur les jalons suivants :
 | T3 - Fournisseurs et séries | Fusionné via PR #358 (`9a12bc4`) ; `WeatherSeries`, validation, construction des séries journalières et provenance disponibles. |
 | T4 - CHIRPS, SoilGrids et extra `geo` | Fusionné via PR #360 (`b4433b6`) ; Open-Meteo par défaut, CHIRPS v3.0 explicitement optionnel derrière `geo`, SoilGrids séparé. |
 | Synchronisation de clôture T4 | PR #361 fusionnée (`be847c38fd0d77c06716dfd65d6bd0a5d320ad93`) ; synchronisation documentaire et des matrices après T4. |
-| T5 - Phénologie et GDD | Implémenté et vérifié localement sur `feat/phase4-t5-season-growth` (arbitrages mainteneur `1A`, `2A`, `3A`, `3B`, `4` ; en attente de PR et CI multi-version). |
+| T5 - Phénologie et GDD | Fusionné dans `refactor/v2.0.0` via PR #362 (`f5aa204b43f8e861832bec8706c3398d5a9bf9ea`, tête revue `18aca98630b070c37c4802e5d875569bf7ebde3d`, arbitrages `1A`/`2A`/`3A`/`3B`/`4`, `17/17` contrôles CI bloquants verts, job réseau non bloquant terminé séparément ; façade `Weather` différée à T8). |
 
 Références :
 - PR #358 : https://github.com/delsDin/kadipy/pull/358
 - PR #360 : https://github.com/delsDin/kadipy/pull/360
 - PR #361 : https://github.com/delsDin/kadipy/pull/361
+- PR #362 : https://github.com/delsDin/kadipy/pull/362
 - Plan global : `docs/process/phase-4/00-phase-4-kadi-weather-plan.md`
 - Contrats météo : `docs/specifications/contracts/weather-contracts.md`
 - Nomenclature publique : `INVENTAIRE-NOMS-WEATHER.md`
@@ -355,8 +356,8 @@ Organiser les nouveaux tests selon l'arborescence du dépôt, notamment `tests/u
 - [x] UC-2 de bout en bout sur le jeu gelé 30 ans Abomey (`tests/integration/weather/test_uc2_phenology_oracles.py`).
 - [ ] Réutilisation de l'historique au sein d'une même session `Weather` (reporté à T8 avec `Weather.history`, arbitrage `1A`).
 - [x] Aucun accès réseau à la construction de `Weather` ni à l'import de `kadi.weather`, `season`, `growth` (`tests/security/weather/test_weather_io.py`).
-- [x] Aucune régression sur T2, T3 et T4 (`1 357 passed` avec `geo`, `230 passed, 10 skipped` sans `geo`).
-- [ ] Vérification CI sur Python 3.12, 3.13 et 3.14 (en attente d'ouverture de la PR).
+- [x] Aucune régression sur T2, T3 et T4 (`1 358 passed, 1 skipped, 6 deselected` avec `geo` sur `18aca98`, `230 passed, 10 skipped` sans `geo` localement sur `8d521ce` et CI `Base install without geo extra (Python 3.12)` verte sur `18aca98`).
+- [x] Vérification CI sur Python 3.12, 3.13 et 3.14 (`run 52379377716`, `success` sur `18aca98`).
 - [x] Vérification des oracles indépendants (`gdd_maize_2020_oracle.json` : `2004.35` et `1906.30` exacts ; `OR-WE-03..06`).
 - [x] Vérification des budgets de performance 30 ans (`tests/performance/weather/test_season_growth_performance.py`, `< 200 ms`).
 
@@ -407,20 +408,20 @@ uv run --locked --no-sync python -m pytest tests/ -q
 
 Contrôles complémentaires :
 
-- [ ] Suite complète sur Python 3.12, 3.13 et 3.14 sur GitHub Actions (en attente d'ouverture de la PR).
+- [x] Suite complète sur Python 3.12, 3.13 et 3.14 sur GitHub Actions (`run 52379377716`, `success` sur `18aca98`).
 - [x] Tests unitaires `season` et `growth` (`tests/unit/weather/test_season.py`, `test_growth.py`).
 - [x] Tests de propriétés Hypothesis (`tests/property/weather/test_season_growth_properties.py`).
 - [x] Tests d'intégration offline et oracles UC-2 (`tests/integration/weather/test_uc2_phenology_oracles.py`).
-- [x] Tests de non-régression T2/T3/T4 (`1 357 passed, 1 skipped, 6 deselected` avec `geo` ; `230 passed, 10 skipped` sans `geo` ; `11` doctests séparés).
-- [x] Couverture des branches (`season.py` `98 %`, `growth.py` `99 %`).
-- [x] Mypy strict sur les nouveaux modules et leurs contrats (`50` fichiers, `0` erreur).
-- [x] Ruff (`0` erreur, `C901 <= 10`) et formatage.
-- [x] Import-linter et contrats d'architecture (`5 kept, 0 broken`).
-- [x] Vérification de l'absence d'I/O prématurée et de la sécurité (`tests/security/weather/test_weather_io.py`, `gitleaks`).
-- [ ] Inspection des jobs CI bloquants et non bloquants sur GitHub Actions après ouverture de la PR.
-- [ ] Revue finale indépendante et fusion de la PR T5.
+- [x] Tests de non-régression T2/T3/T4 (`1 358 passed, 1 skipped, 6 deselected` avec `geo` sur `18aca98` ; `Base install without geo extra (Python 3.12)` vert en CI sur `18aca98` ; `11` doctests séparés).
+- [x] Couverture des branches (`season.py` `98 %`, `growth.py` `99 %` mesurée sur `8d521ce`).
+- [x] Mypy strict sur les nouveaux modules et leurs contrats (`50` fichiers, `0` erreur ; `Mypy targeted (blocking)` vert en CI sur `18aca98`).
+- [x] Ruff (`0` erreur, `C901 <= 10`) et formatage (`Ruff targeted (blocking)` vert en CI sur `18aca98`).
+- [x] Import-linter et contrats d'architecture (`5 kept, 0 broken` ; `Import contracts (blocking)` vert en CI sur `18aca98`).
+- [x] Vérification de l'absence d'I/O prématurée et de la sécurité (`tests/security/weather/test_weather_io.py`, `Gitleaks` `run 52379377959` et `CodeQL` `run 52379368551` verts sur `18aca98`).
+- [x] Inspection des jobs CI bloquants (`17/17` `success`) et du job réseau non bloquant (`Tests d'intégration (réseau réel)`, `run 52379377716`, `job 162016900650`, `success` rapporté séparément) sur `18aca98`.
+- [x] Revue finale indépendante et fusion de la PR #362 dans `refactor/v2.0.0` (`f5aa204b43f8e861832bec8706c3398d5a9bf9ea`).
 
-**Livrable final :** modules `season.py` et `growth.py` intégrés, résultats typés, façade `Weather` migrée pour ces opérations, tests offline et de propriétés, oracles documentés et preuves CI archivées.
+**Livrable final :** modules `season.py` et `growth.py` intégrés, résultats typés, tests offline et de propriétés, oracles documentés et preuves CI archivées (la migration homogène de la façade `Weather` est explicitement reportée à T8 selon l'arbitrage `1A`).
 
 ## 6. Matrice de traçabilité T5
 
@@ -464,7 +465,7 @@ T5 pourra être proposé à la clôture lorsque les points applicables suivants 
 - [x] Les tests unitaires, de propriétés, de performance et d'intégration offline passent.
 - [x] Les oracles sont indépendants, versionnés et documentés.
 - [x] Les tests historiques sont conservés et restent verts jusqu'à T8.
-- [ ] Ruff, mypy strict, import-linter et CI multi-version sont vérifiés sur le SHA exact après ouverture de la PR (vérifiés localement, CI GitHub en attente).
+- [x] Ruff, mypy strict, import-linter et CI multi-version sont vérifiés sur le SHA exact de la PR #362 (`18aca98630b070c37c4802e5d875569bf7ebde3d`, fusionnée à `f5aa204b43f8e861832bec8706c3398d5a9bf9ea` ; `17/17` contrôles bloquants verts + job réseau non bloquant rapporté séparément).
 - [x] Les matrices, rapports et registres T5 sont synchronisés.
 - [x] Les réserves `G4 / DE-3`, `QU-5`, `SPEC-006`, `D7`, `DC-WE-03`, `DC-WE-04` et les consultations externes conservent leur statut réel.
 
