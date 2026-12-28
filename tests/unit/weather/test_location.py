@@ -568,6 +568,201 @@ def test_boundary_generator_is_deterministic_and_validates_inputs() -> None:
 
 
 @pytest.mark.unit
+@pytest.mark.requirement("FR-WE-02")
+def test_boundary_generator_pure_python_and_shapely_topology_parity() -> None:
+    """Shapely and pure-Python topology validators agree on concave, hole, and multipart cases."""
+    import sys
+
+    scripts_dir = str(Path(__file__).resolve().parents[3] / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    gen = importlib.import_module("generate_benin_boundary")
+
+    def _make_fc(geometry: dict[str, object]) -> bytes:
+        return json.dumps(
+            {
+                "type": "FeatureCollection",
+                "crs": {
+                    "type": "name",
+                    "properties": {"name": "urn:ogc:def:crs:OGC:1.3:CRS84"},
+                },
+                "features": [
+                    {
+                        "type": "Feature",
+                        "properties": {
+                            "adm0_pcode": "BEN",
+                            "version": 1,
+                            "valid_from": "2023-06-01",
+                            "updated": "2026-12-18",
+                        },
+                        "geometry": geometry,
+                    }
+                ],
+            }
+        ).encode("utf-8")
+
+    # U-shaped concave exterior polygon (open notch at x in (1, 3), y in (7.5, 9)).
+    u_exterior = [
+        [0.0, 7.0],
+        [4.0, 7.0],
+        [4.0, 9.0],
+        [3.0, 9.0],
+        [3.0, 7.5],
+        [1.0, 7.5],
+        [1.0, 9.0],
+        [0.0, 9.0],
+        [0.0, 7.0],
+    ]
+
+    invalid_geometries: list[tuple[str, dict[str, object]]] = [
+        (
+            "hole_vertices_inside_but_edges_cross_concave_notch",
+            {
+                "type": "Polygon",
+                "coordinates": [
+                    u_exterior,
+                    [
+                        [0.5, 8.0],
+                        [3.5, 8.0],
+                        [3.5, 8.5],
+                        [0.5, 8.5],
+                        [0.5, 8.0],
+                    ],
+                ],
+            },
+        ),
+        (
+            "hole_bridging_concave_notch_on_wall_vertices",
+            {
+                "type": "Polygon",
+                "coordinates": [
+                    u_exterior,
+                    [
+                        [1.0, 8.0],
+                        [3.0, 8.0],
+                        [3.0, 8.5],
+                        [1.0, 8.5],
+                        [1.0, 8.0],
+                    ],
+                ],
+            },
+        ),
+        (
+            "overlapping_holes",
+            {
+                "type": "Polygon",
+                "coordinates": [
+                    [[0.0, 7.0], [4.0, 7.0], [4.0, 10.0], [0.0, 10.0], [0.0, 7.0]],
+                    [[0.5, 7.5], [2.5, 7.5], [2.5, 9.0], [0.5, 9.0], [0.5, 7.5]],
+                    [[1.5, 8.0], [3.5, 8.0], [3.5, 9.5], [1.5, 9.5], [1.5, 8.0]],
+                ],
+            },
+        ),
+        (
+            "nested_holes",
+            {
+                "type": "Polygon",
+                "coordinates": [
+                    [[0.0, 7.0], [4.0, 7.0], [4.0, 10.0], [0.0, 10.0], [0.0, 7.0]],
+                    [[0.5, 7.5], [3.5, 7.5], [3.5, 9.5], [0.5, 9.5], [0.5, 7.5]],
+                    [[1.0, 8.0], [3.0, 8.0], [3.0, 9.0], [1.0, 9.0], [1.0, 8.0]],
+                ],
+            },
+        ),
+        (
+            "holes_sharing_edge",
+            {
+                "type": "Polygon",
+                "coordinates": [
+                    [[0.0, 7.0], [4.0, 7.0], [4.0, 10.0], [0.0, 10.0], [0.0, 7.0]],
+                    [[0.5, 7.5], [2.0, 7.5], [2.0, 9.0], [0.5, 9.0], [0.5, 7.5]],
+                    [[2.0, 7.5], [3.5, 7.5], [3.5, 9.0], [2.0, 9.0], [2.0, 7.5]],
+                ],
+            },
+        ),
+        (
+            "multipolygon_overlapping_parts",
+            {
+                "type": "MultiPolygon",
+                "coordinates": [
+                    [[[0.0, 7.0], [2.5, 7.0], [2.5, 9.0], [0.0, 9.0], [0.0, 7.0]]],
+                    [[[1.5, 7.5], [3.5, 7.5], [3.5, 9.5], [1.5, 9.5], [1.5, 7.5]]],
+                ],
+            },
+        ),
+        (
+            "multipolygon_nested_parts",
+            {
+                "type": "MultiPolygon",
+                "coordinates": [
+                    [[[0.0, 7.0], [4.0, 7.0], [4.0, 10.0], [0.0, 10.0], [0.0, 7.0]]],
+                    [[[1.0, 8.0], [3.0, 8.0], [3.0, 9.0], [1.0, 9.0], [1.0, 8.0]]],
+                ],
+            },
+        ),
+        (
+            "multipolygon_parts_sharing_edge",
+            {
+                "type": "MultiPolygon",
+                "coordinates": [
+                    [[[0.0, 7.0], [2.0, 7.0], [2.0, 9.0], [0.0, 9.0], [0.0, 7.0]]],
+                    [[[2.0, 7.0], [4.0, 7.0], [4.0, 9.0], [2.0, 9.0], [2.0, 7.0]]],
+                ],
+            },
+        ),
+    ]
+
+    for label, geometry in invalid_geometries:
+        payload = _make_fc(geometry)
+        for use_shapely in (True, False):
+            with pytest.raises(ValueError, match="(?i)topology"):
+                gen.render_boundary_module(payload, use_shapely=use_shapely)
+        assert label  # keeps failure context clear in tracebacks
+
+    valid_geometries: list[tuple[str, dict[str, object]]] = [
+        (
+            "concave_u_with_valid_arm_hole",
+            {
+                "type": "Polygon",
+                "coordinates": [
+                    u_exterior,
+                    [[0.2, 7.8], [0.8, 7.8], [0.8, 8.6], [0.2, 8.6], [0.2, 7.8]],
+                ],
+            },
+        ),
+        (
+            "multipolygon_disjoint_parts",
+            {
+                "type": "MultiPolygon",
+                "coordinates": [
+                    [[[0.0, 7.0], [1.5, 7.0], [1.5, 8.5], [0.0, 8.5], [0.0, 7.0]]],
+                    [[[2.5, 7.0], [4.0, 7.0], [4.0, 8.5], [2.5, 8.5], [2.5, 7.0]]],
+                ],
+            },
+        ),
+        (
+            "multipolygon_island_inside_hole",
+            {
+                "type": "MultiPolygon",
+                "coordinates": [
+                    [
+                        [[0.0, 7.0], [4.0, 7.0], [4.0, 10.0], [0.0, 10.0], [0.0, 7.0]],
+                        [[0.5, 7.5], [3.5, 7.5], [3.5, 9.5], [0.5, 9.5], [0.5, 7.5]],
+                    ],
+                    [[[1.2, 8.0], [2.8, 8.0], [2.8, 9.0], [1.2, 9.0], [1.2, 8.0]]],
+                ],
+            },
+        ),
+    ]
+
+    for label, geometry in valid_geometries:
+        payload = _make_fc(geometry)
+        out_shapely = gen.render_boundary_module(payload, use_shapely=True)
+        out_pure = gen.render_boundary_module(payload, use_shapely=False)
+        assert out_shapely == out_pure, f"Validator output mismatch on {label}"
+
+
+@pytest.mark.unit
 @pytest.mark.requirement("CC-07")
 def test_weather_package_exports_and_unknown_attribute_behavior() -> None:
     """kadi.weather exports the T2 v2 symbols cleanly and rejects unknown attributes."""

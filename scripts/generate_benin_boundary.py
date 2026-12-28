@@ -2,11 +2,13 @@
 
 Downloads or reads the official UN SALB / HDX COD-AB Benin ADM0 GeoJSON
 (``ben_admin0.geojson``, CRS84, CC BY 3.0 IGO), validates its structure,
-metadata, and OGC polygon topology (non-zero area, no self-intersections,
-and hole containment via Shapely/GEOS with a pure-Python fallback), and emits
-compiled pure-Python tuple constants plus a static latitude-strip edge index
-so runtime coordinate checks perform zero filesystem I/O and require no
-``shapely`` dependency.
+metadata, and OGC polygon topology (via Shapely/GEOS when installed, or via a
+pure-Python fallback enforcing non-zero area, ring simplicity, hole-exterior
+non-crossing and full containment including concave boundaries, pairwise hole
+disjointness/non-nesting, and pairwise MultiPolygon non-overlap/non-nesting),
+and emits compiled pure-Python tuple constants plus a static latitude-strip
+edge index so runtime coordinate checks perform zero filesystem I/O and
+require no ``shapely`` dependency.
 
 This script is strictly an offline build/maintenance tool and must never be
 imported from the runtime ``kadi`` package.
@@ -118,29 +120,129 @@ def _find_ring_self_intersection(ring: Ring2D) -> tuple[int, int] | None:
     return None
 
 
-def _point_covered_by_ring(px: float, py: float, ring: Ring2D) -> bool:
-    """Pure-Python ``covers`` check used for fallback hole containment validation."""
+def _collinear_overlap_positive(a: Point2D, b: Point2D, c: Point2D, d: Point2D) -> bool:
+    """Return ``True`` when collinear segments ``ab`` and ``cd`` overlap positively."""
+    axis = 0 if abs(a[0] - b[0]) >= abs(a[1] - b[1]) else 1
+    lo = max(min(a[axis], b[axis]), min(c[axis], d[axis]))
+    hi = min(max(a[axis], b[axis]), max(c[axis], d[axis]))
+    return (hi - lo) > _SEGMENT_EPS
+
+
+def _segments_cross_or_overlap(a: Point2D, b: Point2D, c: Point2D, d: Point2D) -> bool:
+    """Return ``True`` when segments ``ab`` and ``cd`` properly cross or overlap."""
+    if (
+        max(a[0], b[0]) < min(c[0], d[0])
+        or max(c[0], d[0]) < min(a[0], b[0])
+        or max(a[1], b[1]) < min(c[1], d[1])
+        or max(c[1], d[1]) < min(a[1], b[1])
+    ):
+        return False
+    d1 = _cross2d(c, d, a)
+    d2 = _cross2d(c, d, b)
+    d3 = _cross2d(a, b, c)
+    d4 = _cross2d(a, b, d)
+    if ((d1 > 0.0) != (d2 > 0.0)) and ((d3 > 0.0) != (d4 > 0.0)):
+        return True
+    if d1 == 0.0 and d2 == 0.0 and d3 == 0.0 and d4 == 0.0:
+        return _collinear_overlap_positive(a, b, c, d)
+    return False
+
+
+def _ring_bbox(ring: Ring2D) -> tuple[float, float, float, float]:
+    """Return ``(min_x, min_y, max_x, max_y)`` for a single ring."""
+    xs = [pt[0] for pt in ring]
+    ys = [pt[1] for pt in ring]
+    return (min(xs), min(ys), max(xs), max(ys))
+
+
+def _bboxes_disjoint(
+    box_a: tuple[float, float, float, float],
+    box_b: tuple[float, float, float, float],
+) -> bool:
+    """Return ``True`` when two axis-aligned bounding boxes do not touch."""
+    return (
+        box_a[2] < box_b[0]
+        or box_b[2] < box_a[0]
+        or box_a[3] < box_b[1]
+        or box_b[3] < box_a[1]
+    )
+
+
+def _rings_cross_or_share_edge(ring_a: Ring2D, ring_b: Ring2D) -> bool:
+    """Detect any proper crossing or collinear edge overlap between two rings."""
+    if _bboxes_disjoint(_ring_bbox(ring_a), _ring_bbox(ring_b)):
+        return False
+    edges_a = sorted(
+        (min(ring_a[i][0], ring_a[i + 1][0]), max(ring_a[i][0], ring_a[i + 1][0]), i)
+        for i in range(len(ring_a) - 1)
+    )
+    edges_b = sorted(
+        (min(ring_b[j][0], ring_b[j + 1][0]), max(ring_b[j][0], ring_b[j + 1][0]), j)
+        for j in range(len(ring_b) - 1)
+    )
+    start_b = 0
+    for min_xa, max_xa, idx_a in edges_a:
+        while start_b < len(edges_b) and edges_b[start_b][1] < min_xa:
+            start_b += 1
+        a1, a2 = ring_a[idx_a], ring_a[idx_a + 1]
+        for pos_b in range(start_b, len(edges_b)):
+            min_xb, _, idx_b = edges_b[pos_b]
+            if min_xb > max_xa:
+                break
+            if _segments_cross_or_overlap(a1, a2, ring_b[idx_b], ring_b[idx_b + 1]):
+                return True
+    return False
+
+
+def _point_on_segment_eps(
+    px: float, py: float, ax: float, ay: float, bx: float, by: float
+) -> bool:
+    """Return ``True`` when ``(px, py)`` lies on segment ``ab`` within ``_SEGMENT_EPS``."""
+    if not (
+        min(ax, bx) - _SEGMENT_EPS <= px <= max(ax, bx) + _SEGMENT_EPS
+        and min(ay, by) - _SEGMENT_EPS <= py <= max(ay, by) + _SEGMENT_EPS
+    ):
+        return False
+    dx, dy = bx - ax, by - ay
+    len_sq = dx * dx + dy * dy
+    if len_sq == 0.0:
+        return math.hypot(px - ax, py - ay) <= _SEGMENT_EPS
+    cross = dx * (py - ay) - dy * (px - ax)
+    return (cross * cross) <= (_SEGMENT_EPS * _SEGMENT_EPS * len_sq)
+
+
+def _classify_point_in_ring(px: float, py: float, ring: Ring2D) -> int:
+    """Classify ``(px, py)`` relative to ``ring``: ``0`` outside, ``1`` edge, ``2`` inside."""
     inside = False
     for idx in range(len(ring) - 1):
         ax, ay = ring[idx]
         bx, by = ring[idx + 1]
-        if (
-            min(ax, bx) - _SEGMENT_EPS <= px <= max(ax, bx) + _SEGMENT_EPS
-            and min(ay, by) - _SEGMENT_EPS <= py <= max(ay, by) + _SEGMENT_EPS
-        ):
-            dx, dy = bx - ax, by - ay
-            len_sq = dx * dx + dy * dy
-            if len_sq == 0.0:
-                if math.hypot(px - ax, py - ay) <= _SEGMENT_EPS:
-                    return True
-            else:
-                cross = dx * (py - ay) - dy * (px - ax)
-                if cross * cross <= _SEGMENT_EPS * _SEGMENT_EPS * len_sq:
-                    return True
+        if _point_on_segment_eps(px, py, ax, ay, bx, by):
+            return 1
         if (ay > py) != (by > py):
             if px < ax + (py - ay) * (bx - ax) / (by - ay):
                 inside = not inside
-    return inside
+    return 2 if inside else 0
+
+
+def _ring_sample_points(ring: Ring2D) -> tuple[Point2D, ...]:
+    """Return vertices and edge midpoints of ``ring`` for containment checks."""
+    samples: list[Point2D] = []
+    for idx in range(len(ring) - 1):
+        ax, ay = ring[idx]
+        bx, by = ring[idx + 1]
+        samples.append((ax, ay))
+        samples.append(((ax + bx) * 0.5, (ay + by) * 0.5))
+    return tuple(samples)
+
+
+def _point_strictly_inside_part(
+    px: float, py: float, exterior: Ring2D, holes: tuple[Ring2D, ...]
+) -> bool:
+    """Return ``True`` when ``(px, py)`` lies strictly in the solid interior of a part."""
+    if _classify_point_in_ring(px, py, exterior) != 2:
+        return False
+    return all(_classify_point_in_ring(px, py, hole) == 0 for hole in holes)
 
 
 def _validate_ring(raw_ring: list[list[float]]) -> Ring2D:
@@ -213,8 +315,98 @@ def _validate_topology_shapely(parts: PolygonParts) -> bool:
     return True
 
 
+def _validate_hole_against_exterior(
+    hole: Ring2D, exterior: Ring2D, *, part_idx: int, hole_idx: int
+) -> None:
+    """Ensure a hole lies inside its exterior without crossing or sharing edges."""
+    if _rings_cross_or_share_edge(hole, exterior):
+        raise ValueError(
+            f"Invalid polygon topology in part {part_idx}: "
+            f"hole {hole_idx} crosses or overlaps exterior ring."
+        )
+    states = [
+        _classify_point_in_ring(px, py, exterior)
+        for px, py in _ring_sample_points(hole)
+    ]
+    if any(state == 0 for state in states) or not any(state == 2 for state in states):
+        raise ValueError(
+            f"Invalid polygon topology in part {part_idx}: "
+            f"hole {hole_idx} is not contained within exterior ring."
+        )
+
+
+def _validate_hole_pair(
+    hole_a: Ring2D, hole_b: Ring2D, *, part_idx: int, idx_a: int, idx_b: int
+) -> None:
+    """Ensure two holes in the same part neither overlap nor nest."""
+    if _rings_cross_or_share_edge(hole_a, hole_b):
+        raise ValueError(
+            f"Invalid polygon topology in part {part_idx}: "
+            f"holes {idx_a} and {idx_b} cross or overlap."
+        )
+    a_in_b = any(
+        _classify_point_in_ring(px, py, hole_b) == 2
+        for px, py in _ring_sample_points(hole_a)
+    )
+    b_in_a = any(
+        _classify_point_in_ring(px, py, hole_a) == 2
+        for px, py in _ring_sample_points(hole_b)
+    )
+    if a_in_b or b_in_a:
+        raise ValueError(
+            f"Invalid polygon topology in part {part_idx}: "
+            f"holes {idx_a} and {idx_b} are nested or overlapping."
+        )
+
+
+def _validate_multipart_pair(
+    part_a: tuple[Ring2D, tuple[Ring2D, ...]],
+    part_b: tuple[Ring2D, tuple[Ring2D, ...]],
+    *,
+    idx_a: int,
+    idx_b: int,
+) -> None:
+    """Ensure two MultiPolygon parts neither cross, share edges, nor overlap interiors."""
+    ext_a, holes_a = part_a
+    ext_b, holes_b = part_b
+    if _rings_cross_or_share_edge(ext_a, ext_b):
+        raise ValueError(
+            f"Invalid MultiPolygon topology: parts {idx_a} and {idx_b} "
+            "cross or share an edge."
+        )
+    if any(_rings_cross_or_share_edge(ext_b, h) for h in holes_a) or any(
+        _rings_cross_or_share_edge(ext_a, h) for h in holes_b
+    ):
+        raise ValueError(
+            f"Invalid MultiPolygon topology: parts {idx_a} and {idx_b} "
+            "intersect along a hole boundary."
+        )
+    b_in_a = any(
+        _point_strictly_inside_part(px, py, ext_a, holes_a)
+        for px, py in _ring_sample_points(ext_b)
+    )
+    a_in_b = any(
+        _point_strictly_inside_part(px, py, ext_b, holes_b)
+        for px, py in _ring_sample_points(ext_a)
+    )
+    if b_in_a or a_in_b:
+        raise ValueError(
+            f"Invalid MultiPolygon topology: parts {idx_a} and {idx_b} "
+            "overlap or are nested."
+        )
+
+
 def _validate_topology_pure_python(parts: PolygonParts) -> None:
-    """Validate ring simplicity and hole containment without external libraries."""
+    """Validate polygon and MultiPolygon topology without external libraries.
+
+    Checks ring simplicity (no self-intersections), hole-exterior non-crossing
+    and full containment (including concave notches via vertex and edge-midpoint
+    checks), pairwise hole disjointness/non-nesting, and pairwise MultiPolygon
+    non-overlap/non-nesting (allowing valid islands strictly inside holes).
+    Shapely/GEOS remains the authoritative OGC Simple Features validator when
+    installed in the build environment (e.g., for multi-point tangent
+    interior-disconnection corner cases).
+    """
     for part_idx, (exterior, holes) in enumerate(parts):
         ext_hit = _find_ring_self_intersection(exterior)
         if ext_hit is not None:
@@ -229,11 +421,23 @@ def _validate_topology_pure_python(parts: PolygonParts) -> None:
                     f"Invalid hole {hole_idx} topology in part {part_idx}: "
                     f"self-intersection between edges {hole_hit[0]} and {hole_hit[1]}."
                 )
-            if not all(_point_covered_by_ring(px, py, exterior) for px, py in hole):
-                raise ValueError(
-                    f"Invalid polygon topology in part {part_idx}: "
-                    f"hole {hole_idx} lies outside exterior ring."
+            _validate_hole_against_exterior(
+                hole, exterior, part_idx=part_idx, hole_idx=hole_idx
+            )
+        for idx_a in range(len(holes)):
+            for idx_b in range(idx_a + 1, len(holes)):
+                _validate_hole_pair(
+                    holes[idx_a],
+                    holes[idx_b],
+                    part_idx=part_idx,
+                    idx_a=idx_a,
+                    idx_b=idx_b,
                 )
+    for idx_a in range(len(parts)):
+        for idx_b in range(idx_a + 1, len(parts)):
+            _validate_multipart_pair(
+                parts[idx_a], parts[idx_b], idx_a=idx_a, idx_b=idx_b
+            )
 
 
 def _validate_topology(parts: PolygonParts, *, use_shapely: bool = True) -> None:

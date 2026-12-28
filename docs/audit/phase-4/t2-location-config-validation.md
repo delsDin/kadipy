@@ -48,10 +48,10 @@
 | CRS et ordre des axes | `urn:ogc:def:crs:OGC:1.3:CRS84` (WGS84, ordre `(lon, lat)` dans `_benin_boundary.py` ; API `Location(lat, lon)`) |
 | Licence et attribution | **CC BY 3.0 IGO** (`http://creativecommons.org/licenses/by/3.0/igo/legalcode`), attribuée dans les constantes du module |
 | Géométrie | `MultiPolygon` valide, `1` partie, `0` trou, `8 864` sommets, enveloppe `(0.77457, 6.234060514000021, 3.8517, 12.408611109999981)` |
-| Générateur reproductible | `scripts/generate_benin_boundary.py` (hors chemin d'exécution `kadi/` ; validation structurelle + validation topologique OGC via `shapely`/`explain_validity` et repli Python pur : aire non nulle, absence d'auto-intersection, inclusion des trous) |
+| Générateur reproductible | `scripts/generate_benin_boundary.py` (hors chemin d'exécution `kadi/` ; validation structurelle + validation topologique OGC via `shapely`/`explain_validity` et repli Python pur couvrant aire non nulle, simplicité des anneaux, non-croisement/inclusion des trous y compris sur géométries concaves, disjonction des trous et absence de chevauchement/imbrication des parties `MultiPolygon`) |
 | Module compilé généré | `kadi/weather/_benin_boundary.py` (`556 514` octets après `ruff format`, constantes immuables incluant l'index statique `BENIN_ADM0_Y_STRIPS` de `256` bandes de latitude, `0` dépendance externe, `0` lecture fichier au runtime) |
 | Parité oracle `shapely.covers()` (`OR-WE-01`) | **`0` divergence** sur `37/37` points témoins, `8 864/8 864` sommets et `5 000/5 000` points aléatoires déterministes dans l'enveloppe (`BENIN_ADM0_Y_STRIPS` vs parcours complet et `shapely.covers()`) |
-| Temps d'exécution médian (`covers` Python pur, `5` passes x `100` appels sur `5` points représentatifs dont la bande la plus dense) | **`0,0155 ms/appel`** sur Python `3.14.4` local (`0,1014 ms/appel` sous `sys.settrace` simulant le traçage `coverage.py` de Python `3.12`) ; budget contractuel `< 10 ms/appel`. Python `3.12` et `3.13` ne sont pas installés localement et seront vérifiés par la matrice CI GitHub. |
+| Temps d'exécution médian (`covers` Python pur, `5` passes x `100` appels sur `5` points représentatifs dont la bande la plus dense) | **`0,0155 ms/appel`** sur Python `3.14.4` local (`0,1014 ms/appel` sous `sys.settrace`) ; budget `< 10 ms/appel` confirmé en CI GitHub sur Python `3.12`, `3.13` et `3.14` (`d1bdf56`, `1 206` tests passés sur chaque version ; couverture CI `87,38 %`). Note : le job non bloquant `Tests d'intégration (réseau réel)` présente des timeouts HTTP 403/CHIRPS connus et ne constitue pas une validation réseau complète. |
 
 ### Procédure de mise à jour future du polygone (hors gouvernance générale `QU-5`)
 
@@ -81,8 +81,8 @@ Pour régénérer `kadi/weather/_benin_boundary.py` après approbation d'une dem
 | `UV_PROJECT_ENVIRONMENT=.kadi_venv uv run --locked lint-imports` | `Analyzed 45 files, 91 dependencies. Contracts: 5 kept, 0 broken.` |
 | `uv lock --check` | `Resolved 93 packages` (code `0`, aucune dépendance modifiée) |
 | Validation configuration CI (`pre-commit validate-config`, `ISSUE_TEMPLATE`, `test_ci_quality_scope.py`) | Succès (`18 passed`) |
-| Tests T2 (`unit`, `property`, `security`, `performance`, doctests `location.py`/`providers.py`, `test_session.py`, `test_root_api.py`, sécurité désérialisation) | `216 passed in 3.80s` (`0` échec, `0` erreur) |
-| Suite complète hors ligne `pytest` + couverture globale | `1 206 passed, 1 skipped (xlrd), 4 deselected (network)` ; couverture globale `88 %` (`>= 85 %`) |
+| Tests T2 (`unit`, `property`, `security`, `performance`, doctests `location.py`/`providers.py`, `test_session.py`, `test_root_api.py`, sécurité désérialisation) | `217 passed in 4.27s` (`0` échec, `0` erreur) |
+| Suite complète hors ligne `pytest` + couverture globale | `1 207 passed, 1 skipped (xlrd), 4 deselected (network)` ; couverture globale `88 %` (`>= 85 %`) |
 | Couverture modules migrés T2 (lignes + branches) | `kadi/weather/location.py` : **`100 %`** (`98/98` stmts, `40/40` branches) ; `kadi/weather/_benin_boundary.py` : **`100 %`** (`17/17` stmts) ; `kadi/weather/providers.py` : **`100 %`** (`20/20` stmts) ; `kadi/weather/session.py` : `76 %` (contre `61 %` avant T2 ; partie T2 couverte à `100 %`) |
 | Sous-processus isolés (`CC-07`, `FR-WE-70`, sans extra `geo`) | `0` lecture/écriture fichier, `0` lecture `os.environ`, `0` SQLite, `0` réseau, `0` `kadi._legacy`, `0` paquet `geo` |
 | Retrait `WeatherSession` (`ADR-0004`) | Retiré de `kadi`, `kadi.weather` et `kadi.weather.session` (`AttributeError` vérifié) |
