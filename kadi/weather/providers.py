@@ -1057,29 +1057,72 @@ def _normalize_chirps_pixel(raw_value: float, nodata: object) -> float:
     return 0.0 if raw_value == 0.0 else raw_value
 
 
+def _project_location_to_dataset_crs(
+    crs: object,
+    *,
+    loc: Location,
+) -> tuple[float, float]:
+    """Validate raster CRS and map WGS84 ``(lon, lat)`` into the dataset CRS."""
+    if crs is None:
+        raise SourceUnavailableError(
+            "CHIRPS raster is missing a coordinate reference system (CRS).",
+            source=_CHIRPS_SOURCE,
+        )
+    from rasterio.crs import CRS
+    from rasterio.warp import transform
+
+    if not isinstance(crs, CRS) or not crs:
+        raise SourceUnavailableError(
+            "CHIRPS raster has an invalid or empty coordinate reference system.",
+            source=_CHIRPS_SOURCE,
+        )
+    wgs84 = CRS.from_epsg(4326)
+    try:
+        if crs == wgs84 or crs.to_epsg() == 4326:
+            return loc.lon, loc.lat
+        xs, ys = transform(wgs84, crs, [loc.lon], [loc.lat])
+    except Exception as exc:
+        raise SourceUnavailableError(
+            "Failed to transform WGS84 location coordinates into CHIRPS raster "
+            f"CRS ({type(exc).__name__}).",
+            source=_CHIRPS_SOURCE,
+        ) from exc
+    if len(xs) != 1 or len(ys) != 1:
+        raise SourceUnavailableError(
+            "CHIRPS CRS coordinate transformation returned an unexpected shape.",
+            source=_CHIRPS_SOURCE,
+        )
+    x_coord = float(xs[0])
+    y_coord = float(ys[0])
+    if not (math.isfinite(x_coord) and math.isfinite(y_coord)):
+        raise SourceUnavailableError(
+            "CHIRPS CRS coordinate transformation produced non-finite coordinates.",
+            source=_CHIRPS_SOURCE,
+        )
+    return x_coord, y_coord
+
+
 def _read_chirps_dataset_pixel(dataset: Any, *, loc: Location) -> float:
-    """Read a single WGS84 point value from an opened CHIRPS raster dataset."""
+    """Read a single point value from an opened CHIRPS raster dataset."""
     if getattr(dataset, "count", 0) < 1:
         raise SourceUnavailableError(
             "CHIRPS raster has no data bands.",
             source=_CHIRPS_SOURCE,
         )
-    crs = getattr(dataset, "crs", None)
-    if crs is not None and not getattr(crs, "is_geographic", True):
-        raise SourceUnavailableError(
-            "CHIRPS raster uses a non-geographic CRS; expected WGS84.",
-            source=_CHIRPS_SOURCE,
-        )
+    x_coord, y_coord = _project_location_to_dataset_crs(
+        getattr(dataset, "crs", None),
+        loc=loc,
+    )
     bounds = dataset.bounds
     if not (
-        bounds.left <= loc.lon <= bounds.right
-        and bounds.bottom <= loc.lat <= bounds.top
+        bounds.left <= x_coord <= bounds.right
+        and bounds.bottom <= y_coord <= bounds.top
     ):
         raise SourceUnavailableError(
             f"Location ({loc.lat}, {loc.lon}) lies outside CHIRPS raster bounds.",
             source=_CHIRPS_SOURCE,
         )
-    row, col = dataset.index(loc.lon, loc.lat)
+    row, col = dataset.index(x_coord, y_coord)
     row = min(max(int(row), 0), int(dataset.height) - 1)
     col = min(max(int(col), 0), int(dataset.width) - 1)
     from rasterio.windows import Window

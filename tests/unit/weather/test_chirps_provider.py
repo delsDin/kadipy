@@ -32,7 +32,7 @@ def _make_geotiff_bytes(
     north: float = 12.6,
     pixel_size: float = 0.05,
     nodata: float | None = -9999.0,
-    crs: str = "EPSG:4326",
+    crs: str | None = "EPSG:4326",
 ) -> bytes:
     """Create a tiny valid in-memory GeoTIFF for deterministic offline CHIRPS tests."""
     rasterio = pytest.importorskip("rasterio")
@@ -428,12 +428,33 @@ def test_chirps_rejects_http_errors_corrupt_rasters_oob_and_oversized_without_ca
         north=12.6,
         pixel_size=0.5,
     )
-    projected_tif = _make_geotiff_bytes(
-        np.full((4, 4), 5.0, dtype=np.float32),
+    missing_crs_tif = _make_geotiff_bytes(
+        np.full((14, 8), 5.0, dtype=np.float32),
+        west=0.5,
+        north=12.6,
+        pixel_size=0.5,
+        crs=None,
+    )
+    # Degree-sized bounds in EPSG:3857 contain raw WGS84 (2.6303, 9.3372)
+    # but exclude transformed Web Mercator meters (~292804, ~1044044),
+    # proving raw WGS84 coordinates are never passed directly to dataset.index().
+    projected_oob_tif = _make_geotiff_bytes(
+        np.full((14, 8), 5.0, dtype=np.float32),
         west=0.5,
         north=12.6,
         pixel_size=0.5,
         crs="EPSG:3857",
+    )
+    untransformable_crs_tif = _make_geotiff_bytes(
+        np.full((14, 8), 5.0, dtype=np.float32),
+        west=0.5,
+        north=12.6,
+        pixel_size=0.5,
+        crs=(
+            'LOCAL_CS["engineering",'
+            'UNIT["metre",1,AUTHORITY["EPSG","9001"]],'
+            'AXIS["Easting",EAST],AXIS["Northing",NORTH]]'
+        ),
     )
 
     bad_payloads: list[tuple[str, bytes | tuple[int, bytes] | Exception]] = [
@@ -444,7 +465,9 @@ def test_chirps_rejects_http_errors_corrupt_rasters_oob_and_oversized_without_ca
         ("corrupt_bytes", b"not-a-geotiff-header"),
         ("out_of_bounds", oob_tif),
         ("non_finite_inf", inf_tif),
-        ("non_geographic_crs", projected_tif),
+        ("missing_crs", missing_crs_tif),
+        ("projected_crs_oob_degree_bounds", projected_oob_tif),
+        ("untransformable_crs", untransformable_crs_tif),
     ]
 
     for label, payload in bad_payloads:
@@ -490,3 +513,116 @@ def test_chirps_rejects_http_errors_corrupt_rasters_oob_and_oversized_without_ca
             tiny_provider.fetch_history(parakou, start="2025-06-01", end="2025-06-01")
         assert exc_size.value.source == "chirps"
         assert cache.stats().total_entries == 0
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-WE-12")
+@pytest.mark.requirement("FR-WE-16")
+@pytest.mark.requirement("CC-01")
+def test_chirps_crs_validation_and_exact_pixel_transformation(
+    tmp_path: Path,
+    parakou: Location,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Validate WGS84, projected, other geographic, missing, and invalid CRS pixel reads."""
+    pytest.importorskip("rasterio")
+    import rasterio.warp
+    from rasterio.crs import CRS
+
+    from kadi.weather.providers import _project_location_to_dataset_crs
+
+    url = f"{CHIRPS_V3_DAILY_RNL_URL}/2025/chirps-v3.0.2025.06.01.tif"
+    clock = lambda: datetime(2026, 6, 1, tzinfo=UTC)  # noqa: E731
+
+    def _fetch_single(tif_bytes: bytes, db_name: str) -> float:
+        db_path = tmp_path / db_name
+        settings = Settings(cache_dir=tmp_path, cache_db_path=db_path)
+        transport = _RecordingChirpsTransport({url: tif_bytes})
+        with (
+            HttpClient(settings, transport=transport) as client,
+            CacheStore(db_path, clock=clock) as cache,
+        ):
+            provider = ChirpsProvider(
+                http_client=client, cache=cache, settings=settings, clock=clock
+            )
+            series = provider.fetch_history(
+                parakou, start="2025-06-01", end="2025-06-01"
+            )
+        return float(series.to_dataframe()["precip_mm"].iloc[0])
+
+    # 1. EPSG:4326 heterogeneous grid: Parakou (lon=2.6303, lat=9.3372) -> row=1, col=1.
+    wgs84_grid = np.arange(16, dtype=np.float32).reshape(4, 4)
+    wgs84_grid[1, 1] = 27.5
+    wgs84_tif = _make_geotiff_bytes(
+        wgs84_grid, west=2.5, north=9.5, pixel_size=0.1, crs="EPSG:4326"
+    )
+    assert _fetch_single(wgs84_tif, "crs_4326.db") == pytest.approx(27.5)
+
+    # 2. Projected CRS (EPSG:32631 UTM 31N): Parakou transforms to (~459402.86, ~1032153.66)
+    # -> row=1, col=1 in grid west=458000, north=1034000, pixel_size=1000.
+    utm_grid = np.arange(16, dtype=np.float32).reshape(4, 4)
+    utm_grid[1, 1] = 41.25
+    utm_tif = _make_geotiff_bytes(
+        utm_grid, west=458000.0, north=1034000.0, pixel_size=1000.0, crs="EPSG:32631"
+    )
+    assert _fetch_single(utm_tif, "crs_32631.db") == pytest.approx(41.25)
+
+    # 3. Other geographic CRS (EPSG:4269 NAD83): must explicitly invoke rasterio.warp.transform
+    # and read the transformed pixel from a heterogeneous grid.
+    real_transform = rasterio.warp.transform
+    transform_calls: list[tuple[CRS, CRS]] = []
+
+    def _spying_transform(
+        src_crs: CRS, dst_crs: CRS, xs: list[float], ys: list[float]
+    ) -> tuple[list[float], list[float]]:
+        transform_calls.append((src_crs, dst_crs))
+        return real_transform(src_crs, dst_crs, xs, ys)
+
+    nad83_grid = np.arange(16, dtype=np.float32).reshape(4, 4)
+    nad83_grid[1, 1] = 19.75
+    nad83_tif = _make_geotiff_bytes(
+        nad83_grid, west=2.5, north=9.5, pixel_size=0.1, crs="EPSG:4269"
+    )
+    monkeypatch.setattr(rasterio.warp, "transform", _spying_transform)
+    assert _fetch_single(nad83_tif, "crs_4269.db") == pytest.approx(19.75)
+    assert len(transform_calls) == 1
+    assert transform_calls[0][1].to_epsg() == 4269
+    monkeypatch.setattr(rasterio.warp, "transform", real_transform)
+
+    # 4. Geographic CRS with distinct prime meridian / units (EPSG:4807 NTF Paris):
+    # Parakou WGS84 (2.6303, 9.3372) transforms to (~0.326162, ~10.372337) -> row=3, col=0,
+    # whereas raw WGS84 would erroneously hit row=5, col=5 (trap value 99.0).
+    ntf_grid = np.full((6, 6), 5.0, dtype=np.float32)
+    ntf_grid[3, 0] = 18.5
+    ntf_grid[5, 5] = 99.0
+    ntf_tif = _make_geotiff_bytes(
+        ntf_grid, west=0.0, north=12.0, pixel_size=0.5, crs="EPSG:4807"
+    )
+    assert _fetch_single(ntf_tif, "crs_4807.db") == pytest.approx(18.5)
+
+    # 5. Non-finite transformation output, unexpected shape, and empty/invalid CRS fail cleanly.
+    with pytest.raises(SourceUnavailableError) as exc_empty:
+        _project_location_to_dataset_crs(CRS(), loc=parakou)
+    assert exc_empty.value.source == "chirps"
+
+    with pytest.raises(SourceUnavailableError) as exc_none:
+        _project_location_to_dataset_crs(None, loc=parakou)
+    assert exc_none.value.source == "chirps"
+
+    monkeypatch.setattr(
+        rasterio.warp,
+        "transform",
+        lambda _src, _dst, _xs, _ys: ([float("inf")], [10.0]),
+    )
+    with pytest.raises(SourceUnavailableError) as exc_inf:
+        _fetch_single(utm_tif, "crs_nonfinite.db")
+    assert exc_inf.value.source == "chirps"
+
+    monkeypatch.setattr(
+        rasterio.warp,
+        "transform",
+        lambda _src, _dst, _xs, _ys: ([], []),
+    )
+    with pytest.raises(SourceUnavailableError) as exc_shape:
+        _project_location_to_dataset_crs(CRS.from_epsg(32631), loc=parakou)
+    assert exc_shape.value.source == "chirps"
