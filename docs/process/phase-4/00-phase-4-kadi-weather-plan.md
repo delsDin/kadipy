@@ -279,7 +279,7 @@ Exigences principales : `FR-WE-30` à `FR-WE-36` et `FR-WE-40` à `FR-WE-44`.
 
 Exigences principales : `FR-WE-50` à `FR-WE-58`, `FR-X-02`.
 
-**Sortie T6 (en attente de PR et CI multi-version) :** implémenté et vérifié localement sur `feat/phase4-t6-water` (`docs/audit/phase-4/t6-water-validation.md`, `water.py` `99 %` lignes/branches, `OR-WE-07` exact `543,3461 mm`, `OR-WE-08` Ex. 18 `3,8801 mm/j`, `OR-WE-09` SCS-CN exact, `pytest tests/` `1 408 passed, 1 skipped, 6 deselected`, doctests `17 passed` séparés, venv vierge sans `geo` `280 passed, 10 skipped`) ; T7 (`drought`, porte `DC-WE-03`) non démarré et `kadi.weather` maintenu à `not_started` dans le registre de migration.
+**Sortie T6 (en attente de PR et CI multi-version) :** implémenté et vérifié localement sur `feat/phase4-t6-water` (`docs/audit/phase-4/t6-water-validation.md`, `water.py` `99 %` lignes/branches, `OR-WE-07` exact `543,3461 mm`, `OR-WE-08` Ex. 18 `3,8801 mm/j`, `OR-WE-09` SCS-CN exact, `pytest tests/` `1 409 passed, 1 skipped, 6 deselected`, doctests `17 passed` séparés, venv vierge sans `geo` `280 passed, 10 skipped`) ; T7 (`drought`, porte `DC-WE-03`) non démarré et `kadi.weather` maintenu à `not_started` dans le registre de migration.
 
 ### T7 - Sécheresse et risque de pluie
 

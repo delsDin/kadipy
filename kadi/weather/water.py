@@ -14,10 +14,14 @@ KadiPy 2.0.0:
   ``SoilParameters``, ``soil_parameters``; ``FR-WE-53``) and FAO-56 crop
   coefficients (``CROP_KC``, ``CropStage``, ``crop_coefficient``;
   ``FR-WE-57``).
-- Daily FAO-56 Chapter 8 bucket water balance (``water_balance``,
+- Daily simplified root-zone bucket water balance (``water_balance``,
   ``WaterBalanceResult``; ``FR-WE-54``, ``FR-WE-55``, ``FR-WE-58``) and
   multi-crop stress summary reports (``water_balance_report``,
-  ``WaterBalanceReport``; ``FR-X-02``).
+  ``WaterBalanceReport``; ``FR-X-02``), driven by standard potential crop
+  water demand ``ETc = Kc * ET0`` (FAO-56 Ch. 6) without water-stress
+  coefficient ``Ks`` / ``RAW`` actual evapotranspiration (``ETa``, FAO-56
+  Ch. 8 Eqs. 82-84) and defaulting to an initial root zone at field capacity
+  (``initial_deficit_mm = 0.0``, ``reserve_mm = taw_mm``).
 
 All functions are pure (zero network, cache, or filesystem I/O), never mutate
 caller-provided DataFrames, never silently replace missing observations with
@@ -263,6 +267,14 @@ class WaterBalanceResult:
     Tabular daily series are defensively deep-copied at construction into a
     private slot and exposed exclusively as fresh deep copies via
     :meth:`to_dataframe` (no mutable ``.daily`` public attribute).
+
+    Note:
+        ``total_etc_mm`` and the daily ``etc_mm`` column represent standard
+        potential crop water demand (``ETc = Kc * ET0``, FAO-56 Ch. 6), not
+        stress-reduced actual evapotranspiration (``ETa = Ks * ETc``, FAO-56
+        Ch. 8 Eqs. 82-84). Even when the soil reserve reaches ``0.0 mm``
+        (``deficit_mm == taw_mm``), ``etc_mm`` continues to report unreduced
+        potential demand while soil depletion stays clamped at ``taw_mm``.
     """
 
     daily: InitVar[pd.DataFrame]
@@ -295,8 +307,9 @@ class WaterBalanceResult:
         Returns:
             pd.DataFrame: Daily table indexed by ``date`` with canonical columns
                 ``precip_mm``, ``runoff_mm``, ``effective_precip_mm``,
-                ``et0_mm``, ``etc_mm``, ``deficit_mm``, ``reserve_mm``, and
-                ``stress_index``.
+                ``et0_mm``, ``etc_mm`` (standard potential crop demand
+                ``Kc * ET0``, not actual ``ETa``), ``deficit_mm``,
+                ``reserve_mm``, and ``stress_index``.
         """
         return self._daily.copy(deep=True)
 
@@ -1061,7 +1074,21 @@ def water_balance(
     provenance: tuple[ProvenanceEntry, ...] = (),
     simulated: bool = False,
 ) -> WaterBalanceResult:
-    """Compute a daily FAO-56 Chapter 8 root-zone water balance.
+    """Compute a daily simplified root-zone bucket water balance.
+
+    Uses standard potential crop water demand ``ETc = Kc * ET0`` (FAO-56 Ch. 6)
+    with bounded daily depletion ``deficit_t = clip(deficit_{t-1} - P_eff_t +
+    ETc_t, 0, TAW)`` and ``reserve_t = TAW - deficit_t``. Does **not** compute
+    water-stress-reduced actual evapotranspiration (``ETa = Ks * ETc`` via
+    ``RAW = p * TAW``, FAO-56 Ch. 8 Eqs. 82-84): when soil water is exhausted
+    (``reserve_mm == 0.0``, ``deficit_mm == taw_mm``), depletion remains
+    clamped at ``taw_mm`` while ``etc_mm`` and ``total_etc_mm`` still report
+    unreduced potential crop demand ``ETc``.
+
+    By default ``initial_deficit_mm = 0.0``, which assumes the root zone starts
+    at field capacity (``reserve_mm = taw_mm``, 100 % full available water on
+    day 0). Callers starting in dry-season conditions without a spin-up period
+    should pass an explicit ``initial_deficit_mm > 0.0``.
 
     Selects ``"penman_monteith"`` if and only if ``elevation_m`` is explicitly
     provided and all three Penman-Monteith meteorological columns
@@ -1084,6 +1111,10 @@ def water_balance(
         elevation_m: Optional station elevation in meters (``[-500.0, 9000.0]``).
             When provided, activates full FAO-56 Penman-Monteith ``ET0``.
         initial_deficit_mm: Starting soil water depletion in ``[0.0, taw_mm]``.
+            Defaults to ``0.0``, corresponding to a soil initially at field
+            capacity (``reserve_mm = taw_mm``, 100 % available water). Pass an
+            explicit positive value (for example ``0.5 * taw_mm``) when
+            starting outside wet/field-capacity conditions.
         stress_threshold: Stress index threshold in ``[0.0, 1.0]``; days with
             ``stress_index > stress_threshold`` are counted in ``stress_days``.
         provenance: Immutable tuple of :class:`ProvenanceEntry` metadata.
@@ -1299,7 +1330,11 @@ def water_balance_report(
 
     Implements ``FR-X-02`` and ``UC-3`` alternative scenario A2 over the closed
     calendar range ``[start, end]``, counting days with
-    ``stress_index > stress_threshold`` for every requested crop.
+    ``stress_index > stress_threshold`` for every requested crop. Inherits the
+    modeling assumptions of :func:`water_balance`: ``etc_mm`` reports standard
+    potential crop demand (``ETc = Kc * ET0``, not actual ``ETa``) and
+    ``initial_deficit_mm = 0.0`` assumes initial field capacity
+    (``reserve_mm = taw_mm``).
 
     Args:
         series: Canonical daily weather DataFrame covering ``[start, end]``.
@@ -1313,6 +1348,7 @@ def water_balance_report(
         stage: FAO-56 crop stage (``"initial"``, ``"mid"``, or ``"end"``).
         elevation_m: Optional station elevation in meters for Penman-Monteith.
         initial_deficit_mm: Starting soil water depletion in ``[0.0, taw_mm]``.
+            Defaults to ``0.0`` (field capacity, ``reserve_mm = taw_mm``).
         stress_threshold: Stress index threshold in ``[0.0, 1.0]``.
         provenance: Immutable tuple of :class:`ProvenanceEntry` metadata.
         simulated: Whether any upstream input is simulated (viral propagation).

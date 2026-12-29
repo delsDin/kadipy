@@ -46,7 +46,8 @@ Références normatives faisant autorité :
 |---|---|
 | Séries météo | Colonnes canoniques `WeatherSeries` (`precip_mm`, `temp_min_c`, `temp_max_c`, et optionnellement `relative_humidity_pct`, `wind_speed_m_s`, `solar_radiation_mj_m2`), validées sans mutation par `validate_weather_series`. |
 | Précipitations manquantes (`CR-0003`) | `0.0 mm` est une observation valide de jour sec ; `NaN` ou jour absent lève `DataError(required_count, available_count, missing_count)`. Zéro substitution par `0.0`. |
-| Distinction ET0 / ETc | `et0_mm` (référence FAO-56) et `etc_mm = Kc * et0_mm` (culture) sont strictement séparés ; `ETa` et irrigation restent hors périmètre. |
+| Distinction ET0 / ETc / ETa | `et0_mm` (référence FAO-56) et `etc_mm = Kc * et0_mm` (demande potentielle standard de la culture, FAO-56 Ch. 6) sont strictement séparés ; `ETa = Ks * ETc` (`RAW = p * TAW`, FAO-56 Ch. 8 Eqs. 82-84) et l'irrigation ne sont pas estimés (même à `reserve_mm == 0.0`, `etc_mm` reste la demande potentielle non réduite). |
+| État initial du réservoir | Par défaut `initial_deficit_mm = 0.0` (sol supposé initialement à la capacité au champ, `reserve_mm = taw_mm`, 100 % de réserve utile) ; en contexte sec sans spin-up, un `initial_deficit_mm > 0.0` explicite dans `[0.0, taw_mm]` doit être fourni. |
 | Sélection ET0 (`3A-1`) | `"penman_monteith"` uniquement si `elevation_m is not None` et les 3 colonnes Penman sont présentes ; `DataError` si `elevation_m` est fourni sans ces colonnes ; `"hargreaves"` si `elevation_m is None`. |
 | Immutabilité (`FR-WE-74`) | `SoilParameters`, `WaterBalanceResult` (stockage privé `_daily`, copie profonde via `.to_dataframe()`, zéro attribut `.daily`), `WaterBalanceReport` (`MappingProxyType`), `SOIL_PARAMS`, `CROP_KC`. |
 | Provenance et simulation (`CC-05`, `CC-06`) | Propagation virale de `simulated` et concaténation de `input_provenance` (météo + SoilGrids lorsque `soil=None`). Zéro repli simulé implicite. |
@@ -61,6 +62,7 @@ Références normatives faisant autorité :
 - `DC-WE-03` (7 classes SPI, avant T7) et `DC-WE-04` (simulation isolée, avant T8) restent `not_opened` / `not_applied`.
 - Les consultations externes (agronome, pédologue, hydrologue INRAB sur `PARAM-WE-01`, `PARAM-WE-03`, `PARAM-WE-04`) restent au statut **`pending`**.
 - Les paramètres pédologiques `SOIL_PARAMS` et les classifications SoilGrids ne sont pas des mesures locales de parcelle et sont explicitement marqués comme provisoires.
+- **Modèle réservoir simplifié (clarification revue PR #364, Option A) :** `etc_mm` et `total_etc_mm` expriment la demande potentielle standard `ETc = Kc * ET0` (sans réduction $K_s$ / `RAW` vers `ETa`, même lorsque `reserve_mm == 0.0`), et `initial_deficit_mm = 0.0` suppose par défaut un sol initialement à la capacité au champ (`reserve_mm = taw_mm`). Toute évolution vers un calcul d'`ETa` via `RAW = p * TAW` et $K_s$ requiert une Change Request et une validation agronomique des fractions `p` par culture.
 - `docs/audit/quality/module-migration-registry.json` maintient `kadi.weather` à `not_started` jusqu'à la clôture T9.
 
 ## 3. Architecture cible livrée
@@ -109,7 +111,7 @@ kadi/weather/
   - `lint-imports` : **5 kept, 0 broken**.
   - Couverture branches `kadi/weather/water.py` : **`99 %`** (`424` stmts, `2` miss, `118` branches).
   - Doctests (`location`, `providers`, `series`, `season`, `growth`, `water`) : **`17 passed`** (séparés).
-  - Suite complète hors ligne (`pytest tests/ -q`) : **`1 408 passed, 1 skipped` (`xlrd`), `6 deselected` (`integration`)**.
+  - Suite complète hors ligne (`pytest tests/ -q`) : **`1 409 passed, 1 skipped` (`xlrd`), `6 deselected` (`integration`)**.
   - Environnement vierge sans `geo` (`tests-no-geo`) : **`ZERO-GEO T6 IMPORT CHECK OK` ; `280 passed, 10 skipped`**.
 - [ ] **CI GitHub Actions multi-version (`Python 3.12`/`3.13`/`3.14`, `tests-no-geo`, `quality-gate`, `Gitleaks`, `CodeQL`) et revue/fusion PR T6** (en attente d'ouverture de la PR).
 

@@ -699,12 +699,19 @@ class Weather:
         stress_threshold: float = 0.5,
         source: WeatherSourceName = "open-meteo",
     ) -> WaterBalanceResult:
-        """Compute the daily FAO-56 root-zone water balance for this locality.
+        """Compute the daily simplified root-zone water balance for this locality.
 
         Reuses cached in-memory historical series for the requested source and
         date range (``FR-WE-72``). Calls :class:`SoilGridsProvider` lazily only
         when ``soil is None``, and never overwrites the detected soil when an
         explicit ``soil`` is passed.
+
+        Note:
+            ``etc_mm`` and ``total_etc_mm`` represent standard potential crop
+            water demand (``ETc = Kc * ET0``, FAO-56 Ch. 6), not stress-reduced
+            actual evapotranspiration (``ETa``). By default,
+            ``initial_deficit_mm = 0.0`` assumes the root zone starts at field
+            capacity (``reserve_mm = taw_mm``, 100 % available water).
 
         Args:
             crop: Canonical English crop name from :data:`kadi.weather.CROP_KC`.
@@ -716,6 +723,7 @@ class Weather:
             elevation_m: Optional station elevation in meters; when set, uses
                 FAO-56 Penman-Monteith ``ET0`` instead of Hargreaves-Samani.
             initial_deficit_mm: Starting soil water depletion in ``[0.0, taw_mm]``.
+                Defaults to ``0.0`` (field capacity, ``reserve_mm = taw_mm``).
             stress_threshold: Stress index threshold in ``[0.0, 1.0]``.
             source: Historical weather source (``"open-meteo"``, ``"chirps"``,
                 or ``"merged"``).
@@ -798,6 +806,10 @@ class Weather:
 
         Fetches historical weather at most once across all requested crops
         (``FR-WE-72``) and calls :class:`SoilGridsProvider` only if ``soil is None``.
+        Inherits :meth:`water_balance` assumptions: ``etc_mm`` reports standard
+        potential crop demand (``ETc``, not actual ``ETa``) and
+        ``initial_deficit_mm = 0.0`` assumes initial field capacity
+        (``reserve_mm = taw_mm``).
 
         Args:
             crops: Non-empty sequence of unique canonical English crop names.
@@ -808,6 +820,7 @@ class Weather:
             stage: FAO-56 crop stage (``"initial"``, ``"mid"``, or ``"end"``).
             elevation_m: Optional station elevation in meters for Penman-Monteith.
             initial_deficit_mm: Starting soil water depletion in ``[0.0, taw_mm]``.
+                Defaults to ``0.0`` (field capacity, ``reserve_mm = taw_mm``).
             stress_threshold: Stress index threshold in ``[0.0, 1.0]``.
             source: Historical weather source (``"open-meteo"``, ``"chirps"``,
                 or ``"merged"``).

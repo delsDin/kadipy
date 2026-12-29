@@ -554,6 +554,55 @@ def test_water_balance_methods_immutability_strict_stress_and_provenance() -> No
 
 
 @pytest.mark.unit
+@pytest.mark.requirement("FR-WE-54")
+@pytest.mark.requirement("FR-WE-55")
+def test_water_balance_potential_etc_at_exhaustion_and_field_capacity_default() -> None:
+    """Verify unreduced potential ETc at zero reserve and default field-capacity start."""
+    loc = Location(lat=9.3041, lon=2.0890, name="Abomey")
+    dry_df = _sample_df(days=15, precip=0.0, tmin=24.0, tmax=36.0)
+    sandy = soil_parameters("sandy")  # taw_mm = 60.0
+
+    # Default initial_deficit_mm=0.0 starts at field capacity (reserve = taw_mm on day 0)
+    res_fc = water_balance(dry_df, loc, crop="maize", soil=sandy)
+    daily_fc = res_fc.to_dataframe()
+    day0_etc = float(daily_fc["etc_mm"].iloc[0])
+    assert float(daily_fc["deficit_mm"].iloc[0]) == pytest.approx(day0_etc, abs=1e-12)
+    assert float(daily_fc["reserve_mm"].iloc[0]) == pytest.approx(
+        sandy.taw_mm - day0_etc, abs=1e-12
+    )
+
+    # Contrast with an explicit 50 % initial depletion (as in uc3/soil_crop_params.json)
+    res_half = water_balance(
+        dry_df,
+        loc,
+        crop="maize",
+        soil=sandy,
+        initial_deficit_mm=0.5 * sandy.taw_mm,
+    )
+    daily_half = res_half.to_dataframe()
+    assert float(daily_half["deficit_mm"].iloc[0]) == pytest.approx(
+        0.5 * sandy.taw_mm + day0_etc, abs=1e-12
+    )
+    assert float(daily_half["reserve_mm"].iloc[0]) == pytest.approx(
+        0.5 * sandy.taw_mm - day0_etc, abs=1e-12
+    )
+
+    # When reserve reaches 0.0 mm, deficit stays clamped at taw_mm while etc_mm still
+    # reports standard potential crop water demand (Kc * ET0), not stress-reduced ETa
+    exhausted = daily_fc.loc[daily_fc["reserve_mm"] == 0.0]
+    assert not exhausted.empty
+    kc_maize_mid = crop_coefficient("maize", "mid")
+    assert np.allclose(exhausted["deficit_mm"], sandy.taw_mm, atol=1e-12)
+    assert np.allclose(
+        exhausted["etc_mm"], exhausted["et0_mm"] * kc_maize_mid, atol=1e-12
+    )
+    assert (exhausted["etc_mm"] > 0.0).all()
+    assert np.allclose(
+        exhausted["reserve_mm"] + exhausted["deficit_mm"], sandy.taw_mm, atol=1e-12
+    )
+
+
+@pytest.mark.unit
 @pytest.mark.requirement("FR-WE-58")
 @pytest.mark.requirement("CC-02")
 @pytest.mark.use_case("UC-3")
