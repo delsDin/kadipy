@@ -2,14 +2,14 @@
 
 | Field | Value |
 |---|---|
-| Status | Approved by maintainer (`2026-12-27`, Phase 4 T1 merged via PR #352 `c75576b` and PR #353 `ab50bf8`; `CR-0001`/`DC-WE-01` implemented in T2 PR #355 `34a5960`; `CR-0002`/`DC-WE-02` applied in PR #354 `e201b04` and `Location` implemented in PR #355 `34a5960`; `CR-0003`/`DC-WE-05` approved and merged in PR #357 `3606709`; T3 Open-Meteo & daily series implemented locally on `feat/phase4-t3-open-meteo-series` with maintainer T3 clarifications 1A/2A/3A/3B/4a-c applied; `DC-WE-03` and `DC-WE-04` remain `not_opened` / `not_applied` before T7 and T8 respectively; external expert reviews remain tracked in Section 19.2) |
+| Status | Approved by maintainer (`2026-12-27`, Phase 4 T1 merged via PR #352 `c75576b` and PR #353 `ab50bf8`; `CR-0001`/`DC-WE-01` implemented in T2 PR #355 `34a5960`; `CR-0002`/`DC-WE-02` applied in PR #354 `e201b04`, `Location` implemented in PR #355 `34a5960` and `season` implemented in PR #362 `f5aa204`; `CR-0003`/`DC-WE-05` applied in PR #357 `3606709` and implemented in T3 PR #358 `9a12bc4`; T4 merged in PR #360 `b4433b6`; T5 merged in PR #362 `f5aa204`; `CR-0004`/`DC-WE-06` approved and applied `2026-12-29` for FAO-56 Ch. 8 `RAW`/`Ks`/`ETa`/mass closure ahead of T6 PR #364 update; `DC-WE-03` and `DC-WE-04` remain `not_opened` / `not_applied` before T7 and T8 respectively; external expert reviews remain tracked in Section 19.2) |
 | Target branch | `refactor/v2.0.0` |
 | Input baseline SHA | `ab50bf8333a03f3e4a4af10badd6df408cc32a25` (PR #353 merged after PR #352 `c75576b`, PR #351 `38acd47`, and PR #350 `7aed7d1`) |
 | Governing ADRs | `ADR-0001`, `ADR-0004`, `ADR-0005`, `ADR-0006`, `ADR-0010` (`D6`) |
 | Governing requirements | `FR-WE-01` to `FR-WE-74` (50), `FR-MA-39` (1), `CC-01` to `CC-15` (13 applicable), `FR-X-01`, `FR-X-02`, `FR-X-05`, `FR-X-06`, `FR-X-07` |
 | Governing use cases | `UC-2`, `UC-3`, `UC-5` (`RainForecast`), `UC-6`, `UC-8`, `UC-9` |
 
-> **Governance note:** This document defines the target contracts for KadiPy `2.0.0` for Phase 4 (lots T2 to T8). `CR-0001` (`DC-WE-01`, Benin ADM0 polygon) and `CR-0002` (`DC-WE-02`, `centre` -> `transitional` regime) were formally approved and applied in PR #354 (`e201b04`) and implemented for `Location` in PR #355 (`34a5960`). `CR-0003` (`DC-WE-05`, no zero-filling on missing precipitation) has been formally approved by the maintainer (`2026-12-28`) and applied in `EXIGENCE.md` and `traceability-matrix.csv` (T3 Step 0 gate). Change Requests `DC-WE-03` (7 McKee SPI classes, before T7) and `DC-WE-04` (isolated simulation module, before T8) remain `not_opened` and `not_applied` and must be formally approved and applied **before each affected implementation lot starts** (Section 19.1).
+> **Governance note:** This document defines the target contracts for KadiPy `2.0.0` for Phase 4 (lots T2 to T8). `CR-0001` (`DC-WE-01`, Benin ADM0 polygon), `CR-0002` (`DC-WE-02`, `centre` -> `transitional` regime), and `CR-0003` (`DC-WE-05`, no zero-filling on missing precipitation) have been approved, applied, and implemented through T2-T5. `CR-0004` (`DC-WE-06`, FAO-56 Chapter 8 `RAW`, `Ks`, `ETa`, unmet evaporative demand, deep percolation, and exact daily mass closure) was formally approved by the maintainer (`2026-12-29`) and applied in `EXIGENCE.md`, `USE-CASE.md`, and `traceability-matrix.csv` ahead of updating T6 (`kadi.weather.water`). Change Requests `DC-WE-03` (7 McKee SPI classes, before T7) and `DC-WE-04` (isolated simulation module, before T8) remain `not_opened` and `not_applied` and must be formally approved and applied **before each affected implementation lot starts** (Section 19.1).
 
 ---
 
@@ -51,7 +51,7 @@ kadi/weather/
 ├── series.py        # build_daily_series, merge_precipitation_series, validate_weather_series, WeatherSeries
 ├── season.py        # onset, cessation, OnsetResult, CessationResult
 ├── growth.py        # CROP_PARAMS, CropGrowthParams, growing_degree_days, GDDResult
-├── water.py         # SOIL_PARAMS, CROP_KC, et0_hargreaves, et0_penman_monteith, runoff, soil_parameters, crop_coefficient, water_balance, water_balance_report, WaterBalanceResult, WaterBalanceReport
+├── water.py         # SOIL_PARAMS, CROP_KC, CROP_DEPLETION_FRACTION, et0_hargreaves, et0_penman_monteith, runoff, soil_parameters, crop_coefficient, crop_depletion_fraction, water_balance, water_balance_report, WaterBalanceResult, WaterBalanceReport
 ├── drought.py       # spi, drought_severity, markov_transitions, hurst_exponent, rain_probability, DroughtSeverity, SPIResult, MarkovResult, HurstResult, DailyRainProb, RainProbResult
 ├── report.py        # locality_report, export_locality_report, LocalityReport
 ├── simulation.py    # simulated_weather, SyntheticWeatherProvider (isolated training/demo entrypoint, QU-4-B)
@@ -80,6 +80,7 @@ kadi/weather/
 __all__ = [
     "CHIRPS_DEFAULT_AVAILABILITY_LAG_DAYS",
     "CHIRPS_V3_DAILY_RNL_URL",
+    "CROP_DEPLETION_FRACTION",
     "CROP_KC",
     "CROP_PARAMS",
     "PROVISIONAL_FORECAST_WEIGHTS",
@@ -119,6 +120,7 @@ __all__ = [
     "build_daily_series",
     "cessation",
     "crop_coefficient",
+    "crop_depletion_fraction",
     "drought_severity",
     "et0_hargreaves",
     "et0_penman_monteith",
@@ -309,6 +311,12 @@ def soil_parameters(soil: SoilClass | str) -> SoilParameters: ...
 
 def crop_coefficient(crop: str, stage: CropStage | str) -> float: ...
 
+def crop_depletion_fraction(
+    crop: str,
+    *,
+    etc_mm: float | None = None,
+) -> float: ...
+
 def water_balance(
     series: pd.DataFrame,
     location: Location,
@@ -319,6 +327,7 @@ def water_balance(
     elevation_m: float | None = None,
     initial_deficit_mm: float = 0.0,
     stress_threshold: float = 0.5,
+    depletion_fraction: float | None = None,
     provenance: tuple[ProvenanceEntry, ...] = (),
     simulated: bool = False,
 ) -> WaterBalanceResult: ...
@@ -335,6 +344,7 @@ def water_balance_report(
     elevation_m: float | None = None,
     initial_deficit_mm: float = 0.0,
     stress_threshold: float = 0.5,
+    depletion_fraction: float | None = None,
     provenance: tuple[ProvenanceEntry, ...] = (),
     simulated: bool = False,
 ) -> WaterBalanceReport: ...
@@ -497,6 +507,7 @@ class Weather:
         elevation_m: float | None = None,
         initial_deficit_mm: float = 0.0,
         stress_threshold: float = 0.5,
+        depletion_fraction: float | None = None,
         source: WeatherSourceName = "open-meteo",
     ) -> WaterBalanceResult: ...
 
@@ -522,6 +533,7 @@ class Weather:
         elevation_m: float | None = None,
         initial_deficit_mm: float = 0.0,
         stress_threshold: float = 0.5,
+        depletion_fraction: float | None = None,
         source: WeatherSourceName = "open-meteo",
     ) -> WaterBalanceReport: ...
 ```
@@ -714,7 +726,7 @@ Every weather tabular payload uses a daily `DatetimeIndex` named `"date"` (sorte
 | Reference ET0 (Hargreaves, `FR-WE-50`) | `et0_hargreaves` | `0.408 * 0.0023 * Ra * (Tmean + 17.8) * sqrt(max(0, Tmax - Tmin))` | Allen et al. (1998), FAO-56 Eq. 52 (with Eqs. 21-25 for `Ra`) | Clamped `>= 0.0`; validated against `water_balance_invariants_oracle.json` (`sum=543.3461`) |
 | Reference ET0 (Penman-Monteith, `FR-WE-51`, `52`) | `et0_penman_monteith` | Full daily FAO-56 Penman-Monteith (`G = 0`, explicit `elevation_m`, `P` Eq. 7, `gamma` Eq. 8, `delta` Eq. 13, `es` Eqs. 11-12, `ea` Eq. 17 or Eq. 19, `Rso` Eq. 37, `Rns` Eq. 38, `Rnl` Eq. 39) | Allen et al. (1998), FAO-56 Eq. 6 & Example 18 (Uccle, `3.88` -> `3.9 mm/day`) | Fixes legacy hardcoded `z=200 m` and `rnl=0.2*Rs`; validates `RH` in `[0, 100]` and `wind_speed_m_s >= 0` (`ValidationError`) |
 | Runoff (`FR-WE-56`) | `runoff` | SCS-CN with AMC I (`< 12.5 mm`), AMC II (`[12.5, 35.5]`), AMC III (`> 35.5 mm`), `S = 25400/CN - 254`, `Ia = 0.2*S` | USDA-SCS (1972) / NEH-4; Mishra & Singh (2003) | `0.0` when `precip_mm <= Ia` |
-| Water balance (`FR-WE-54`, `55`, `58`) | `water_balance` | Daily bucket: `dr = clip(dr - P_eff + ETc, 0, TAW)`, `reserve = TAW - dr`, `stress = dr / TAW` | Allen et al. (1998), FAO-56 Ch. 8 | Strict invariants: `0 <= deficit <= TAW`, `reserve + deficit == TAW` |
+| Water balance (`FR-WE-54`, `55`, `58`, `CR-0004` / `DC-WE-06`) | `water_balance`, `crop_depletion_fraction` | FAO-56 Ch. 8 daily root-zone balance: `p_i = clip(p_base + 0.04*(5.0 - ETc_i), 0.10, 0.80)`, `RAW_i = p_i * TAW`, `D_ref = max(0, dr_prev - P_eff)`, `Ks = 1.0` if `D_ref <= RAW_i` else `max(0, (TAW - D_ref) / (TAW - RAW_i))`, `ETa = min(Ks * ETc, reserve_prev + P_eff)`, `unmet_etc = ETc - ETa`, `DP = max(0, P_eff - ETa - dr_prev)`, `dr = dr_prev - P_eff + ETa + DP`, `reserve = TAW - dr`, `stress_index = 1.0 - Ks` | Allen et al. (1998), FAO-56 Ch. 8 (Eqs. 81, 83, 84, 85, 88 & Table 22 Footnotes 2 & 4) | `CROP_DEPLETION_FRACTION` (`maize=0.55`, `rice=0.20` with Footnote 4 saturation caveat, `cassava=0.35` Year 1, `sorghum=0.55`, `tomato=0.40`), optional `depletion_fraction` override in `(0.0, 1.0)`; exact mass closure `reserve_i - reserve_prev == P_eff - ETa - DP`, `ETc == ETa + unmet_etc`, `reserve + deficit == TAW`, `0 <= deficit <= TAW` |
 | SPI (`FR-WE-60` to `62`, `DE-2C-3`, `DE-2D-1`, `DC-WE-03`) | `spi`, `drought_severity` | **WMO-No. 1090 calendar-month stratified** `window_months`-month totals (`1, 3, 6, 12`), Gamma MLE (`floc=0`), `H(x) = q + (1 - q) * G(x)` (`H(0) = q`), `norm.ppf(clip(H, 1e-6, 1-1e-6))` | McKee et al. (1993); WMO (2012), *SPI User Guide* (`WMO-No. 1090`) | `>= 30` occurrences of target calendar month and `>= 10` positive totals (`DataError` otherwise); excludes incomplete calendar months containing `NaN`; 7 exact McKee categories |
 | Markov (`FR-WE-63`, `64`) | `markov_transitions` | First-order 2-state chain (`wet` if `precip_mm >= min_mm`, else `dry`) over valid adjacent pairs | Gabriel & Neumann (1962) | Pairs with `NaN` skipped; each row sums to `1.0` when observed; `DataError` if transitions `< min_transitions` |
 | Hurst (`FR-WE-65`) | `hurst_exponent` | Rescaled range (R/S) log-log regression over non-overlapping blocks (`min_w=10`, geometric growth `1.5`) | Hurst (1951); Mandelbrot & Wallis (1969) | Minimum `100` valid observations (`DataError`); clamped to `[0.01, 0.99]` |
@@ -830,6 +842,9 @@ class WaterBalanceResult:
     total_effective_precip_mm: float
     total_et0_mm: float
     total_etc_mm: float
+    total_eta_mm: float
+    total_unmet_etc_mm: float
+    total_deep_percolation_mm: float
     mean_stress_index: float
     stress_days: int
     stress_threshold: float
@@ -844,6 +859,10 @@ class WaterBalanceResult:
         return self._daily.copy(deep=True)
 
     def __eq__(self, other: object) -> bool: ...  # compares all public fields and self._daily.equals(other._daily)
+
+# Canonical daily columns of WaterBalanceResult.to_dataframe() (CR-0004 / DC-WE-06):
+# precip_mm, runoff_mm, effective_precip_mm, et0_mm, etc_mm, raw_mm, ks,
+# eta_mm, unmet_etc_mm, deep_percolation_mm, deficit_mm, reserve_mm, stress_index
 
 @dataclass(frozen=True, slots=True)
 class WaterBalanceReport:
@@ -1178,24 +1197,25 @@ Every migrated `kadi.weather` submodule (T2 to T8) must satisfy all mandatory qu
 
 ## 19. Explicitly Deferred Questions, Change Requests, and Open Gates
 
-### 19.1 Change Requests Lifecycle (`DC-WE-01` to `DC-WE-05`)
+### 19.1 Change Requests Lifecycle (`DC-WE-01` to `DC-WE-06`)
 
 Every Change Request below distinguishes three strictly separate governance stages:
-1. **T1 maintainer direction:** `approved_in_T1` (`2026-12-27`, validates the target design in T1 only);
+1. **T1 maintainer direction:** `approved_in_T1` (`2026-12-27`, validates the target design in T1 only; `n/a` for post-T1 review CRs);
 2. **Formal Change Request dossier (`docs/changes/CR-NNNN-*.md`):** `not_opened` until formally authored and approved (`approved`);
 3. **Normative document application (`EXIGENCE.md`, `USE-CASE.md`, `traceability-matrix.csv`):** `not_applied` until applied (`applied`), which is **mandatory before the start of the affected implementation lot**.
 
 | CR ID | Target document / requirement | Change summary | T1 direction | CR & normative status | Blocking gate (must be applied before start of) |
 |---|---|---|---|---|---|
 | `DC-WE-01` (`CR-0001`) | `EXIGENCE.md` §1 line 24, `FR-WE-02`, `USE-CASE.md` `UC-2` | Replace provisional rectangular bbox text with the full unsimplified UN SALB / HDX Benin ADM0 polygon (`DE-1-A`) | `approved_in_T1` | **`implemented`** (`2026-12-27`/`2026-12-28`, PR #354 `e201b04`, PR #355 `34a5960`, `docs/changes/CR-0001-dc-we-01-benin-adm0-study-area.md`) | **T2** (`kadi.weather.location`, satisfied and merged) |
-| `DC-WE-02` (`CR-0002`) | `EXIGENCE.md` §1, `FR-WE-03`, `FR-WE-31`, `USE-CASE.md` `UC-2` | Add `"transitional"` as canonical 3rd rainfall regime for `"centre"` (`7.5 <= lat < 9.0`), using bimodal Walter-Anyadike with `onset_2=None` permitted (`DE-2A-2`) | `approved_in_T1` | **`approved` / `applied`** (`2026-12-27`, PR #354 `e201b04`; `Location` T2 implemented PR #355 `34a5960`; `season` T5 pending) | **T2** (`location`, merged) and **T5** (`season`, normative gate satisfied) |
+| `DC-WE-02` (`CR-0002`) | `EXIGENCE.md` §1, `FR-WE-03`, `FR-WE-31`, `USE-CASE.md` `UC-2` | Add `"transitional"` as canonical 3rd rainfall regime for `"centre"` (`7.5 <= lat < 9.0`), using bimodal Walter-Anyadike with `onset_2=None` permitted (`DE-2A-2`) | `approved_in_T1` | **`implemented`** (`2026-12-27`/`2026-12-28`, PR #354 `e201b04`, `Location` T2 PR #355 `34a5960`, `season` T5 PR #362 `f5aa204`) | **T2** (`location`, merged) and **T5** (`season`, merged) |
 | `DC-WE-03` | `EXIGENCE.md` `FR-WE-62` | Replace 5-category draft aggregation with the 7 symmetric McKee (1993) / WMO-No. 1090 SPI categories (`very_wet`) and exact non-overlapping boundaries (`DE-2C-3`) | `approved_in_T1` | `not_opened` / `not_applied` | **T7** (`drought`) |
 | `DC-WE-04` | `EXIGENCE.md` `FR-WE-73`, `USE-CASE.md` `UC-8` | Replace `Weather(..., simulated=True)` with the isolated training/demo module `kadi.weather.simulation.simulated_weather(..., seed=None)` (`QU-4-B`) | `approved_in_T1` | `not_opened` / `not_applied` | **T8** (`session` / `simulation`) |
-| `DC-WE-05` (`CR-0003`) | `EXIGENCE.md` `FR-WE-21` | Remove automatic `0.0` filling on `1..3`-day precipitation gaps; leave all missing precipitation values as `NaN` and count them in `missing_precip_days` (`FR-WE-21` Option B) | `approved_in_T1` | **`approved` / `applied`** (`2026-12-28`, `docs/changes/CR-0003-dc-we-05-missing-precipitation-nan.md`) | **T3** (`series`, normative gate satisfied upon merge) |
+| `DC-WE-05` (`CR-0003`) | `EXIGENCE.md` `FR-WE-21` | Remove automatic `0.0` filling on `1..3`-day precipitation gaps; leave all missing precipitation values as `NaN` and count them in `missing_precip_days` (`FR-WE-21` Option B) | `approved_in_T1` | **`implemented`** (`2026-12-28`, PR #357 `3606709`, PR #358 `9a12bc4`, `docs/changes/CR-0003-dc-we-05-missing-precipitation-nan.md`) | **T3** (`series`, satisfied and merged) |
+| `DC-WE-06` (`CR-0004`) | `EXIGENCE.md` `FR-WE-54`, `USE-CASE.md` `UC-3`, `weather-contracts.md` | Adopt FAO-56 Chapter 8 root-zone water balance (`RAW`, `Ks` on post-infiltration `D_ref`, `ETa`, `unmet_etc_mm`, `deep_percolation_mm`, `stress_index = 1 - Ks`, Footnote 2 daily `p_i`, optional `depletion_fraction`, exact mass closure) | `n/a` (post-T1 PR #364 review) | **`approved` / `applied`** (`2026-12-29`, `docs/changes/CR-0004-dc-we-06-fao56-water-stress-balance.md`) | **T6** (`water`, normative gate satisfied upon merge before PR #364 update) |
 
 ### 19.2 Preserved Open Reserves and Deferred Gates
 
-- **`G4 / DE-3` (`open`):** Crop reference tables (FAO codes) and market container weights remain blocked; `kadi.weather` defines only minimal agronomic calculation parameters (`CROP_PARAMS`, `CROP_KC`, `SOIL_PARAMS`) with documented sources and never creates a crop/market/container registry.
+- **`G4 / DE-3` (`open`):** Crop reference tables (FAO codes) and market container weights remain blocked; `kadi.weather` defines only minimal agronomic calculation parameters (`CROP_PARAMS`, `CROP_KC`, `CROP_DEPLETION_FRACTION`, `SOIL_PARAMS`) with documented sources and never creates a crop/market/container registry.
 - **`QU-5` (`open`):** Reference-table update governance remains open alongside `DE-3`.
 - **`SPEC-006` (`open`):** Cross-cutting clarifications (`CC-01`, `CC-02`, `FR-DA-30`, `FR-MA-07`) remain explicitly open.
 - **`D7` (`open`):** Price forecasting experimental gate belongs strictly to Phase 5 (`kadi.market`).

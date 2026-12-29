@@ -130,14 +130,15 @@
 
 **Scénario principal**
 1. L'agronome appelle `w.water_balance(crop="maize", soil="loamy")`.
-2. Le système calcule, pour chaque jour, l'évapotranspiration de référence (Hargreaves-Samani ou Penman-Monteith si l'humidité, le vent et le rayonnement sont fournis), le ruissellement SCS-CN, la pluie efficace, l'évapotranspiration de la culture, le déficit, la réserve utile et l'indice de stress.
-3. Le système retourne la table journalière et les statistiques de synthèse.
-4. Le système vérifie l'invariant `réserve + déficit = réserve utile maximale` pour chaque jour.
+2. Le système calcule, pour chaque jour, l'évapotranspiration de référence (Hargreaves-Samani ou Penman-Monteith si l'altitude, l'humidité, le vent et le rayonnement sont fournis), le ruissellement SCS-CN, la pluie efficace, l'évapotranspiration potentielle de la culture (`ETc`), la réserve facilement utilisable (`RAW`), le coefficient de stress (`Ks`), l'évapotranspiration réelle (`ETa`), la demande non satisfaite (`unmet_etc`), la percolation profonde (`DP`), le déficit, la réserve utile et l'indice de stress (`1 - Ks`) selon FAO-56 Chapitre 8 (`CR-0004` / `DC-WE-06`).
+3. Le système retourne la table journalière et les statistiques de synthèse (incluant `total_eta_mm`, `total_unmet_etc_mm` et `total_deep_percolation_mm`).
+4. Le système garantit, pour chaque jour, les invariants `réserve + déficit = réserve utile maximale`, la conservation massique `reserve_t - reserve_prev = precip_eff - ETa - DP` et la partition `ETc = ETa + unmet_etc` (`CR-0004` / `DC-WE-06`).
 
 **Scénarios alternatifs**
-- **A1 — Penman-Monteith** : l'agronome fournit humidité, vent et rayonnement ; le système utilise la formule FAO-56 au lieu de Hargreaves (FR-WE-51).
-- **A2 — Rapport de stress** : l'agronome demande le nombre de jours de stress au-delà d'un seuil, pour chaque culture listée (FR-X-02).
-- **A3 — Paramètres de sol explicites** : l'agronome fournit la réserve utile maximale et le nombre de courbe à la place de la classe de sol.
+- **A1 - Penman-Monteith** : l'agronome fournit altitude, humidité, vent et rayonnement ; le système utilise la formule FAO-56 au lieu de Hargreaves (FR-WE-51).
+- **A2 - Rapport de stress** : l'agronome demande le nombre de jours de stress au-delà d'un seuil, pour chaque culture listée (FR-X-02).
+- **A3 - Paramètres de sol explicites** : l'agronome fournit la réserve utile maximale et le nombre de courbe à la place de la classe de sol.
+- **A4 - Fraction d'épuisement explicite (`CR-0004` / `DC-WE-06`)** : l'agronome fournit `depletion_fraction` dans `(0 ; 1)` pour remplacer la fraction `p` de base FAO-56 Table 22 de la culture (par exemple riz pluvial ou calibration locale).
 
 **Cas d'erreur**
 - **UC-E3-a — Classe de sol inconnue** : `ValidationError` listant les classes supportées (FR-WE-53).
