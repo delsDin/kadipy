@@ -55,18 +55,22 @@ class _DummyTransport:
 @pytest.mark.unit
 @pytest.mark.requirement("CC-07")
 @pytest.mark.requirement("CC-11")
-def test_weather_package_exports_exact_t5_public_api() -> None:
-    """kadi.weather exposes the exact approved T2+T3+T4+T5 public English symbols."""
+def test_weather_package_exports_exact_t6_public_api() -> None:
+    """kadi.weather exposes the exact approved T2+T3+T4+T5+T6 public English symbols."""
     expected = [
         "CHIRPS_DEFAULT_AVAILABILITY_LAG_DAYS",
         "CHIRPS_V3_DAILY_RNL_URL",
+        "CROP_DEPLETION_FRACTION",
+        "CROP_KC",
         "CROP_PARAMS",
         "SOILGRIDS_CLASSIFICATION_URL",
+        "SOIL_PARAMS",
         "WRB_TO_SOIL_CLASS",
         "AgroclimaticZone",
         "CessationResult",
         "ChirpsProvider",
         "CropGrowthParams",
+        "CropStage",
         "ForecastProvider",
         "GDDResult",
         "Location",
@@ -75,18 +79,29 @@ def test_weather_package_exports_exact_t5_public_api() -> None:
         "RainfallRegime",
         "SoilClass",
         "SoilGridsProvider",
+        "SoilParameters",
         "SoilProvider",
+        "WaterBalanceReport",
+        "WaterBalanceResult",
         "Weather",
         "WeatherProvider",
         "WeatherSeries",
         "WeatherSourceName",
         "build_daily_series",
         "cessation",
+        "crop_coefficient",
+        "crop_depletion_fraction",
+        "et0_hargreaves",
+        "et0_penman_monteith",
         "fetch_merged_history",
         "growing_degree_days",
         "merge_precipitation_series",
         "onset",
+        "runoff",
+        "soil_parameters",
         "validate_weather_series",
+        "water_balance",
+        "water_balance_report",
     ]
     assert kadi.weather.__all__ == expected
     for name in expected:

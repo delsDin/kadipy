@@ -64,11 +64,19 @@ def test_phenology_and_hydrology_integration(session):
         pytest.skip("Données historiques insuffisantes pour le calcul GDD.")
 
     try:
-        wb = session.water_balance(crop="maize", soil_type="ferrugineux")
-        assert not wb.empty
-        assert "deficit_eau" in wb.columns
-        assert "reserve_utile" in wb.columns
-    except DataError:
+        from kadi.errors import DataError as KadiDataError
+
+        wb = session.water_balance(
+            crop="maize",
+            soil="ferruginous",
+            start=start_date.strftime("%Y-%m-%d"),
+            end=(end_date - pd.Timedelta(days=2)).strftime("%Y-%m-%d"),
+        )
+        wb_df = wb.to_dataframe()
+        assert not wb_df.empty
+        assert "deficit_mm" in wb_df.columns
+        assert "reserve_mm" in wb_df.columns
+    except (DataError, KadiDataError):
         pytest.skip(
             "Données historiques insuffisantes pour le calcul du bilan hydrique."
         )
