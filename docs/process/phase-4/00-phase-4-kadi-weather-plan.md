@@ -7,8 +7,8 @@
 | Phase | 4 - Agroclimatologie et météo |
 | Module principal | `kadi.weather` |
 | Environnement | `.kadi_venv` |
-| Statut | T0 fusionné (`7aed7d1`, `38acd47`) ; T1 et nomenclature publique fusionnés (`c75576b`, `ab50bf8`) ; T2 fusionné dans `refactor/v2.0.0` (PR #354 `e201b04`, PR #355 `34a5960`, PR #356 `9cdaba7`, CI `17/17` verte sur `442d65b`) ; T3 fusionné dans `refactor/v2.0.0` (PR #357 `3606709`, PR #358 `9a12bc4`, PR #359 `50dd014`, CI `17/17` verte sur `502ecd8`) ; T4 fusionné dans `refactor/v2.0.0` (PR #360 `b4433b6`, PR #361 `be847c3`, `17/17` contrôles CI bloquants verts sur `52928aa`) ; T5 (`season`/`growth`) fusionné dans `refactor/v2.0.0` le `2026-12-28` (PR #362 `f5aa204`, tête revue `18aca98`, `17/17` contrôles CI bloquants verts sur Python `3.12`/`3.13`/`3.14` + `tests-no-geo`, job réseau non bloquant terminé séparément ; façade `Weather` différée à T8 selon arbitrage `1A`) ; T6 non démarré ; `DC-WE-03` et `DC-WE-04` toujours `not_opened` / `not_applied` avant T7 et T8 ; validations externes d'experts maintenues en suivi ; `kadi.weather` conservé à `not_started` dans le registre de migration. |
-| Branche de travail proposée | `docs/phase4-t5-closure-sync` (synchronisation de clôture T5 après fusion PR #362 `f5aa204` ; prochaine étape : T6 `water`) |
+| Statut | T0 fusionné (`7aed7d1`, `38acd47`) ; T1 et nomenclature publique fusionnés (`c75576b`, `ab50bf8`) ; T2 fusionné dans `refactor/v2.0.0` (PR #354 `e201b04`, PR #355 `34a5960`, PR #356 `9cdaba7`, CI `17/17` verte sur `442d65b`) ; T3 fusionné dans `refactor/v2.0.0` (PR #357 `3606709`, PR #358 `9a12bc4`, PR #359 `50dd014`, CI `17/17` verte sur `502ecd8`) ; T4 fusionné dans `refactor/v2.0.0` (PR #360 `b4433b6`, PR #361 `be847c3`, `17/17` contrôles CI bloquants verts sur `52928aa`) ; T5 (`season`/`growth`) fusionné dans `refactor/v2.0.0` le `2026-12-28` (PR #362 `f5aa204`, PR #363 `347ada1`, `17/17` contrôles CI bloquants verts sur `18aca98`) ; T6 (`water`, PR #364 ouverte) : `CR-0004` (`DC-WE-06`, FAO-56 Ch. 8 `RAW`/`Ks`/`ETa`/fermeture massique) approuvée et appliquée le `2026-12-29` dans les documents normatifs avant mise à jour de PR #364 ; `DC-WE-03` et `DC-WE-04` toujours `not_opened` / `not_applied` avant T7 et T8 ; validations externes d'experts maintenues en suivi ; `kadi.weather` conservé à `not_started` dans le registre de migration. |
+| Branche de travail proposée | `docs/phase4-t6-cr-0004-fao56-water-stress` (porte normative `CR-0004` / `DC-WE-06` avant mise à jour de la PR #364 `feat/phase4-t6-water`) |
 | Références | `REACTORISATION.md`, `EXIGENCE.md`, `USE-CASE.md`, `DEMARCHE-REFACTORISATION.md`, `CORE-CONTRACTS.md`, `docs/specifications/contracts/weather-contracts.md`, ADR-0001 à ADR-0010 et registre des décisions |
 
 > **Règle de démarrage :** la Phase 4 peut commencer par l'inventaire T0 et la préparation des décisions. Aucun lot de réécriture fonctionnelle dépendant de CHIRPS ou de l'architecture géospatiale ne doit commencer avant une décision explicite sur `D6`. Les autres décisions métier et scientifiques requises doivent être approuvées avant de figer les algorithmes concernés.
@@ -86,13 +86,14 @@ La Phase 4 doit satisfaire au minimum les objectifs suivants :
 | `QU-1` | Format imprimable de la fiche de localité UC-6 | **`approved` (mainteneur ; consultation conseiller terrain post-v2.0.0)** (`2026-12-27`) | Option `QU-1-A` : CSV et JSON uniquement en v2.0.0 (`LocalityReport` + `kadi.io.write`) ; HTML/PDF différés ultérieurement. |
 | `QU-4` | Public et comportement du mode simulation UC-8 | **`approved` en orientation T1 (`2026-12-27`) ; `DC-WE-04` `not_opened`/`not_applied` (avant T8) ; consultation formateur en attente avant T8** | Option `QU-4-B` : module isolé `kadi.weather.simulation.simulated_weather(..., seed=None)`, sans argument `simulated` sur `Weather(...)`, strictement hors réseau et hors cache réel. |
 
-`D6` est désormais arbitrée dans [ADR-0010](../../adr/ADR-0010-chirps-and-geo-optional-extra.md) (qui remplacera la politique transitoire d'`ADR-0009` lors du lot d'implémentation post-T1). L'état des cinq demandes de changement normatives (distinct des orientations scientifiques T1 et des consultations externes encore en attente) est le suivant :
+`D6` est désormais arbitrée dans [ADR-0010](../../adr/ADR-0010-chirps-and-geo-optional-extra.md) (qui remplacera la politique transitoire d'`ADR-0009` lors du lot d'implémentation post-T1). L'état des six demandes de changement normatives (distinct des orientations scientifiques T1 et des consultations externes encore en attente) est le suivant :
 
 1. **`CR-0001` (`DC-WE-01`, polygone national ADM0 du Bénin) :** `implemented` (normatif PR #354 `e201b04`, code T2 PR #355 `34a5960`).
 2. **`CR-0002` (`DC-WE-02`, régime `transitional` pour `centre`) :** `implemented` (normatif PR #354 `e201b04`, `Location` T2 PR #355 `34a5960`, `season` T5 PR #362 `f5aa204` ; suivi agronome/climatologue maintenu ouvert).
 3. **`DC-WE-03` (7 classes SPI McKee/OMM, `FR-WE-62`) :** `not_opened` / `not_applied` (orientation T1 uniquement ; doit être formellement ouverte, approuvée et appliquée avant le démarrage de T7).
 4. **`DC-WE-04` (module de simulation isolé `kadi.weather.simulation`, `FR-WE-73`, `UC-8`) :** `not_opened` / `not_applied` (orientation T1 uniquement ; doit être formellement ouverte, approuvée et appliquée avant le démarrage de T8).
 5. **`CR-0003` (`DC-WE-05`, précipitations manquantes conservées à `NaN`, `FR-WE-21`) :** `implemented` et fusionnée dans `refactor/v2.0.0` (`2026-12-28`, normatif PR #357 `3606709`, `EXIGENCE.md` `SHA-256 f0f660da...`, implémentation et tests T3 PR #358 `9a12bc4`, CI `17/17` verte sur `502ecd8`).
+6. **`CR-0004` (`DC-WE-06`, bilan hydrique FAO-56 Chapitre 8 avec `RAW`, `Ks`, `ETa`, demande non satisfaite, percolation profonde, fermeture massique exacte et rejet strict des précipitations manquantes, `FR-WE-54`, `FR-WE-58`, `UC-3`) :** `approved` / `applied` (`2026-12-29`, `EXIGENCE.md` `SHA-256 33cf8fd7...`, `USE-CASE.md` `SHA-256 6cdce9ab...` ; implémentation code et tests prévue sur la PR #364 `feat/phase4-t6-water` après fusion).
 
 ### 3.2 Réserves antérieures à suivre sans les absorber dans cette phase
 
@@ -122,7 +123,7 @@ kadi/weather/
 ├── series.py            # validation, continuité, fusion et provenance jour par jour
 ├── season.py            # onset (Sivakumar / Walter-Anyadike cumulatif) et cessation (>= onset)
 ├── growth.py            # degrés-jours de croissance (GDD) et CROP_PARAMS
-├── water.py             # ET0 Hargreaves/Penman-Monteith, ruissellement SCS-CN, bilan hydrique et rapport multi-cultures
+├── water.py             # ET0 Hargreaves/Penman-Monteith, ruissellement SCS-CN, bilan hydrique FAO-56 Ch. 8 (RAW/Ks/ETa/DP) et rapport multi-cultures
 ├── drought.py           # SPI OMM calendaire (7 classes McKee), Markov, Hurst et probabilité de pluie (RainProbResult)
 ├── report.py            # LocalityReport et export CSV/JSON (UC-6, QU-1-A)
 ├── simulation.py        # point d'entrée isolé simulated_weather(..., seed=None) (UC-8, QU-4-B)
@@ -272,10 +273,10 @@ Exigences principales : `FR-WE-30` à `FR-WE-36` et `FR-WE-40` à `FR-WE-44`.
 - [ ] Valider humidité, vent, rayonnement, températures et latitude.
 - [ ] Définir les classes de sol supportées en anglais (`ferruginous`, `ferrallitic`, `sandy`, `loamy`), leurs paramètres et leurs références.
 - [ ] Implémenter le ruissellement SCS-CN (`runoff`) avec ajustement de l'humidité antérieure.
-- [ ] Implémenter le bilan hydrique journalier (`water_balance`), le rapport multi-cultures (`water_balance_report`, `FR-X-02`) et les coefficients culturaux par stade (`initial`, `mid`, `end`).
-- [ ] Vérifier les invariants : réserve et déficit bornés, conservation de la réserve utile maximale (`reserve + deficit == taw`) et absence de valeurs négatives impossibles.
-- [ ] Retourner une erreur explicite (`DataError`) si les séries requises sont absentes.
-- [ ] Ajouter des tests de propriétés pour les invariants hydrologiques.
+- [ ] Implémenter le bilan hydrique journalier FAO-56 Chapitre 8 (`water_balance`, `CROP_DEPLETION_FRACTION`, `crop_depletion_fraction`, `CR-0004` / `DC-WE-06`), le rapport multi-cultures (`water_balance_report`, `FR-X-02`) et les coefficients culturaux par stade (`initial`, `mid`, `end`).
+- [ ] Vérifier les invariants : réserve et déficit bornés, conservation de la réserve utile maximale (`reserve + deficit == taw`), conservation massique journalière (`reserve_t - reserve_prev == precip_eff - eta - dp`), partition `etc == eta + unmet_etc` et absence de valeurs négatives impossibles.
+- [ ] Retourner une erreur explicite (`DataError` avec compteurs `CC-02` et identification des dates ISO `YYYY-MM-DD` concernées dans le message, sans modifier `kadi/errors.py`) avant toute mise à jour de l'état du réservoir hydrique si la série est vide, si une colonne requise manque, si des jours calendaires manquent ou si des observations de précipitations ou de météo requises sont `NaN`, sans jamais assimiler `NaN` à `0,0 mm` (`FR-WE-58`, `CR-0003`, `CR-0004`).
+- [ ] Couvrir explicitement dans la stratégie de tests T6 (`tests/unit/weather/test_water.py`, `tests/property/weather/test_water_properties.py`) : précipitations `NaN` isolées ou multiples vs jour sec `0,0 mm`, lacunes calendaires, identification des dates ISO concernées dans `DataError`, absence de calcul partiel ou de mise à jour du réservoir, et propriétés `hypothesis` de conservation massique.
 
 Exigences principales : `FR-WE-50` à `FR-WE-58`, `FR-X-02`.
 
