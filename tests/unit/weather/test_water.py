@@ -1,0 +1,786 @@
+"""Unit tests for ``kadi.weather.water``.
+
+Covers ``FR-WE-50`` through ``FR-WE-58``, ``FR-X-02``, ``FR-WE-43``,
+``FR-WE-74``, ``CC-02``, ``CC-05``, ``CC-06``, ``CC-11``, ``CC-13``,
+``ADR-0004``, ``ADR-0006``, and ``CR-0003``.
+"""
+
+from __future__ import annotations
+
+from dataclasses import FrozenInstanceError
+from datetime import UTC, date, datetime
+from typing import Any
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from kadi._types import ProvenanceEntry
+from kadi.errors import DataError, ValidationError
+from kadi.weather.location import Location
+from kadi.weather.water import (
+    CROP_KC,
+    SOIL_PARAMS,
+    SoilParameters,
+    WaterBalanceReport,
+    WaterBalanceResult,
+    crop_coefficient,
+    et0_hargreaves,
+    et0_penman_monteith,
+    runoff,
+    soil_parameters,
+    water_balance,
+    water_balance_report,
+)
+
+
+def _sample_df(
+    *,
+    days: int = 10,
+    start: str = "2020-05-01",
+    precip: float | list[float] = 5.0,
+    tmin: float | list[float] = 22.0,
+    tmax: float | list[float] = 32.0,
+    include_penman: bool = False,
+) -> pd.DataFrame:
+    """Build a canonical daily weather DataFrame for unit tests."""
+    dates = pd.date_range(start=start, periods=days, freq="D", name="date")
+    data: dict[str, Any] = {
+        "precip_mm": [precip] * days if isinstance(precip, (int, float)) else precip,
+        "temp_min_c": [tmin] * days if isinstance(tmin, (int, float)) else tmin,
+        "temp_max_c": [tmax] * days if isinstance(tmax, (int, float)) else tmax,
+    }
+    if include_penman:
+        data["relative_humidity_pct"] = [70.0] * days
+        data["wind_speed_m_s"] = [2.0] * days
+        data["solar_radiation_mj_m2"] = [20.0] * days
+    return pd.DataFrame(data, index=dates)
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-WE-53")
+@pytest.mark.requirement("CC-11")
+@pytest.mark.parametrize(
+    ("soil_name", "expected_class", "taw_mm", "cn_amc2", "ksat_mm_h"),
+    [
+        ("ferruginous", "ferruginous", 100.0, 82.0, 15.0),
+        ("  FERRALLITIC ", "ferrallitic", 130.0, 75.0, 35.0),
+        ("sandy", "sandy", 60.0, 65.0, 100.0),
+        ("Loamy", "loamy", 150.0, 78.0, 10.0),
+    ],
+)
+def test_soil_parameters_table_immutability_and_lookup(
+    soil_name: str,
+    expected_class: str,
+    taw_mm: float,
+    cn_amc2: float,
+    ksat_mm_h: float,
+) -> None:
+    """soil_parameters returns immutable documented SoilParameters for all 4 English classes."""
+    params = soil_parameters(soil_name)
+    assert params == SOIL_PARAMS[expected_class]  # type: ignore[index]
+    assert (params.soil_class, params.taw_mm, params.cn_amc2, params.ksat_mm_h) == (
+        expected_class,
+        taw_mm,
+        cn_amc2,
+        ksat_mm_h,
+    )
+    assert "provisional" in params.source.lower()
+    assert "not field-measured" in params.source.lower()
+
+    with pytest.raises(FrozenInstanceError):
+        params.taw_mm = 999.0  # type: ignore[misc]
+    with pytest.raises(TypeError):
+        SOIL_PARAMS["custom"] = params  # type: ignore[index]
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-WE-53")
+@pytest.mark.use_case("UC-3")
+@pytest.mark.parametrize(
+    "bad_soil",
+    [
+        "ferrugineux",
+        "ferrallitique",
+        "sableux",
+        "limoneux",
+        "clay",
+        "",
+        "   ",
+        None,
+        12,
+    ],
+)
+def test_soil_parameters_rejects_french_and_unknown_classes(bad_soil: Any) -> None:
+    """soil_parameters rejects legacy French and unknown soil classes listing accepted names."""
+    with pytest.raises(ValidationError) as exc_info:
+        soil_parameters(bad_soil)
+    assert exc_info.value.argument == "soil"
+    msg = str(exc_info.value)
+    for accepted in ("ferrallitic", "ferruginous", "loamy", "sandy"):
+        assert accepted in msg
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-WE-53")
+def test_soil_parameters_dataclass_validates_physical_bounds() -> None:
+    """Direct SoilParameters construction validates soil_class, positive bounds, CN, and source."""
+    custom = SoilParameters(
+        soil_class="loamy",
+        taw_mm=120.0,
+        cn_amc2=78.0,
+        ksat_mm_h=12.0,
+        source="Measured plot survey 2026",
+    )
+    assert custom.taw_mm == 120.0
+
+    with pytest.raises(ValidationError) as exc_cls:
+        SoilParameters("limoneux", 120.0, 78.0, 10.0, "src")  # type: ignore[arg-type]
+    assert exc_cls.value.argument == "soil_class"
+
+    for kwargs, arg in [
+        ({"taw_mm": 0.0}, "taw_mm"),
+        ({"taw_mm": -10.0}, "taw_mm"),
+        ({"taw_mm": float("nan")}, "taw_mm"),
+        ({"taw_mm": True}, "taw_mm"),
+        ({"cn_amc2": 0.0}, "cn_amc2"),
+        ({"cn_amc2": 100.1}, "cn_amc2"),
+        ({"ksat_mm_h": 0.0}, "ksat_mm_h"),
+        ({"source": "   "}, "source"),
+    ]:
+        params: dict[str, Any] = {
+            "soil_class": "loamy",
+            "taw_mm": 120.0,
+            "cn_amc2": 78.0,
+            "ksat_mm_h": 10.0,
+            "source": "src",
+            **kwargs,
+        }
+        with pytest.raises(ValidationError) as exc_info:
+            SoilParameters(**params)
+        assert exc_info.value.argument == arg
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-WE-57")
+@pytest.mark.requirement("CC-11")
+@pytest.mark.parametrize(
+    ("crop", "expected_initial", "expected_mid", "expected_end"),
+    [
+        ("maize", 0.30, 1.20, 0.35),
+        ("rice", 1.05, 1.20, 0.90),
+        ("cassava", 0.30, 0.80, 0.30),
+        ("sorghum", 0.30, 1.00, 0.55),
+        ("tomato", 0.60, 1.15, 0.70),
+    ],
+)
+def test_crop_coefficient_fao56_table12_and_immutability(
+    crop: str,
+    expected_initial: float,
+    expected_mid: float,
+    expected_end: float,
+) -> None:
+    """crop_coefficient matches FAO-56 Table 12 across all 5 crops and 3 canonical stages."""
+    assert crop_coefficient(f" {crop.upper()} ", " INITIAL ") == expected_initial
+    assert crop_coefficient(crop, "mid") == expected_mid
+    assert crop_coefficient(crop, "end") == expected_end
+    assert set(CROP_KC.keys()) == {"maize", "rice", "cassava", "sorghum", "tomato"}
+    assert "manioc" not in CROP_KC
+
+    with pytest.raises(TypeError):
+        CROP_KC["yam"] = {"initial": 0.4, "mid": 1.1, "end": 0.9}  # type: ignore[index]
+    with pytest.raises(TypeError):
+        CROP_KC[crop]["mid"] = 9.9  # type: ignore[index]
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-WE-57")
+@pytest.mark.requirement("FR-WE-43")
+@pytest.mark.use_case("UC-3")
+def test_crop_coefficient_rejects_unknown_crop_and_unknown_stage() -> None:
+    """crop_coefficient raises ValidationError for 'manioc', unknown crops, and legacy 'ini'/'late'."""
+    for bad_crop in ("manioc", "yam", "", "  ", None, 42):
+        with pytest.raises(ValidationError) as exc_crop:
+            crop_coefficient(bad_crop, "mid")  # type: ignore[arg-type]
+        assert exc_crop.value.argument == "crop"
+        assert "cassava" in str(exc_crop.value)
+
+    for bad_stage in ("ini", "late", "flowering", "", "  ", None, 1):
+        with pytest.raises(ValidationError) as exc_stage:
+            crop_coefficient("maize", bad_stage)  # type: ignore[arg-type]
+        assert exc_stage.value.argument == "stage"
+        for expected in ("initial", "mid", "end"):
+            assert expected in str(exc_stage.value)
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-WE-50")
+def test_et0_hargreaves_boundaries_and_validation() -> None:
+    """et0_hargreaves computes FAO-56 Eq. 52 accurately, handles poles/cold/leap, and validates inputs."""
+    assert et0_hargreaves(22.0, 32.0, 180, 9.3041) == pytest.approx(4.8770, abs=1e-4)
+    # Zero thermal range yields zero ET0
+    assert et0_hargreaves(25.0, 25.0, 180, 9.3041) == 0.0
+    # Extreme cold clamps cleanly to 0.0
+    assert et0_hargreaves(-30.0, -20.0, 15, 60.0) == 0.0
+    # Exact poles including equinox never produce NaN
+    for pole in (-90.0, 90.0):
+        for doy in (1, 80, 172, 265, 366):
+            val = et0_hargreaves(0.0, 10.0, doy, pole)
+            assert np.isfinite(val) and val >= 0.0
+
+    for args, arg_name in [
+        ((32.0, 22.0, 180, 9.3), "temp_min_c"),
+        ((float("nan"), 32.0, 180, 9.3), "temp_min_c"),
+        ((22.0, float("inf"), 180, 9.3), "temp_max_c"),
+        ((True, 32.0, 180, 9.3), "temp_min_c"),
+        ((22.0, 32.0, 0, 9.3), "day_of_year"),
+        ((22.0, 32.0, 367, 9.3), "day_of_year"),
+        ((22.0, 32.0, 180.5, 9.3), "day_of_year"),
+        ((22.0, 32.0, True, 9.3), "day_of_year"),
+        ((22.0, 32.0, 180, 91.0), "lat_deg"),
+        ((22.0, 32.0, 180, -91.0), "lat_deg"),
+    ]:
+        with pytest.raises(ValidationError) as exc_info:
+            et0_hargreaves(*args)  # type: ignore[arg-type]
+        assert exc_info.value.argument == arg_name
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-WE-51")
+@pytest.mark.requirement("FR-WE-52")
+@pytest.mark.use_case("UC-3")
+def test_et0_penman_monteith_fao56_example_18_and_sensitivities() -> None:
+    """et0_penman_monteith reproduces FAO-56 Example 18 (Uccle) with Eq. 17 and Eq. 19."""
+    # OR-WE-08: FAO-56 Example 18 (Uccle, 6 July -> J=187, lat=50.80 N, z=100 m)
+    et0_eq17 = et0_penman_monteith(
+        12.3,
+        21.5,
+        2.078,
+        22.07,
+        lat_deg=50.80,
+        day_of_year=187,
+        elevation_m=100.0,
+        rh_min_pct=63.0,
+        rh_max_pct=84.0,
+    )
+    assert et0_eq17 == pytest.approx(3.8801, abs=1e-4)
+    assert et0_eq17 == pytest.approx(3.9, abs=0.05)
+
+    et0_eq19 = et0_penman_monteith(
+        12.3,
+        21.5,
+        2.078,
+        22.07,
+        lat_deg=50.80,
+        day_of_year=187,
+        elevation_m=100.0,
+        relative_humidity_pct=73.5,
+    )
+    assert et0_eq19 == pytest.approx(3.7873, abs=1e-4)
+
+    # Elevation is physically active (unlike legacy hardcoded z=200 m)
+    et0_sea = et0_penman_monteith(
+        24.0,
+        34.0,
+        2.0,
+        22.0,
+        lat_deg=9.3,
+        day_of_year=180,
+        elevation_m=0.0,
+        relative_humidity_pct=65.0,
+    )
+    et0_high = et0_penman_monteith(
+        24.0,
+        34.0,
+        2.0,
+        22.0,
+        lat_deg=9.3,
+        day_of_year=180,
+        elevation_m=2000.0,
+        relative_humidity_pct=65.0,
+    )
+    assert et0_sea != pytest.approx(et0_high, abs=1e-3)
+
+    # Polar night (Ra == 0 -> Rso == 0) remains finite and non-negative
+    polar_et0 = et0_penman_monteith(
+        -5.0,
+        0.0,
+        1.0,
+        0.0,
+        lat_deg=85.0,
+        day_of_year=1,
+        elevation_m=10.0,
+        relative_humidity_pct=80.0,
+    )
+    assert np.isfinite(polar_et0) and polar_et0 >= 0.0
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-WE-52")
+@pytest.mark.use_case("UC-3")
+@pytest.mark.parametrize(
+    ("overrides", "expected_arg"),
+    [
+        ({"relative_humidity_pct": -0.1}, "relative_humidity_pct"),
+        ({"relative_humidity_pct": 100.1}, "relative_humidity_pct"),
+        ({"relative_humidity_pct": float("nan")}, "relative_humidity_pct"),
+        ({"wind_speed_m_s": -0.5}, "wind_speed_m_s"),
+        ({"solar_radiation_mj_m2": -1.0}, "solar_radiation_mj_m2"),
+        ({"temp_min_c": 35.0, "temp_max_c": 30.0}, "temp_min_c"),
+        ({"elevation_m": -600.0}, "elevation_m"),
+        ({"elevation_m": 9500.0}, "elevation_m"),
+        ({"lat_deg": 95.0}, "lat_deg"),
+        ({"day_of_year": 0}, "day_of_year"),
+        ({"relative_humidity_pct": None}, "relative_humidity_pct"),
+        (
+            {"relative_humidity_pct": 70.0, "rh_min_pct": 50.0, "rh_max_pct": 80.0},
+            "relative_humidity_pct",
+        ),
+        ({"relative_humidity_pct": None, "rh_min_pct": 50.0}, "rh_max_pct"),
+        ({"relative_humidity_pct": None, "rh_max_pct": 80.0}, "rh_min_pct"),
+        (
+            {"relative_humidity_pct": None, "rh_min_pct": 85.0, "rh_max_pct": 60.0},
+            "rh_min_pct",
+        ),
+        (
+            {"relative_humidity_pct": None, "rh_min_pct": -1.0, "rh_max_pct": 80.0},
+            "rh_min_pct",
+        ),
+        (
+            {"relative_humidity_pct": None, "rh_min_pct": 50.0, "rh_max_pct": 105.0},
+            "rh_max_pct",
+        ),
+    ],
+)
+def test_et0_penman_monteith_validation_errors(
+    overrides: dict[str, Any],
+    expected_arg: str,
+) -> None:
+    """et0_penman_monteith enforces FR-WE-52 bounds and humidity input consistency."""
+    base: dict[str, Any] = {
+        "temp_min_c": 22.0,
+        "temp_max_c": 32.0,
+        "wind_speed_m_s": 2.0,
+        "solar_radiation_mj_m2": 20.0,
+        "lat_deg": 9.3,
+        "day_of_year": 180,
+        "elevation_m": 200.0,
+        "relative_humidity_pct": 70.0,
+    }
+    base.update(overrides)
+    with pytest.raises(ValidationError) as exc_info:
+        et0_penman_monteith(**base)
+    assert exc_info.value.argument == expected_arg
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-WE-56")
+def test_runoff_scs_cn_three_amc_classes_and_boundaries() -> None:
+    """Runoff reproduces analytical SCS-CN values across AMC I/II/III and returns 0 when P <= Ia."""
+    cn2 = 80.0
+    # AMC I (prior_5d < 12.5): CN1 = 80 / (2.281 - 0.0128 * 80) = 63.64359586316627
+    cn1 = cn2 / (2.281 - 0.0128 * cn2)
+    s1 = (25400.0 / cn1) - 254.0
+    ia1 = 0.2 * s1
+    expected_amc1 = ((50.0 - ia1) ** 2) / (50.0 + 0.8 * s1)
+
+    # AMC II (12.5 <= prior_5d <= 35.5): CN2 = 80, S = 63.5, Ia = 12.7
+    s2 = 63.5
+    ia2 = 12.7
+    expected_amc2 = ((50.0 - ia2) ** 2) / (50.0 + 0.8 * s2)
+
+    # AMC III (prior_5d > 35.5): CN3 = 80 / (0.427 + 0.00573 * 80)
+    cn3 = cn2 / (0.427 + 0.00573 * cn2)
+    s3 = (25400.0 / cn3) - 254.0
+    ia3 = 0.2 * s3
+    expected_amc3 = ((50.0 - ia3) ** 2) / (50.0 + 0.8 * s3)
+
+    q1 = runoff(50.0, cn2, prior_5d_precip_mm=5.0)
+    q2_low = runoff(50.0, cn2, prior_5d_precip_mm=12.5)
+    q2_high = runoff(50.0, cn2, prior_5d_precip_mm=35.5)
+    q3 = runoff(50.0, cn2, prior_5d_precip_mm=50.0)
+
+    assert q1 == pytest.approx(expected_amc1, abs=1e-9)
+    assert q2_low == pytest.approx(expected_amc2, abs=1e-9)
+    assert q2_high == pytest.approx(expected_amc2, abs=1e-9)
+    assert q3 == pytest.approx(expected_amc3, abs=1e-9)
+    assert q1 < q2_low < q3
+
+    # P == 0 and P <= Ia yield exactly 0.0
+    assert runoff(0.0, cn2, prior_5d_precip_mm=20.0) == 0.0
+    assert runoff(ia2, cn2, prior_5d_precip_mm=20.0) == 0.0
+    assert runoff(ia2 - 0.1, cn2, prior_5d_precip_mm=20.0) == 0.0
+    # Impervious CN = 100 yields full rainfall as runoff
+    assert runoff(25.0, 100.0, prior_5d_precip_mm=0.0) == 25.0
+
+    for args, kwargs, arg_name in [
+        ((-1.0, 80.0), {}, "precip_mm"),
+        ((10.0, 0.0), {}, "cn_amc2"),
+        ((10.0, 101.0), {}, "cn_amc2"),
+        ((10.0, 80.0), {"prior_5d_precip_mm": -0.1}, "prior_5d_precip_mm"),
+        ((True, 80.0), {}, "precip_mm"),
+    ]:
+        with pytest.raises(ValidationError) as exc_info:
+            runoff(*args, **kwargs)  # type: ignore[arg-type]
+        assert exc_info.value.argument == arg_name
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-WE-54")
+@pytest.mark.requirement("FR-WE-55")
+@pytest.mark.requirement("FR-WE-74")
+@pytest.mark.requirement("CC-05")
+@pytest.mark.requirement("CC-06")
+def test_water_balance_methods_immutability_strict_stress_and_provenance() -> None:
+    """water_balance obeys 3A-1 ET0 selection, 3B-1 strict stress_days, immutability, and provenance."""
+    loc = Location(lat=9.3041, lon=2.0890, name="Abomey")
+    df_with_pm = _sample_df(
+        days=5, precip=[0.0, 0.0, 0.0, 0.0, 0.0], include_penman=True
+    )
+    df_original = df_with_pm.copy(deep=True)
+    prov = (ProvenanceEntry("open-meteo", False, datetime(2026, 6, 1, tzinfo=UTC)),)
+
+    # 3A-1: elevation_m=None uses Hargreaves even when Penman columns exist
+    res_h = water_balance(
+        df_with_pm,
+        loc,
+        crop="maize",
+        soil="loamy",
+        provenance=prov,
+    )
+    pd.testing.assert_frame_equal(df_with_pm, df_original)
+    assert res_h.et0_method == "hargreaves"
+    assert res_h.simulated is False
+    assert res_h.input_provenance == prov
+    assert not hasattr(res_h, "daily")
+
+    daily_h = res_h.to_dataframe()
+    assert list(daily_h.columns) == [
+        "precip_mm",
+        "runoff_mm",
+        "effective_precip_mm",
+        "et0_mm",
+        "etc_mm",
+        "deficit_mm",
+        "reserve_mm",
+        "stress_index",
+    ]
+    assert daily_h.index.name == "date"
+    # Defensive deep copy on .to_dataframe()
+    daily_h.loc[:, "deficit_mm"] = -999.0
+    assert (res_h.to_dataframe()["deficit_mm"] >= 0.0).all()
+
+    # Exact totals without premature rounding
+    fresh = res_h.to_dataframe()
+    assert res_h.total_precip_mm == pytest.approx(float(fresh["precip_mm"].sum()))
+    assert res_h.total_effective_precip_mm == pytest.approx(
+        float(fresh["effective_precip_mm"].sum())
+    )
+    assert res_h.total_et0_mm == pytest.approx(float(fresh["et0_mm"].sum()))
+    assert res_h.total_etc_mm == pytest.approx(float(fresh["etc_mm"].sum()))
+    assert res_h.mean_stress_index == pytest.approx(float(fresh["stress_index"].mean()))
+
+    # 3A-1: elevation_m provided with Penman columns uses exact FAO-56 Penman-Monteith
+    res_pm = water_balance(
+        df_with_pm,
+        loc,
+        crop="maize",
+        soil="loamy",
+        elevation_m=220.0,
+        provenance=prov,
+    )
+    assert res_pm.et0_method == "penman_monteith"
+    pm_daily = res_pm.to_dataframe()
+    for ts, row in pm_daily.iterrows():
+        expected_et0 = et0_penman_monteith(
+            22.0,
+            32.0,
+            2.0,
+            20.0,
+            lat_deg=loc.lat,
+            day_of_year=int(pd.Timestamp(ts).day_of_year),
+            elevation_m=220.0,
+            relative_humidity_pct=70.0,
+        )
+        assert row["et0_mm"] == pytest.approx(expected_et0, abs=1e-12)
+
+    # 3B-1: stress_days uses strict '>' (day equal to threshold is NOT counted)
+    exact_threshold = float(fresh["stress_index"].iloc[2])
+    res_strict = water_balance(
+        df_with_pm,
+        loc,
+        crop="maize",
+        soil="loamy",
+        stress_threshold=exact_threshold,
+    )
+    assert res_strict.stress_days == 2  # only indices 3 and 4 strictly exceed index 2
+
+    # Value equality & FrozenInstanceError
+    res_h_copy = water_balance(
+        df_with_pm,
+        loc,
+        crop="maize",
+        soil="loamy",
+        provenance=prov,
+    )
+    assert res_h == res_h_copy
+    assert res_h != res_pm
+    assert (res_h == "not-a-result") is False
+    with pytest.raises(FrozenInstanceError):
+        res_h.crop = "rice"  # type: ignore[misc]
+
+    # Viral simulated propagation from provenance
+    sim_prov = (
+        ProvenanceEntry(
+            "kadi-synthetic-weather", True, datetime(2026, 6, 1, tzinfo=UTC)
+        ),
+    )
+    res_sim = water_balance(
+        df_with_pm, loc, crop="maize", soil="loamy", provenance=sim_prov
+    )
+    assert res_sim.simulated is True
+
+    # Impervious soil CN = 100 works cleanly in vectorized path
+    impervious = SoilParameters("sandy", 50.0, 100.0, 1.0, "Synthetic impervious test")
+    res_imp = water_balance(
+        _sample_df(days=2, precip=[20.0, 10.0]),
+        loc,
+        crop="maize",
+        soil=impervious,
+    )
+    imp_df = res_imp.to_dataframe()
+    assert imp_df["runoff_mm"].tolist() == [20.0, 10.0]
+    assert imp_df["effective_precip_mm"].tolist() == [0.0, 0.0]
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-WE-58")
+@pytest.mark.requirement("CC-02")
+@pytest.mark.use_case("UC-3")
+def test_water_balance_errors_on_missing_data_penman_columns_and_invalid_args() -> None:
+    """water_balance raises typed DataError with counts on missing/NaN data and never falls back."""
+    loc = Location(lat=9.3041, lon=2.0890, name="Abomey")
+
+    # Empty DataFrame -> DataError
+    with pytest.raises(DataError) as exc_empty:
+        water_balance(pd.DataFrame(), loc, crop="maize", soil="loamy")
+    assert exc_empty.value.missing_count == 1
+
+    # Missing base column -> DataError
+    no_precip = _sample_df(days=3).drop(columns=["precip_mm"])
+    with pytest.raises(DataError) as exc_col:
+        water_balance(no_precip, loc, crop="maize", soil="loamy")
+    assert exc_col.value.missing_count == 1
+
+    # 3A-1: elevation_m set without Penman columns -> DataError (no silent Hargreaves fallback)
+    with pytest.raises(DataError) as exc_pm:
+        water_balance(
+            _sample_df(days=3), loc, crop="maize", soil="loamy", elevation_m=200.0
+        )
+    assert exc_pm.value.missing_count == 3
+
+    # Single NaN precipitation day -> DataError (CR-0003: never filled with 0.0)
+    df_nan = _sample_df(days=4, precip=[0.0, float("nan"), 10.0, 0.0])
+    with pytest.raises(DataError) as exc_nan:
+        water_balance(df_nan, loc, crop="maize", soil="loamy")
+    assert (
+        exc_nan.value.required_count,
+        exc_nan.value.available_count,
+        exc_nan.value.missing_count,
+    ) == (4, 3, 1)
+
+    # Calendar gap (missing intermediate day) -> DataError
+    df_gap = _sample_df(days=4).drop(index=pd.Timestamp("2020-05-02"))
+    with pytest.raises(DataError) as exc_gap:
+        water_balance(df_gap, loc, crop="maize", soil="loamy")
+    assert exc_gap.value.missing_count == 1
+
+    # Argument validation errors
+    base_df = _sample_df(days=3)
+    with pytest.raises(ValidationError) as exc_df:
+        water_balance("not-a-df", loc, crop="maize", soil="loamy")  # type: ignore[arg-type]
+    assert exc_df.value.argument == "series"
+
+    with pytest.raises(ValidationError) as exc_loc:
+        water_balance(base_df, "Abomey", crop="maize", soil="loamy")  # type: ignore[arg-type]
+    assert exc_loc.value.argument == "location"
+
+    with pytest.raises(ValidationError) as exc_def:
+        water_balance(
+            base_df, loc, crop="maize", soil="loamy", initial_deficit_mm=151.0
+        )
+    assert exc_def.value.argument == "initial_deficit_mm"
+
+    with pytest.raises(ValidationError) as exc_thr:
+        water_balance(base_df, loc, crop="maize", soil="loamy", stress_threshold=1.5)
+    assert exc_thr.value.argument == "stress_threshold"
+
+    with pytest.raises(ValidationError) as exc_sim:
+        water_balance(base_df, loc, crop="maize", soil="loamy", simulated="yes")  # type: ignore[arg-type]
+    assert exc_sim.value.argument == "simulated"
+
+    with pytest.raises(ValidationError) as exc_prov:
+        water_balance(base_df, loc, crop="maize", soil="loamy", provenance=["bad"])  # type: ignore[arg-type]
+    assert exc_prov.value.argument == "provenance"
+
+    with pytest.raises(ValidationError) as exc_daily:
+        WaterBalanceResult(
+            daily="not-df",  # type: ignore[arg-type]
+            crop="maize",
+            soil=soil_parameters("loamy"),
+            et0_method="hargreaves",
+            total_precip_mm=0.0,
+            total_effective_precip_mm=0.0,
+            total_et0_mm=0.0,
+            total_etc_mm=0.0,
+            mean_stress_index=0.0,
+            stress_days=0,
+            stress_threshold=0.5,
+            simulated=False,
+            input_provenance=(),
+        )
+    assert exc_daily.value.argument == "daily"
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-X-02")
+@pytest.mark.requirement("FR-WE-74")
+@pytest.mark.use_case("UC-3")
+def test_water_balance_report_multi_crop_and_validation() -> None:
+    """water_balance_report aggregates immutable per-crop stress days over closed [start, end]."""
+    loc = Location(lat=9.3041, lon=2.0890, name="Abomey")
+    df = _sample_df(days=20, start="2020-05-01", precip=0.0)
+    prov = (ProvenanceEntry("open-meteo", False, datetime(2026, 6, 1, tzinfo=UTC)),)
+
+    report = water_balance_report(
+        df,
+        loc,
+        crops=("maize", "cassava", "rice"),
+        soil="sandy",
+        start="2020-05-02",
+        end=datetime(2020, 5, 15, 12, 0, tzinfo=UTC),
+        stress_threshold=0.5,
+        provenance=prov,
+    )
+    assert isinstance(report, WaterBalanceReport)
+    assert report.location == loc
+    assert report.start_date == date(2020, 5, 2)
+    assert report.end_date == date(2020, 5, 15)
+    assert list(report.stress_days_by_crop.keys()) == ["maize", "cassava", "rice"]
+    # Higher Kc (maize/rice 1.2) reaches stress faster than cassava (0.8)
+    assert report.stress_days_by_crop["maize"] == report.stress_days_by_crop["rice"]
+    assert report.stress_days_by_crop["maize"] >= report.stress_days_by_crop["cassava"]
+    for crop_name, res in report.results_by_crop.items():
+        assert len(res.to_dataframe()) == 14
+        assert res.stress_days == report.stress_days_by_crop[crop_name]
+
+    with pytest.raises(TypeError):
+        report.stress_days_by_crop["maize"] = 0  # type: ignore[index]
+    with pytest.raises(TypeError):
+        report.results_by_crop["maize"] = report.results_by_crop["rice"]  # type: ignore[index]
+
+    # Validation and missing coverage error paths
+    with pytest.raises(ValidationError) as exc_empty_crops:
+        water_balance_report(
+            df, loc, crops=(), soil="sandy", start="2020-05-01", end="2020-05-05"
+        )
+    assert exc_empty_crops.value.argument == "crops"
+
+    with pytest.raises(ValidationError) as exc_str_crops:
+        water_balance_report(
+            df, loc, crops="maize", soil="sandy", start="2020-05-01", end="2020-05-05"
+        )
+    assert exc_str_crops.value.argument == "crops"
+
+    with pytest.raises(ValidationError) as exc_dup_crops:
+        water_balance_report(
+            df,
+            loc,
+            crops=["maize", " Maize "],
+            soil="sandy",
+            start="2020-05-01",
+            end="2020-05-05",
+        )
+    assert exc_dup_crops.value.argument == "crops"
+
+    with pytest.raises(ValidationError) as exc_dates:
+        water_balance_report(
+            df, loc, crops=["maize"], soil="sandy", start="2020-05-10", end="2020-05-05"
+        )
+    assert exc_dates.value.argument == "start"
+
+    with pytest.raises(ValidationError) as exc_bad_date:
+        water_balance_report(
+            df, loc, crops=["maize"], soil="sandy", start="not-a-date", end="2020-05-05"
+        )
+    assert exc_bad_date.value.argument == "start"
+
+    with pytest.raises(ValidationError) as exc_blank_date:
+        water_balance_report(
+            df, loc, crops=["maize"], soil="sandy", start="   ", end="2020-05-05"
+        )
+    assert exc_blank_date.value.argument == "start"
+
+    with pytest.raises(ValidationError) as exc_type_date:
+        water_balance_report(
+            df,
+            loc,
+            crops=["maize"],
+            soil="sandy",
+            start=12345,
+            end="2020-05-05",  # type: ignore[arg-type]
+        )
+    assert exc_type_date.value.argument == "start"
+
+    with pytest.raises(ValidationError) as exc_loc:
+        water_balance_report(
+            df,
+            "bad",
+            crops=["maize"],
+            soil="sandy",
+            start="2020-05-01",
+            end="2020-05-05",  # type: ignore[arg-type]
+        )
+    assert exc_loc.value.argument == "location"
+
+    with pytest.raises(ValidationError) as exc_series:
+        water_balance_report(
+            "bad",
+            loc,
+            crops=["maize"],
+            soil="sandy",
+            start="2020-05-01",
+            end="2020-05-05",  # type: ignore[arg-type]
+        )
+    assert exc_series.value.argument == "series"
+
+    # Series too short to cover [start, end] -> DataError
+    with pytest.raises(DataError) as exc_cov:
+        water_balance_report(
+            df, loc, crops=["maize"], soil="sandy", start="2020-05-01", end="2020-05-30"
+        )
+    assert (
+        exc_cov.value.required_count,
+        exc_cov.value.available_count,
+        exc_cov.value.missing_count,
+    ) == (30, 20, 10)
+
+    with pytest.raises(DataError):
+        water_balance_report(
+            pd.DataFrame(),
+            loc,
+            crops=["maize"],
+            soil="sandy",
+            start="2020-05-01",
+            end="2020-05-05",
+        )
+
+    with pytest.raises(DataError):
+        water_balance_report(
+            df.drop(columns=["precip_mm"]),
+            loc,
+            crops=["maize"],
+            soil="sandy",
+            start="2020-05-01",
+            end="2020-05-05",
+        )

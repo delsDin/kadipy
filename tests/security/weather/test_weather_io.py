@@ -116,6 +116,7 @@ import kadi.weather.providers
 import kadi.weather.season
 import kadi.weather.series
 import kadi.weather.session
+import kadi.weather.water
 
 loc = kadi.weather.Location(lat=6.3654, lon=2.4183, name="Cotonou")
 provider = kadi.weather.OpenMeteoProvider()
@@ -324,6 +325,7 @@ def test_t3_modules_forbid_direct_requests_pickle_and_legacy_imports() -> None:
         "kadi/weather/series.py",
         "kadi/weather/season.py",
         "kadi/weather/growth.py",
+        "kadi/weather/water.py",
     ):
         source = (_REPO_ROOT / rel_path).read_text(encoding="utf-8")
         tree = ast.parse(source, filename=rel_path)

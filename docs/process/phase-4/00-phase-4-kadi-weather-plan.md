@@ -7,8 +7,8 @@
 | Phase | 4 - Agroclimatologie et météo |
 | Module principal | `kadi.weather` |
 | Environnement | `.kadi_venv` |
-| Statut | T0 fusionné (`7aed7d1`, `38acd47`) ; T1 et nomenclature publique fusionnés (`c75576b`, `ab50bf8`) ; T2 fusionné dans `refactor/v2.0.0` (PR #354 `e201b04`, PR #355 `34a5960`, PR #356 `9cdaba7`, CI `17/17` verte sur `442d65b`) ; T3 fusionné dans `refactor/v2.0.0` (PR #357 `3606709`, PR #358 `9a12bc4`, PR #359 `50dd014`, CI `17/17` verte sur `502ecd8`) ; T4 fusionné dans `refactor/v2.0.0` (PR #360 `b4433b6`, PR #361 `be847c3`, `17/17` contrôles CI bloquants verts sur `52928aa`) ; T5 (`season`/`growth`) fusionné dans `refactor/v2.0.0` le `2026-12-28` (PR #362 `f5aa204`, tête revue `18aca98`, `17/17` contrôles CI bloquants verts sur Python `3.12`/`3.13`/`3.14` + `tests-no-geo`, job réseau non bloquant terminé séparément ; façade `Weather` différée à T8 selon arbitrage `1A`) ; T6 non démarré ; `DC-WE-03` et `DC-WE-04` toujours `not_opened` / `not_applied` avant T7 et T8 ; validations externes d'experts maintenues en suivi ; `kadi.weather` conservé à `not_started` dans le registre de migration. |
-| Branche de travail proposée | `docs/phase4-t5-closure-sync` (synchronisation de clôture T5 après fusion PR #362 `f5aa204` ; prochaine étape : T6 `water`) |
+| Statut | T0 fusionné (`7aed7d1`, `38acd47`) ; T1 et nomenclature publique fusionnés (`c75576b`, `ab50bf8`) ; T2 fusionné dans `refactor/v2.0.0` (PR #354 `e201b04`, PR #355 `34a5960`, PR #356 `9cdaba7`, CI `17/17` verte sur `442d65b`) ; T3 fusionné dans `refactor/v2.0.0` (PR #357 `3606709`, PR #358 `9a12bc4`, PR #359 `50dd014`, CI `17/17` verte sur `502ecd8`) ; T4 fusionné dans `refactor/v2.0.0` (PR #360 `b4433b6`, PR #361 `be847c3`, `17/17` contrôles CI bloquants verts sur `52928aa`) ; T5 (`season`/`growth`) fusionné dans `refactor/v2.0.0` (PR #362 `f5aa204`, PR #363 `347ada1`, tête revue `18aca98`, `17/17` contrôles CI bloquants verts + job réseau non bloquant terminé séparément) ; T6 (`water` + `Weather.water_balance`/`water_balance_report`) implémenté et vérifié localement le `2026-12-29` sur `feat/phase4-t6-water` (arbitrages `1B`/`2A-1`/`2B-1`/`2C-1`/`3A-1`/`3B-1`/`4`, PR et CI multi-version en attente) ; T7 non démarré (`DC-WE-03` et `DC-WE-04` toujours `not_opened` / `not_applied` avant T7 et T8) ; validations externes d'experts maintenues en suivi ; `kadi.weather` conservé à `not_started` dans le registre de migration. |
+| Branche de travail proposée | `feat/phase4-t6-water` (T6 en cours de validation locale avant PR ; PR #362 `f5aa204` et PR #363 `347ada1` fusionnées) |
 | Références | `REACTORISATION.md`, `EXIGENCE.md`, `USE-CASE.md`, `DEMARCHE-REFACTORISATION.md`, `CORE-CONTRACTS.md`, `docs/specifications/contracts/weather-contracts.md`, ADR-0001 à ADR-0010 et registre des décisions |
 
 > **Règle de démarrage :** la Phase 4 peut commencer par l'inventaire T0 et la préparation des décisions. Aucun lot de réécriture fonctionnelle dépendant de CHIRPS ou de l'architecture géospatiale ne doit commencer avant une décision explicite sur `D6`. Les autres décisions métier et scientifiques requises doivent être approuvées avant de figer les algorithmes concernés.
@@ -265,19 +265,21 @@ Exigences principales : `FR-WE-30` à `FR-WE-36` et `FR-WE-40` à `FR-WE-44`.
 
 ### T6 - Hydrologie et bilan hydrique
 
-**Objectif :** produire des indicateurs hydriques fondés sur des paramètres et unités vérifiables (après arbitrage agronome/pédologue sur `PARAM-WE-01`, `03`, `04`).
+**Objectif :** produire des indicateurs hydriques fondés sur des paramètres et unités vérifiables (`kadi.weather.water` + migration `Weather.water_balance` / `Weather.water_balance_report` selon arbitrage `1B` ; suivi agronome/pédologue/hydrologue sur `PARAM-WE-01`, `03`, `04` maintenu ouvert).
 
-- [ ] Implémenter ET0 Hargreaves-Samani et comparer aux exemples de référence FAO-56 (`OR-WE-07`).
-- [ ] Implémenter ET0 FAO-56 Penman-Monteith complet (`elevation_m`, `lat_deg`, `day_of_year`, `RHmean` ou `RHmin`/`RHmax`) et comparer à l'exemple 18 de la FAO-56 (`OR-WE-08` : `3,88` / `3,9 mm/j`).
-- [ ] Valider humidité, vent, rayonnement, températures et latitude.
-- [ ] Définir les classes de sol supportées en anglais (`ferruginous`, `ferrallitic`, `sandy`, `loamy`), leurs paramètres et leurs références.
-- [ ] Implémenter le ruissellement SCS-CN (`runoff`) avec ajustement de l'humidité antérieure.
-- [ ] Implémenter le bilan hydrique journalier (`water_balance`), le rapport multi-cultures (`water_balance_report`, `FR-X-02`) et les coefficients culturaux par stade (`initial`, `mid`, `end`).
-- [ ] Vérifier les invariants : réserve et déficit bornés, conservation de la réserve utile maximale (`reserve + deficit == taw`) et absence de valeurs négatives impossibles.
-- [ ] Retourner une erreur explicite (`DataError`) si les séries requises sont absentes.
-- [ ] Ajouter des tests de propriétés pour les invariants hydrologiques.
+- [x] Implémenter ET0 Hargreaves-Samani (`et0_hargreaves`) et comparer aux exemples de référence FAO-56 (`OR-WE-07` exact : `543,3461 mm`).
+- [x] Implémenter ET0 FAO-56 Penman-Monteith complet (`et0_penman_monteith`, `elevation_m`, `lat_deg`, `day_of_year`, `relative_humidity_pct` ou `rh_min_pct`/`rh_max_pct`) et comparer à l'exemple 18 de la FAO-56 (`OR-WE-08` : `3,8801 mm/j` Eq. 17 vs `3,9 mm/j` publié ; `3,7873 mm/j` Eq. 19).
+- [x] Valider humidité (`[0, 100] %`), vent (`>= 0`), rayonnement (`>= 0`), températures, altitude (`[-500, 9000] m`) et latitude (`[-90, 90]`).
+- [x] Définir les classes de sol supportées en anglais (`ferruginous`, `ferrallitic`, `sandy`, `loamy`), leurs paramètres (`SOIL_PARAMS`, `soil_parameters`), leur provenance provisoire explicite et l'injection `SoilParameters` (`2B-1`).
+- [x] Implémenter le ruissellement SCS-CN (`runoff`) avec ajustement de l'humidité antérieure AMC I/II/III (`2C-1`, `OR-WE-09`).
+- [x] Implémenter le bilan hydrique journalier (`water_balance`, `WaterBalanceResult`), le rapport multi-cultures (`water_balance_report`, `WaterBalanceReport`, `FR-X-02`), la migration `Weather.water_balance`/`water_balance_report` (`1B`) et les coefficients culturaux par stade (`initial`, `mid`, `end`, `CROP_KC`, `crop_coefficient`, `2A-1`).
+- [x] Vérifier les invariants : réserve et déficit bornés, conservation exacte de la réserve utile maximale (`reserve_mm + deficit_mm == taw_mm`) et absence de valeurs négatives impossibles.
+- [x] Retourner une erreur explicite (`DataError` avec `required_count`/`available_count`/`missing_count`) si les séries ou colonnes requises sont absentes ou contiennent des `NaN` (`3A-1`, `3B-1`).
+- [x] Ajouter des tests de propriétés (`tests/property/weather/test_water_properties.py`) pour les invariants hydrologiques.
 
 Exigences principales : `FR-WE-50` à `FR-WE-58`, `FR-X-02`.
+
+**Sortie T6 (en attente de PR et CI multi-version) :** implémenté et vérifié localement sur `feat/phase4-t6-water` (`docs/audit/phase-4/t6-water-validation.md`, `water.py` `99 %` lignes/branches, `OR-WE-07` exact `543,3461 mm`, `OR-WE-08` Ex. 18 `3,8801 mm/j`, `OR-WE-09` SCS-CN exact, `pytest tests/` `1 408 passed, 1 skipped, 6 deselected`, doctests `17 passed` séparés, venv vierge sans `geo` `280 passed, 10 skipped`) ; T7 (`drought`, porte `DC-WE-03`) non démarré et `kadi.weather` maintenu à `not_started` dans le registre de migration.
 
 ### T7 - Sécheresse et risque de pluie
 

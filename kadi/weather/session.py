@@ -10,17 +10,36 @@ methods remain transitional until their scheduled Phase 4 migration lots
 from __future__ import annotations
 
 import warnings
-from collections.abc import Callable
-from datetime import datetime
-from typing import TYPE_CHECKING, Optional, Union
+from collections.abc import Callable, Sequence
+from datetime import UTC, date, datetime, timedelta, timezone
+from typing import TYPE_CHECKING
 
+from kadi._types import DateInput, ProvenanceEntry
+from kadi.errors import ValidationError
 from kadi.weather.location import Location
 from kadi.weather.providers import (
     ForecastProvider,
+    OpenMeteoProvider,
+    SoilClass,
     SoilProvider,
     WeatherProvider,
     WeatherSourceName,
+    fetch_merged_history,
 )
+from kadi.weather.series import WeatherSeries
+from kadi.weather.water import (
+    CropStage,
+    SoilParameters,
+    WaterBalanceReport,
+    WaterBalanceResult,
+    _parse_date_input,
+    _resolve_soil,
+    _validate_crop_sequence,
+    _validate_finite_float,
+    crop_coefficient,
+)
+from kadi.weather.water import water_balance as _compute_water_balance
+from kadi.weather.water import water_balance_report as _compute_water_balance_report
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -29,13 +48,14 @@ if TYPE_CHECKING:
     from kadi.cache import CacheStore
     from kadi.config import Settings
     from kadi.weather.data import WeatherLoader
-    from kadi.weather.hydrology import Hydrology
     from kadi.weather.phenology import Phenology
     from kadi.weather.risk import Risk
 
 __all__ = ["Weather"]
 
 _DEFAULT_SOURCE: WeatherSourceName = "open-meteo"
+_VALID_SOURCES: tuple[WeatherSourceName, ...] = ("open-meteo", "chirps", "merged")
+_BENIN_TZ = timezone(timedelta(hours=1))
 _DEFAULT_FORECAST_DAYS = 7
 _MAX_FORECAST_DAYS = 16
 
@@ -90,12 +110,15 @@ class Weather:
         self._soil_provider: SoilProvider | None = soil_provider
         self._clock: Callable[[], datetime] | None = clock
         self._default_source: WeatherSourceName = _DEFAULT_SOURCE
+        self._history_cache: dict[
+            tuple[WeatherSourceName, date, date, bool], WeatherSeries
+        ] = {}
+        self._detected_soil: tuple[SoilClass, ProvenanceEntry] | None = None
 
-        # Transitional lazy state for unmigrated Phase 4 lots (T3 to T8).
+        # Transitional lazy state for unmigrated Phase 4 lots (T7 to T8).
         # Never instantiated during __init__ (FR-WE-70).
         self._loader: WeatherLoader | None = None
         self.phenology: Phenology | None = None
-        self.hydrology: Hydrology | None = None
         self.risk: Risk | None = None
 
     @property
@@ -214,8 +237,7 @@ class Weather:
         forecast: bool = False,
         historical: bool = False,
     ) -> None:
-        """
-        S'assure que les données nécessaires sont chargées en mémoire.
+        """S'assure que les données nécessaires sont chargées en mémoire.
 
         Args:
             forecast (bool): Si True, charge les prévisions si absentes.
@@ -232,8 +254,7 @@ class Weather:
         require_forecast: bool = False,
         require_historical: bool = False,
     ) -> None:
-        """
-        Ancien nom de ``_load_data``. Déprécié depuis v1.2.0.
+        """Ancien nom de ``_load_data``. Déprécié depuis v1.2.0.
 
         Args:
             require_forecast (bool): Ancien nom de forecast.
@@ -248,8 +269,7 @@ class Weather:
         self._load_data(forecast=require_forecast, historical=require_historical)
 
     def _init_component(self, component: str) -> None:
-        """
-        S'assure que le composant demandé est initialisé.
+        """S'assure que le composant demandé est initialisé.
 
         Args:
             component (str): Identifiant du composant parmi 'phenology',
@@ -266,17 +286,6 @@ class Weather:
                 hist[["temperature_min", "temperature_max"]],
             )
 
-        elif component == "hydrology" and self.hydrology is None:
-            from kadi.weather.hydrology import Hydrology
-
-            self._load_data(historical=True)
-            hist = self.loader.historical
-            self.hydrology = Hydrology(
-                self.location,
-                hist["precipitation"],
-                hist[["temperature_min", "temperature_max"]],
-            )
-
         elif component == "risk" and self.risk is None:
             from kadi.weather.risk import Risk
 
@@ -288,8 +297,7 @@ class Weather:
             )
 
     def _ensure_components(self, component: str) -> None:
-        """
-        Ancien nom de ``_init_component``. Déprécié depuis v1.2.0.
+        """Ancien nom de ``_init_component``. Déprécié depuis v1.2.0.
 
         Args:
             component (str): Identifiant du composant.
@@ -303,8 +311,7 @@ class Weather:
         self._init_component(component)
 
     def forecast(self, days: int = None) -> dict:
-        """
-        Récupère la prévision météorologique court-terme.
+        """Récupère la prévision météorologique court-terme.
 
         Args:
             days (int): Nombre de jours de prévision (défaut depuis CONFIG).
@@ -342,10 +349,9 @@ class Weather:
         metric: str = "all",
         months: int = 120,
         source: str = None,
-        months_back: Optional[int] = None,
+        months_back: int | None = None,
     ) -> pd.DataFrame:
-        """
-        Retourne les séries historiques météorologiques.
+        """Retourne les séries historiques météorologiques.
 
         Args:
             metric (str): Filtre de colonne : 'temperature', 'precipitation',
@@ -370,7 +376,6 @@ class Weather:
         df = self.loader.get_historical(months=months, source=source)
         # Invalider les composants dépendant de l'historique précédent
         self.phenology = None
-        self.hydrology = None
         self.risk = None
 
         # Filtre optionnel sur les colonnes
@@ -384,11 +389,10 @@ class Weather:
     def gdd(
         self,
         crop: str,
-        start: Union[str, pd.Timestamp],
-        end: Union[str, pd.Timestamp] = None,
+        start: str | pd.Timestamp,
+        end: str | pd.Timestamp = None,
     ) -> dict:
-        """
-        Calcule l'accumulation des degrés-jours de croissance (GDD).
+        """Calcule l'accumulation des degrés-jours de croissance (GDD).
 
         Args:
             crop (str): Nom de la culture ('maize', 'rice', etc.).
@@ -407,8 +411,7 @@ class Weather:
         start_date: str,
         end_date: str = None,
     ) -> dict:
-        """
-        Ancienne méthode publique. Dépréciée depuis v1.2.0.
+        """Ancienne méthode publique. Dépréciée depuis v1.2.0.
 
         Utilisez ``gdd(crop, start, end)`` à la place.
 
@@ -429,8 +432,7 @@ class Weather:
         return self.gdd(crop, start_date, end_date)
 
     def onset(self) -> dict:
-        """
-        Détecte la date de démarrage de la saison agricole.
+        """Détecte la date de démarrage de la saison agricole.
 
         Returns:
             dict: Résultat de l'onset.
@@ -439,8 +441,7 @@ class Weather:
         return self.phenology.onset()
 
     def cessation(self) -> dict:
-        """
-        Détermine la date de fin des pluies utiles.
+        """Détermine la date de fin des pluies utiles.
 
         Returns:
             dict: Résultat de la cessation.
@@ -452,10 +453,9 @@ class Weather:
         self,
         method: str = "spi",
         window: int = 3,
-        window_months: Optional[int] = None,
+        window_months: int | None = None,
     ) -> dict:
-        """
-        Calcule l'indice de sécheresse.
+        """Calcule l'indice de sécheresse.
 
         Args:
             method (str): 'spi', 'markov', 'hurst', 'combined'. Par défaut 'spi'.
@@ -466,11 +466,12 @@ class Weather:
             dict: Indicateurs de sécheresse.
         """
         self._init_component("risk")
-        return self.risk.drought(method=method, window=window, window_months=window_months)
+        return self.risk.drought(
+            method=method, window=window, window_months=window_months
+        )
 
     def drought_index(self, method: str = "spi", window_months: int = 3) -> dict:
-        """
-        Ancienne méthode publique. Dépréciée depuis v1.2.0.
+        """Ancienne méthode publique. Dépréciée depuis v1.2.0.
 
         Utilisez ``drought(method, window)`` à la place.
 
@@ -493,11 +494,10 @@ class Weather:
         self,
         days: int = 1,
         min_mm: float = 1.0,
-        days_ahead: Optional[int] = None,
-        min_rainfall_mm: Optional[float] = None,
+        days_ahead: int | None = None,
+        min_rainfall_mm: float | None = None,
     ) -> dict:
-        """
-        Prévoit la probabilité de pluie.
+        """Prévoit la probabilité de pluie.
 
         Args:
             days (int): Nombre de jours futurs.
@@ -529,9 +529,10 @@ class Weather:
         self._init_component("risk")
         return self.risk.rain_prob(days=days, min_mm=min_mm)
 
-    def rain_probability(self, days_ahead: int = 1, min_rainfall_mm: float = 1.0) -> dict:
-        """
-        Ancienne méthode publique. Dépréciée depuis v1.2.0.
+    def rain_probability(
+        self, days_ahead: int = 1, min_rainfall_mm: float = 1.0
+    ) -> dict:
+        """Ancienne méthode publique. Dépréciée depuis v1.2.0.
 
         Utilisez ``rain_prob(days, min_mm)`` à la place.
 
@@ -550,72 +551,331 @@ class Weather:
         )
         return self.rain_prob(days=days_ahead, min_mm=min_rainfall_mm)
 
+    def _validate_source(self, source: WeatherSourceName) -> WeatherSourceName:
+        """Validate that ``source`` is an accepted ``WeatherSourceName``."""
+        if not isinstance(source, str) or source not in _VALID_SOURCES:
+            accepted = ", ".join(_VALID_SOURCES)
+            raise ValidationError(
+                f"Unsupported weather source {source!r}. Accepted sources: {accepted}.",
+                argument="source",
+            )
+        return source
+
+    def _current_benin_date(self) -> date:
+        """Return the current civil date in Benin (``Africa/Porto-Novo``, UTC+1)."""
+        now = self._clock() if self._clock is not None else datetime.now(UTC)
+        if now.tzinfo is None:
+            now = now.replace(tzinfo=UTC)
+        return now.astimezone(_BENIN_TZ).date()
+
+    def _resolve_water_date_range(
+        self,
+        start: DateInput | None,
+        end: DateInput | None,
+    ) -> tuple[date, date]:
+        """Resolve inclusive ``(start_date, end_date)`` for water balance queries."""
+        end_date = (
+            self._current_benin_date() - timedelta(days=1)
+            if end is None
+            else _parse_date_input(end, argument="end")
+        )
+        start_date = (
+            end_date - timedelta(days=364)
+            if start is None
+            else _parse_date_input(start, argument="start")
+        )
+        if start_date > end_date:
+            raise ValidationError(
+                f"start ({start_date}) must be <= end ({end_date}).",
+                argument="start",
+            )
+        return start_date, end_date
+
+    def _lookup_cached_history(
+        self,
+        source: WeatherSourceName,
+        start_date: date,
+        end_date: date,
+        *,
+        include_penman_vars: bool,
+    ) -> WeatherSeries | None:
+        """Return an in-memory cached series covering ``[start_date, end_date]``."""
+        exact = self._history_cache.get(
+            (source, start_date, end_date, include_penman_vars)
+        )
+        if exact is not None:
+            return exact
+        if not include_penman_vars:
+            superset = self._history_cache.get((source, start_date, end_date, True))
+            if superset is not None:
+                return superset
+        for (c_source, c_start, c_end, c_penman), series in self._history_cache.items():
+            if (
+                c_source == source
+                and c_start <= start_date
+                and c_end >= end_date
+                and (not include_penman_vars or c_penman)
+            ):
+                return series
+        return None
+
+    def _get_v2_history(
+        self,
+        *,
+        start_date: date,
+        end_date: date,
+        source: WeatherSourceName,
+        include_penman_vars: bool,
+    ) -> WeatherSeries:
+        """Fetch or reuse an in-memory v2 ``WeatherSeries`` (``FR-WE-72``)."""
+        cached = self._lookup_cached_history(
+            source,
+            start_date,
+            end_date,
+            include_penman_vars=include_penman_vars,
+        )
+        if cached is not None:
+            return cached
+
+        if source == "open-meteo":
+            provider = self._resolve_history_provider()
+            if include_penman_vars and isinstance(provider, OpenMeteoProvider):
+                series = provider.fetch_history(
+                    self._location,
+                    start=start_date,
+                    end=end_date,
+                    include_penman_vars=True,
+                )
+            else:
+                series = provider.fetch_history(
+                    self._location,
+                    start=start_date,
+                    end=end_date,
+                )
+        elif source == "chirps":
+            series = self._resolve_chirps_provider().fetch_history(
+                self._location,
+                start=start_date,
+                end=end_date,
+            )
+        else:
+            series = fetch_merged_history(
+                self._location,
+                start=start_date,
+                end=end_date,
+                primary_provider=self._resolve_chirps_provider(),
+                secondary_provider=self._resolve_history_provider(),
+            )
+
+        self._history_cache[(source, start_date, end_date, include_penman_vars)] = (
+            series
+        )
+        return series
+
+    def _resolve_soil_for_water(
+        self,
+        soil: SoilClass | SoilParameters | None,
+    ) -> tuple[SoilParameters, tuple[ProvenanceEntry, ...]]:
+        """Resolve explicit soil parameters or lazily detect soil without overwriting cache."""
+        if soil is not None:
+            return _resolve_soil(soil), ()
+        if self._detected_soil is None:
+            self._detected_soil = self._resolve_soil_provider().fetch_soil_class(
+                self._location
+            )
+        detected_class, soil_prov = self._detected_soil
+        return _resolve_soil(detected_class), (soil_prov,)
+
     def water_balance(
         self,
-        crop: str = "maize",
-        soil_type: Optional[str] = None,
-    ) -> pd.DataFrame:
-        """
-        Simule le bilan hydrique quotidien (FAO-56).
+        *,
+        crop: str,
+        soil: SoilClass | SoilParameters | None = None,
+        start: DateInput | None = None,
+        end: DateInput | None = None,
+        stage: CropStage = "mid",
+        elevation_m: float | None = None,
+        initial_deficit_mm: float = 0.0,
+        stress_threshold: float = 0.5,
+        source: WeatherSourceName = "open-meteo",
+    ) -> WaterBalanceResult:
+        """Compute the daily FAO-56 root-zone water balance for this locality.
+
+        Reuses cached in-memory historical series for the requested source and
+        date range (``FR-WE-72``). Calls :class:`SoilGridsProvider` lazily only
+        when ``soil is None``, and never overwrites the detected soil when an
+        explicit ``soil`` is passed.
 
         Args:
-            crop (str): Type de culture.
-            soil_type (str, optional): Sol explicite. Par défaut, utilise le
-                sol détecté à l’initialisation.
+            crop: Canonical English crop name from :data:`kadi.weather.CROP_KC`.
+            soil: Canonical English soil class name, explicit
+                :class:`SoilParameters`, or ``None`` to detect via SoilGrids.
+            start: Inclusive start date (defaults to 365-day window ending at ``end``).
+            end: Inclusive end date (defaults to yesterday in Benin local time).
+            stage: FAO-56 crop stage (``"initial"``, ``"mid"``, or ``"end"``).
+            elevation_m: Optional station elevation in meters; when set, uses
+                FAO-56 Penman-Monteith ``ET0`` instead of Hargreaves-Samani.
+            initial_deficit_mm: Starting soil water depletion in ``[0.0, taw_mm]``.
+            stress_threshold: Stress index threshold in ``[0.0, 1.0]``.
+            source: Historical weather source (``"open-meteo"``, ``"chirps"``,
+                or ``"merged"``).
 
         Returns:
-            pd.DataFrame: DataFrame avec le bilan hydrique.
+            WaterBalanceResult: Immutable water balance result with provenance
+                and deep-copy daily table access via ``.to_dataframe()``.
+
+        Raises:
+            ValidationError: If any argument is invalid.
+            DataError: If meteorological data is incomplete or missing.
+            SourceUnavailableError: If a required weather or soil provider fails.
         """
-        self._init_component("hydrology")
-        # Mise à jour des paramètres de culture et de sol avant le calcul
-        self.hydrology.crop = crop
-        if soil_type is None:
-            return self.hydrology.water_balance()
+        validated_source = self._validate_source(source)
+        _ = crop_coefficient(crop, stage)
+        _ = _validate_finite_float(
+            stress_threshold,
+            argument="stress_threshold",
+            min_value=0.0,
+            max_value=1.0,
+        )
+        if elevation_m is not None:
+            _ = _validate_finite_float(
+                elevation_m,
+                argument="elevation_m",
+                min_value=-500.0,
+                max_value=9000.0,
+            )
+        start_date, end_date = self._resolve_water_date_range(start, end)
+        soil_params, soil_prov = self._resolve_soil_for_water(soil)
+        _ = _validate_finite_float(
+            initial_deficit_mm,
+            argument="initial_deficit_mm",
+            min_value=0.0,
+            max_value=soil_params.taw_mm,
+        )
 
-        # Le choix explicite ne remplace pas le sol détecté des appels suivants.
-        original_type = self.hydrology.soil_type
-        original_soil = self.hydrology.soil
-        soil = self.hydrology.soil_params(soil_type)
-        self.hydrology.soil_type = soil_type
-        self.hydrology.soil = soil
-        try:
-            return self.hydrology.water_balance()
-        finally:
-            self.hydrology.soil_type = original_type
-            self.hydrology.soil = original_soil
+        series = self._get_v2_history(
+            start_date=start_date,
+            end_date=end_date,
+            source=validated_source,
+            include_penman_vars=elevation_m is not None,
+        )
+        frame = series.to_dataframe()
+        import pandas as pd
 
-    def et0_hargreaves(
+        sliced = frame.loc[
+            (frame.index >= pd.Timestamp(start_date))
+            & (frame.index <= pd.Timestamp(end_date))
+        ]
+        combined_prov = series.input_provenance + soil_prov
+        combined_sim = series.simulated or any(p.simulated for p in soil_prov)
+        return _compute_water_balance(
+            sliced,
+            self._location,
+            crop=crop,
+            soil=soil_params,
+            stage=stage,
+            elevation_m=elevation_m,
+            initial_deficit_mm=initial_deficit_mm,
+            stress_threshold=stress_threshold,
+            provenance=combined_prov,
+            simulated=combined_sim,
+        )
+
+    def water_balance_report(
         self,
-        tmin: float,
-        tmax: float,
-        day_of_year: int,
-    ) -> float:
-        """
-        Calcule l'ETo par Hargreaves-Samani.
+        *,
+        crops: Sequence[str],
+        soil: SoilClass | SoilParameters | None = None,
+        start: DateInput,
+        end: DateInput,
+        stage: CropStage = "mid",
+        elevation_m: float | None = None,
+        initial_deficit_mm: float = 0.0,
+        stress_threshold: float = 0.5,
+        source: WeatherSourceName = "open-meteo",
+    ) -> WaterBalanceReport:
+        """Compute a multi-crop water balance and stress-day report (``FR-X-02``).
+
+        Fetches historical weather at most once across all requested crops
+        (``FR-WE-72``) and calls :class:`SoilGridsProvider` only if ``soil is None``.
 
         Args:
-            tmin (float): Température minimale (degC).
-            tmax (float): Température maximale (degC).
-            day_of_year (int): Jour de l'année (1 à 365).
+            crops: Non-empty sequence of unique canonical English crop names.
+            soil: Canonical English soil class name, explicit
+                :class:`SoilParameters`, or ``None`` to detect via SoilGrids.
+            start: Inclusive start date of the reporting period.
+            end: Inclusive end date of the reporting period.
+            stage: FAO-56 crop stage (``"initial"``, ``"mid"``, or ``"end"``).
+            elevation_m: Optional station elevation in meters for Penman-Monteith.
+            initial_deficit_mm: Starting soil water depletion in ``[0.0, taw_mm]``.
+            stress_threshold: Stress index threshold in ``[0.0, 1.0]``.
+            source: Historical weather source (``"open-meteo"``, ``"chirps"``,
+                or ``"merged"``).
 
         Returns:
-            float: ETo en mm/jour.
+            WaterBalanceReport: Immutable multi-crop report with stress days and
+                per-crop :class:`WaterBalanceResult` mappings.
         """
-        self._init_component("hydrology")
-        return self.hydrology.et0_hargreaves(tmin, tmax, day_of_year)
+        validated_source = self._validate_source(source)
+        _ = _validate_crop_sequence(crops, stage)
+        _ = _validate_finite_float(
+            stress_threshold,
+            argument="stress_threshold",
+            min_value=0.0,
+            max_value=1.0,
+        )
+        if elevation_m is not None:
+            _ = _validate_finite_float(
+                elevation_m,
+                argument="elevation_m",
+                min_value=-500.0,
+                max_value=9000.0,
+            )
+        start_date = _parse_date_input(start, argument="start")
+        end_date = _parse_date_input(end, argument="end")
+        if start_date > end_date:
+            raise ValidationError(
+                f"start ({start_date}) must be <= end ({end_date}).",
+                argument="start",
+            )
+        soil_params, soil_prov = self._resolve_soil_for_water(soil)
+        _ = _validate_finite_float(
+            initial_deficit_mm,
+            argument="initial_deficit_mm",
+            min_value=0.0,
+            max_value=soil_params.taw_mm,
+        )
+
+        series = self._get_v2_history(
+            start_date=start_date,
+            end_date=end_date,
+            source=validated_source,
+            include_penman_vars=elevation_m is not None,
+        )
+        combined_prov = series.input_provenance + soil_prov
+        combined_sim = series.simulated or any(p.simulated for p in soil_prov)
+        return _compute_water_balance_report(
+            series.to_dataframe(),
+            self._location,
+            crops=crops,
+            soil=soil_params,
+            start=start_date,
+            end=end_date,
+            stage=stage,
+            elevation_m=elevation_m,
+            initial_deficit_mm=initial_deficit_mm,
+            stress_threshold=stress_threshold,
+            provenance=combined_prov,
+            simulated=combined_sim,
+        )
 
     def _setup(self) -> None:
-        """
-        Initialise toutes les classes composantes de la façade météo.
-        """
+        """Initialise les classes composantes legacy restantes de la façade météo."""
         self._init_component("phenology")
-        self._init_component("hydrology")
         self._init_component("risk")
 
     def _init_all_components(self) -> None:
-        """
-        Ancien nom de ``_setup``. Déprécié depuis v1.2.0.
-        """
+        """Ancien nom de ``_setup``. Déprécié depuis v1.2.0."""
         warnings.warn(
             "Weather._init_all_components est obsolète et sera supprimé dans "
             "KadiPy v2.0. Utilisez Weather._setup à la place.",

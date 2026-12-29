@@ -245,6 +245,7 @@ module = [
     "kadi.weather.providers",
     "kadi.weather.season",
     "kadi.weather.series",
+    "kadi.weather.water",
 ]
 strict = true
 
