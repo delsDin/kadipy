@@ -208,14 +208,20 @@ def test_uc3_frozen_abomey_oracle_and_weather_facade_end_to_end() -> None:
     assert soil_prov.calls == 0
 
     # Sub-period call reuses cached in-memory history (FR-WE-72: zero additional fetch)
+    # AND automatically seeds 5-day SCS-CN AMC from cached pre-start days (2020-05-05..09)
     sub_h = weather.water_balance(
         crop="maize",
         soil="loamy",
         start="2020-05-10",
         end="2020-06-10",
     )
-    assert len(sub_h.to_dataframe()) == 32
+    sub_df = sub_h.to_dataframe()
+    assert len(sub_df) == 32
     assert len(history_prov.calls) == 1
+    full_slice = facade_h.to_dataframe().loc["2020-05-10":"2020-06-10"]
+    assert sub_df["runoff_mm"].tolist() == pytest.approx(
+        full_slice["runoff_mm"].tolist(), abs=1e-12
+    )
 
     # UC-3 A1: Penman-Monteith with explicit elevation_m
     facade_pm = weather.water_balance(
@@ -331,6 +337,20 @@ def test_weather_facade_soil_detection_zero_fallback_and_validation() -> None:
             depletion_fraction=1.0,
         )
     assert exc_rep_p.value.argument == "depletion_fraction"
+    with pytest.raises(ValidationError) as exc_wb_prior:
+        weather.water_balance(
+            crop="maize", soil="loamy", prior_precip_mm=[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+        )
+    assert exc_wb_prior.value.argument == "prior_precip_mm"
+    with pytest.raises(ValidationError) as exc_rep_prior:
+        weather.water_balance_report(
+            crops=("maize",),
+            soil="loamy",
+            start="2020-05-01",
+            end="2020-05-10",
+            prior_precip_mm=[-5.0],
+        )
+    assert exc_rep_prior.value.argument == "prior_precip_mm"
     assert history_prov.calls == []
     assert failing_soil.calls == 0
 

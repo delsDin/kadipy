@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Approved by maintainer (`2026-12-27`, Phase 4 T1 merged via PR #352 `c75576b` and PR #353 `ab50bf8`; `CR-0001`/`DC-WE-01` implemented in T2 PR #355 `34a5960`; `CR-0002`/`DC-WE-02` applied in PR #354 `e201b04`, `Location` implemented in PR #355 `34a5960` and `season` implemented in PR #362 `f5aa204`; `CR-0003`/`DC-WE-05` applied in PR #357 `3606709` and implemented in T3 PR #358 `9a12bc4`; T4 merged in PR #360 `b4433b6`; T5 merged in PR #362 `f5aa204`; `CR-0004`/`DC-WE-06` approved and applied `2026-12-29` for FAO-56 Ch. 8 `RAW`/`Ks`/`ETa`/mass closure ahead of T6 PR #364 update; `DC-WE-03` and `DC-WE-04` remain `not_opened` / `not_applied` before T7 and T8 respectively; external expert reviews remain tracked in Section 19.2) |
+| Status | Approved by maintainer (`2026-12-27`, Phase 4 T1 merged via PR #352 `c75576b` and PR #353 `ab50bf8`; `CR-0001`/`DC-WE-01` implemented in T2 PR #355 `34a5960`; `CR-0002`/`DC-WE-02` applied in PR #354 `e201b04`, `Location` implemented in PR #355 `34a5960` and `season` implemented in PR #362 `f5aa204`; `CR-0003`/`DC-WE-05` applied in PR #357 `3606709` and implemented in T3 PR #358 `9a12bc4`; T4 merged in PR #360 `b4433b6`; T5 merged in PR #362 `f5aa204`; `CR-0004`/`DC-WE-06` approved and applied `2026-12-29` via PR #365 `bea7670` and amended on PR #364 for FAO-56 Ch. 8 `RAW`/realized `Ks`/`ETa`/mass closure, `prior_precip_mm` + neutral AMC II seeding, and `ksat_mm_h` descriptor clarification; `DC-WE-03` and `DC-WE-04` remain `not_opened` / `not_applied` before T7 and T8 respectively; external expert reviews remain tracked in Section 19.2) |
 | Target branch | `refactor/v2.0.0` |
 | Input baseline SHA | `ab50bf8333a03f3e4a4af10badd6df408cc32a25` (PR #353 merged after PR #352 `c75576b`, PR #351 `38acd47`, and PR #350 `7aed7d1`) |
 | Governing ADRs | `ADR-0001`, `ADR-0004`, `ADR-0005`, `ADR-0006`, `ADR-0010` (`D6`) |
@@ -328,6 +328,7 @@ def water_balance(
     initial_deficit_mm: float = 0.0,
     stress_threshold: float = 0.5,
     depletion_fraction: float | None = None,
+    prior_precip_mm: Sequence[float] | None = None,
     provenance: tuple[ProvenanceEntry, ...] = (),
     simulated: bool = False,
 ) -> WaterBalanceResult: ...
@@ -345,6 +346,7 @@ def water_balance_report(
     initial_deficit_mm: float = 0.0,
     stress_threshold: float = 0.5,
     depletion_fraction: float | None = None,
+    prior_precip_mm: Sequence[float] | None = None,
     provenance: tuple[ProvenanceEntry, ...] = (),
     simulated: bool = False,
 ) -> WaterBalanceReport: ...
@@ -508,6 +510,7 @@ class Weather:
         initial_deficit_mm: float = 0.0,
         stress_threshold: float = 0.5,
         depletion_fraction: float | None = None,
+        prior_precip_mm: Sequence[float] | None = None,
         source: WeatherSourceName = "open-meteo",
     ) -> WaterBalanceResult: ...
 
@@ -534,6 +537,7 @@ class Weather:
         initial_deficit_mm: float = 0.0,
         stress_threshold: float = 0.5,
         depletion_fraction: float | None = None,
+        prior_precip_mm: Sequence[float] | None = None,
         source: WeatherSourceName = "open-meteo",
     ) -> WaterBalanceReport: ...
 ```
@@ -725,8 +729,8 @@ Every weather tabular payload uses a daily `DatetimeIndex` named `"date"` (sorte
 | Thermal time (`FR-WE-40` to `44`) | `growing_degree_days` | `sum(max(0.0, (tmin + tmax) / 2.0 - Tbase))` (optional `t_upper: float \| None = None` cap before mean) | McMaster & Wilhelm (1997), *Agric. Forest Meteorol.* 87, 291-300 | `pct_cycle = min(100.0, 100.0 * gdd / gdd_required)`; stages: `vegetative` (`<= 60%`), `flowering` (`60 < pct <= 90%`), `maturity` (`> 90%`); `DataError` on absent temps vs `0.0` below `Tbase` |
 | Reference ET0 (Hargreaves, `FR-WE-50`) | `et0_hargreaves` | `0.408 * 0.0023 * Ra * (Tmean + 17.8) * sqrt(max(0, Tmax - Tmin))` | Allen et al. (1998), FAO-56 Eq. 52 (with Eqs. 21-25 for `Ra`) | Clamped `>= 0.0`; validated against `water_balance_invariants_oracle.json` (`sum=543.3461`) |
 | Reference ET0 (Penman-Monteith, `FR-WE-51`, `52`) | `et0_penman_monteith` | Full daily FAO-56 Penman-Monteith (`G = 0`, explicit `elevation_m`, `P` Eq. 7, `gamma` Eq. 8, `delta` Eq. 13, `es` Eqs. 11-12, `ea` Eq. 17 or Eq. 19, `Rso` Eq. 37, `Rns` Eq. 38, `Rnl` Eq. 39) | Allen et al. (1998), FAO-56 Eq. 6 & Example 18 (Uccle, `3.88` -> `3.9 mm/day`) | Fixes legacy hardcoded `z=200 m` and `rnl=0.2*Rs`; validates `RH` in `[0, 100]` and `wind_speed_m_s >= 0` (`ValidationError`) |
-| Runoff (`FR-WE-56`) | `runoff` | SCS-CN with AMC I (`< 12.5 mm`), AMC II (`[12.5, 35.5]`), AMC III (`> 35.5 mm`), `S = 25400/CN - 254`, `Ia = 0.2*S` | USDA-SCS (1972) / NEH-4; Mishra & Singh (2003) | `0.0` when `precip_mm <= Ia` |
-| Water balance (`FR-WE-54`, `55`, `58`, `CR-0004` / `DC-WE-06`) | `water_balance`, `crop_depletion_fraction` | FAO-56 Ch. 8 daily root-zone balance: `p_i = clip(p_base + 0.04*(5.0 - ETc_i), 0.10, 0.80)`, `RAW_i = p_i * TAW`, `D_ref = max(0, dr_prev - P_eff)`, `Ks = 1.0` if `D_ref <= RAW_i` else `max(0, (TAW - D_ref) / (TAW - RAW_i))`, `ETa = min(Ks * ETc, reserve_prev + P_eff)`, `unmet_etc = ETc - ETa`, `DP = max(0, P_eff - ETa - dr_prev)`, `dr = dr_prev - P_eff + ETa + DP`, `reserve = TAW - dr`, `stress_index = 1.0 - Ks` | Allen et al. (1998), FAO-56 Ch. 8 (Eqs. 81, 83, 84, 85, 88 & Table 22 Footnotes 2 & 4) | `CROP_DEPLETION_FRACTION` (`maize=0.55`, `rice=0.20` with Footnote 4 saturation caveat, `cassava=0.35` Year 1, `sorghum=0.55`, `tomato=0.40`), optional `depletion_fraction` override in `(0.0, 1.0)`; strict atomic completeness check before reservoir state update (`DataError` identifying missing ISO dates on empty series, calendar gaps, or `NaN` precip/weather inputs, never imputing `0.0 mm`); exact mass closure `reserve_i - reserve_prev == P_eff - ETa - DP`, `ETc == ETa + unmet_etc`, `reserve + deficit == TAW`, `0 <= deficit <= TAW` |
+| Runoff (`FR-WE-56`, `CR-0004` / `DC-WE-06`) | `runoff` | SCS-CN with AMC I (`< 12.5 mm`), AMC II (`[12.5, 35.5]`), AMC III (`> 35.5 mm`), `S = 25400/CN - 254`, `Ia = 0.2*S` | USDA-SCS (1972) / NEH-4; Mishra & Singh (2003) | `0.0` when `precip_mm <= Ia`; in daily `water_balance` / `water_balance_report`, optional `prior_precip_mm` (`0..5` finite daily totals `>= 0.0 mm`) or automatic extraction of contiguous finite pre-`start` days seeds the 5-day AMC window, defaulting to neutral AMC II (`cn_amc2`) whenever `< 5` antecedent days are known |
+| Water balance (`FR-WE-54`, `55`, `58`, `CR-0004` / `DC-WE-06`) | `water_balance`, `crop_depletion_fraction` | FAO-56 Ch. 8 daily root-zone balance: `p_i = clip(p_base + 0.04*(5.0 - ETc_i), 0.10, 0.80)`, `RAW_i = p_i * TAW`, `D_ref = max(0, dr_prev - P_eff)`, `Ks_eq84 = 1.0` if `D_ref <= RAW_i` else `max(0, (TAW - D_ref) / (TAW - RAW_i))`, realized `Ks = min(Ks_eq84, (reserve_prev + P_eff) / ETc)` when `ETc > 0` (else `Ks_eq84`), `ETa = Ks * ETc`, `unmet_etc = ETc - ETa`, `DP = max(0, P_eff - ETa - dr_prev)`, `dr = dr_prev - P_eff + ETa + DP`, `reserve = TAW - dr`, `stress_index = 1.0 - Ks` | Allen et al. (1998), FAO-56 Ch. 8 (Eqs. 81, 83, 84, 85, 88 & Table 22 Footnotes 2 & 4) | `CROP_DEPLETION_FRACTION` (`maize=0.55`, `rice=0.20` with Footnote 4 saturation caveat, `cassava=0.35` Year 1, `sorghum=0.55`, `tomato=0.40`), optional `depletion_fraction` override in `(0.0, 1.0)`, optional `prior_precip_mm` (`0..5` days); `SoilParameters.ksat_mm_h` (`FR-WE-53`) is a normative soil physical descriptor not consumed by daily SCS-CN / FAO-56 Ch. 8 equations; strict atomic completeness check before reservoir state update (`DataError` identifying missing ISO dates on empty series, calendar gaps, or `NaN` precip/weather inputs, never imputing `0.0 mm`); exact mass closure `reserve_i - reserve_prev == P_eff - ETa - DP`, `ETa == Ks * ETc`, `ETc == ETa + unmet_etc`, `unmet_etc == stress_index * ETc`, `reserve + deficit == TAW`, `0 <= deficit <= TAW` |
 | SPI (`FR-WE-60` to `62`, `DE-2C-3`, `DE-2D-1`, `DC-WE-03`) | `spi`, `drought_severity` | **WMO-No. 1090 calendar-month stratified** `window_months`-month totals (`1, 3, 6, 12`), Gamma MLE (`floc=0`), `H(x) = q + (1 - q) * G(x)` (`H(0) = q`), `norm.ppf(clip(H, 1e-6, 1-1e-6))` | McKee et al. (1993); WMO (2012), *SPI User Guide* (`WMO-No. 1090`) | `>= 30` occurrences of target calendar month and `>= 10` positive totals (`DataError` otherwise); excludes incomplete calendar months containing `NaN`; 7 exact McKee categories |
 | Markov (`FR-WE-63`, `64`) | `markov_transitions` | First-order 2-state chain (`wet` if `precip_mm >= min_mm`, else `dry`) over valid adjacent pairs | Gabriel & Neumann (1962) | Pairs with `NaN` skipped; each row sums to `1.0` when observed; `DataError` if transitions `< min_transitions` |
 | Hurst (`FR-WE-65`) | `hurst_exponent` | Rescaled range (R/S) log-log regression over non-overlapping blocks (`min_w=10`, geometric growth `1.5`) | Hurst (1951); Mandelbrot & Wallis (1969) | Minimum `100` valid observations (`DataError`); clamped to `[0.01, 0.99]` |
@@ -829,7 +833,7 @@ class SoilParameters:
     soil_class: SoilClass
     taw_mm: float
     cn_amc2: float
-    ksat_mm_h: float
+    ksat_mm_h: float  # Normative soil physical descriptor (FR-WE-53); not consumed by daily SCS-CN / FAO-56 Ch. 8 equations
     source: str
 
 @dataclass(frozen=True, slots=True)
@@ -1211,7 +1215,7 @@ Every Change Request below distinguishes three strictly separate governance stag
 | `DC-WE-03` | `EXIGENCE.md` `FR-WE-62` | Replace 5-category draft aggregation with the 7 symmetric McKee (1993) / WMO-No. 1090 SPI categories (`very_wet`) and exact non-overlapping boundaries (`DE-2C-3`) | `approved_in_T1` | `not_opened` / `not_applied` | **T7** (`drought`) |
 | `DC-WE-04` | `EXIGENCE.md` `FR-WE-73`, `USE-CASE.md` `UC-8` | Replace `Weather(..., simulated=True)` with the isolated training/demo module `kadi.weather.simulation.simulated_weather(..., seed=None)` (`QU-4-B`) | `approved_in_T1` | `not_opened` / `not_applied` | **T8** (`session` / `simulation`) |
 | `DC-WE-05` (`CR-0003`) | `EXIGENCE.md` `FR-WE-21` | Remove automatic `0.0` filling on `1..3`-day precipitation gaps; leave all missing precipitation values as `NaN` and count them in `missing_precip_days` (`FR-WE-21` Option B) | `approved_in_T1` | **`implemented`** (`2026-12-28`, PR #357 `3606709`, PR #358 `9a12bc4`, `docs/changes/CR-0003-dc-we-05-missing-precipitation-nan.md`) | **T3** (`series`, satisfied and merged) |
-| `DC-WE-06` (`CR-0004`) | `EXIGENCE.md` `FR-WE-54`, `FR-WE-58`, `USE-CASE.md` `UC-3`, `weather-contracts.md` | Adopt FAO-56 Chapter 8 root-zone water balance (`RAW`, `Ks` on post-infiltration `D_ref`, `ETa`, `unmet_etc_mm`, `deep_percolation_mm`, `stress_index = 1 - Ks`, Footnote 2 daily `p_i`, optional `depletion_fraction`, exact mass closure) and explicit atomic `DataError` rejection with affected ISO dates on missing `precip_mm`/daily inputs (never imputing `0.0 mm`) | `n/a` (post-T1 PR #364 review) | **`approved` / `applied`** (`2026-12-29`, `docs/changes/CR-0004-dc-we-06-fao56-water-stress-balance.md`) | **T6** (`water`, normative gate satisfied upon merge before PR #364 update) |
+| `DC-WE-06` (`CR-0004`) | `EXIGENCE.md` `FR-WE-54`, `FR-WE-56`, `FR-WE-58`, `USE-CASE.md` `UC-3`, `weather-contracts.md` | Adopt FAO-56 Chapter 8 root-zone water balance (`RAW`, realized `Ks` on post-infiltration `D_ref` capped by available water when `ETc > 0`, `ETa = Ks * ETc`, `unmet_etc_mm = stress_index * ETc`, `deep_percolation_mm`, `stress_index = 1 - Ks`, Footnote 2 daily `p_i`, optional `depletion_fraction`, exact mass closure), SCS-CN pre-period AMC seeding (`prior_precip_mm`, contiguous pre-`start` extraction, neutral AMC II fallback when `< 5` antecedent days known), normative descriptor clarification for `ksat_mm_h`, and explicit atomic `DataError` rejection with affected ISO dates on missing `precip_mm`/daily inputs (never imputing `0.0 mm`) | `n/a` (post-T1 PR #364 review) | **`approved` / `applied`** (`2026-12-29`, PR #365 `bea7670` + PR #364 `4A` amendment, `docs/changes/CR-0004-dc-we-06-fao56-water-stress-balance.md`) | **T6** (`water`, normative gate satisfied upon PR #365 merge and `4A` sync on PR #364) |
 
 ### 19.2 Preserved Open Reserves and Deferred Gates
 

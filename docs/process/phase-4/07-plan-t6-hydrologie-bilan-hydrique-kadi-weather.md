@@ -4,7 +4,7 @@
 **Branche cible :** `refactor/v2.0.0`
 **Phase :** Phase 4 - `kadi.weather`
 **Lot :** T6
-**Périmètre arbitré (`2026-12-29`) :** module pur `kadi.weather.water` (`et0_hargreaves`, `et0_penman_monteith`, `runoff`, `soil_parameters`, `crop_coefficient`, `crop_depletion_fraction`, `water_balance`, `water_balance_report`, `SOIL_PARAMS`, `CROP_KC`, `CROP_DEPLETION_FRACTION`, `CropStage`, `SoilParameters`, `WaterBalanceResult`, `WaterBalanceReport` ; `15` exports) et migration contrôlée de `Weather.water_balance` et `Weather.water_balance_report` dans `kadi.weather.session` (arbitrages T6 `1B`, `2A-1`, `2B-1`, `2C-1`, `3A-1`, `3B-1`, `4` et `CR-0004` / `DC-WE-06` `1A`, `2A`, `3A`, `3P-1`, `4`, `5A`, `FR-WE-58`).
+**Périmètre arbitré (`2026-12-29`) :** module pur `kadi.weather.water` (`et0_hargreaves`, `et0_penman_monteith`, `runoff`, `soil_parameters`, `crop_coefficient`, `crop_depletion_fraction`, `water_balance`, `water_balance_report`, `SOIL_PARAMS`, `CROP_KC`, `CROP_DEPLETION_FRACTION`, `CropStage`, `SoilParameters`, `WaterBalanceResult`, `WaterBalanceReport` ; `15` exports) et migration contrôlée de `Weather.water_balance` et `Weather.water_balance_report` dans `kadi.weather.session` (arbitrages T6 `1B`, `2A-1`, `2B-1`, `2C-1`, `3A-1`, `3B-1`, `4`, `CR-0004` / `DC-WE-06` `1A`, `2A`, `3A`, `3P-1`, `4`, `5A`, `FR-WE-58`, et amendement de revue PR #364 `1A-i`, `2A`, `3A`, `4A`).
 
 ## 1. Objectif du lot
 
@@ -46,7 +46,7 @@ Références normatives faisant autorité :
 |---|---|
 | Séries météo | Colonnes canoniques `WeatherSeries` (`precip_mm`, `temp_min_c`, `temp_max_c`, et optionnellement `relative_humidity_pct`, `wind_speed_m_s`, `solar_radiation_mj_m2`), validées sans mutation par `validate_weather_series`. |
 | Précipitations manquantes (`CR-0003`, `CR-0004`, `FR-WE-58`) | `0.0 mm` est une observation valide de jour sec ; toute série vide, colonne absente, lacune calendaire ou valeur `NaN` (notamment `precip_mm`) lève atomiquement `DataError(required_count, available_count, missing_count)` avant toute mise à jour du réservoir en identifiant les dates ISO concernées (`YYYY-MM-DD`, jusqu'à 10 dates puis `... (+N more)`). Zéro substitution par `0.0 mm`. |
-| Distinction ET0 / ETc / ETa (`CR-0004` / `DC-WE-06`) | `et0_mm` (référence FAO-56), `etc_mm = Kc * et0_mm` (demande potentielle standard), `raw_mm = p_i * taw_mm` (ajustement climatique Footnote 2 + surcharge optionnelle `depletion_fraction`), `ks` (Eq. 84 sur déficit post-infiltration `max(0, D_prev - P_eff)`), `eta_mm = min(ks * etc, reserve_prev + P_eff)`, `unmet_etc_mm = etc - eta`, `deep_percolation_mm = max(0, P_eff - eta - D_prev)` et `stress_index = 1 - ks` avec fermeture massique exacte. L'irrigation (`I = 0`) et la remontée capillaire (`CR = 0`) ne sont pas modélisées. |
+| Distinction ET0 / ETc / ETa (`CR-0004` / `DC-WE-06`) | `et0_mm` (référence FAO-56), `etc_mm = Kc * et0_mm` (demande potentielle standard), `raw_mm = p_i * taw_mm` (ajustement climatique Footnote 2 + surcharge optionnelle `depletion_fraction`), `ks = min(ks_eq84, (reserve_prev + P_eff) / etc)` si `etc > 0` (sinon `ks_eq84` sur déficit post-infiltration `max(0, D_prev - P_eff)`), `eta_mm = ks * etc`, `unmet_etc_mm = etc - eta = stress_index * etc`, `deep_percolation_mm = max(0, P_eff - eta - D_prev)` et `stress_index = 1 - ks` avec fermeture massique exacte ; `prior_precip_mm` (`0..5` j) ou extraction automatique pré-`start` avec repli neutre AMC II si `< 5` jours antérieurs sont connus (`FR-WE-56`). `SoilParameters.ksat_mm_h` (`FR-WE-53`) est un descripteur physique normatif non consommé par le bilan journalier. L'irrigation (`I = 0`) et la remontée capillaire (`CR = 0`) ne sont pas modélisées. |
 | État initial du réservoir | Par défaut `initial_deficit_mm = 0.0` (sol supposé initialement à la capacité au champ, `reserve_mm = taw_mm`, 100 % de réserve utile) ; en contexte sec sans spin-up, un `initial_deficit_mm > 0.0` explicite dans `[0.0, taw_mm]` doit être fourni. |
 | Sélection ET0 (`3A-1`) | `"penman_monteith"` uniquement si `elevation_m is not None` et les 3 colonnes Penman sont présentes ; `DataError` si `elevation_m` est fourni sans ces colonnes ; `"hargreaves"` si `elevation_m is None`. |
 | Immutabilité (`FR-WE-74`) | `SoilParameters`, `WaterBalanceResult` (stockage privé `_daily`, copie profonde via `.to_dataframe()`, zéro attribut `.daily`), `WaterBalanceReport` (`MappingProxyType`), `SOIL_PARAMS`, `CROP_KC`. |
@@ -90,7 +90,7 @@ kadi/weather/
 | Seuils AMC SCS-CN (`PARAM-WE-04`) | **`2C-1`** | Formules Hawkins (1985) / Chow (1988) et seuils contrat T1 (`12,5 / 35,5 mm`), nuance NEH-4 (dormant vs croissance) consignée dans le registre T6. |
 | Sélection ET0 | **`3A-1`** | Penman-Monteith si et seulement si `elevation_m is not None` et 3 colonnes Penman présentes ; `DataError` si `elevation_m` est fourni sans ces colonnes ; Hargreaves si `elevation_m is None`. |
 | Données manquantes et stress | **`3B-1` + `CR-0004`** | Rejet atomique `DataError` avec compteurs `CC-02` et dates ISO (`YYYY-MM-DD`, jusqu'à 10 dates puis `... (+N more)`) avant toute mise à jour du réservoir sur vide/lacune/`NaN` (`FR-WE-58`, `kadi/errors.py` inchangé) ; `13` colonnes journalières `float64` (`precip_mm`, `runoff_mm`, `effective_precip_mm`, `et0_mm`, `etc_mm`, `raw_mm`, `ks`, `eta_mm`, `unmet_etc_mm`, `deep_percolation_mm`, `deficit_mm`, `reserve_mm`, `stress_index`) ; `stress_index = 1 - ks` (`2A`) et `stress_days` strict `stress_index > stress_threshold`. |
-| FAO-56 Chapitre 8 (`CR-0004` / `DC-WE-06`) | **`1A`, `2A`, `3A`, `3P-1`, `4`, `5A`** | `D_ref = max(0, D_prev - P_eff)` (`1A`), `stress_index = 1 - ks` (`2A`), ajustement Footnote 2 de `p` (`3A`), `depletion_fraction` optionnel (`3P-1`), exports `CROP_DEPLETION_FRACTION` et `crop_depletion_fraction`, `total_eta_mm`, `total_unmet_etc_mm`, `total_deep_percolation_mm` (`4`), PR normative #365 fusionnée (`bea7670`) avant mise à jour PR #364 (`5A`). |
+| FAO-56 Chapitre 8 (`CR-0004` / `DC-WE-06`) | **`1A`, `2A`, `3A`, `3P-1`, `4`, `5A` + revue PR #364 (`1A-i`, `2A`, `3A`, `4A`)** | `D_ref = max(0, D_prev - P_eff)` (`1A`), `Ks` effectif réalisé sur très faibles `TAW` garantissant `ETa = Ks * ETc` et `unmet_etc = stress_index * ETc`, `stress_index = 1 - ks` (`2A`), ajustement Footnote 2 de `p` (`3A`), `depletion_fraction` optionnel (`3P-1`), `prior_precip_mm` (`0..5` j) + extraction pré-`start` + repli neutre AMC II (`1A-i`), clarification descriptive de `ksat_mm_h` (`3A`), exports `CROP_DEPLETION_FRACTION` et `crop_depletion_fraction`, `total_eta_mm`, `total_unmet_etc_mm`, `total_deep_percolation_mm` (`4`), PR normative #365 fusionnée (`bea7670`) puis amendement `4A` synchronisé sur PR #364. |
 | Gouvernance documentaire | **`4`** | Inclusion/alignement de `07-plan-t6`, création de `t6-scientific-parameters-register.md` et `t6-water-validation.md`, mise à jour des matrices CSV ; aucune modification de `tests/reference/`, `INVENTAIRE-NOMS-WEATHER.md`, `kadi/weather/README.md`, `kadi/errors.py` ni `module-migration-registry.json`. |
 
 ## 5. Suivi d'exécution et vérifications
@@ -106,15 +106,15 @@ kadi/weather/
   - `tests/integration/weather/test_uc3_water_oracles.py` (`OR-WE-07` exact `543,3461 mm`, `UC-3` A1/A2/A3, transport Open-Meteo Penman, `FR-WE-72`, zéro repli SoilGrids)
   - `tests/performance/weather/test_water_performance.py` (`3 650` jours 10 ans `< 0,5 s` Hargreaves et Penman-Monteith)
   - `tests/security/weather/test_weather_io.py` (import à froid sans I/O ni `geo`, audit AST sans `requests`/`pickle`/legacy)
-- [x] **T6.9 - Documentation et contrôles locaux (après intégration `CR-0004` / `DC-WE-06` + `FR-WE-58`) :**
+- [x] **T6.9 - Documentation et contrôles locaux (après intégration `CR-0004` / `DC-WE-06` + `FR-WE-58` + amendement `1A-i`/`2A`/`3A`/`4A`) :**
   - `ruff check`, `ruff format --check` (`12` fichiers), `C901 <= 10` : **0 violation**.
   - `mypy` (`51` fichiers incluant `kadi.weather.water` en strict) : **0 erreur**.
   - `lint-imports` : **5 kept, 0 broken**.
-  - Couverture branches `kadi/weather/water.py` : **`99 %`** (`498` stmts, `2` miss, `134` branches).
+  - Couverture branches `kadi/weather/water.py` : **`99 %`** (`540` stmts, `5` miss, `154` branches, `4` partielles).
   - Doctests (`location`, `providers`, `series`, `season`, `growth`, `water`) : **`18 passed`** (`7` dans `water.py`, séparés).
-  - Suite complète hors ligne (`pytest tests/ -q`) : **`1 416 passed, 1 skipped` (`xlrd`), `6 deselected` (`integration`)**.
-  - Environnement vierge sans `geo` (`tests-no-geo`) : **`ZERO-GEO T6 CR-0004 IMPORT CHECK OK` ; `288 passed, 10 skipped`**.
-- [ ] **CI GitHub Actions multi-version (`Python 3.12`/`3.13`/`3.14`, `tests-no-geo`, `quality-gate`, `Gitleaks`, `CodeQL`) et revue/fusion PR #364** (à observer après push de la mise à jour `CR-0004`).
+  - Suite complète hors ligne (`pytest tests/ -q`) : **`1 417 passed, 1 skipped` (`xlrd`), `6 deselected` (`integration`)**.
+  - Environnement vierge sans `geo` (`tests-no-geo`) : **`Base install OK: 0 geo packages installed.` ; `289 passed, 10 skipped`**.
+- [ ] **CI GitHub Actions multi-version (`Python 3.12`/`3.13`/`3.14`, `tests-no-geo`, `quality-gate`, `Gitleaks`, `CodeQL`) et revue/fusion PR #364** (à observer après push de la mise à jour `1A-i`/`2A`/`3A`/`4A`).
 
 ## 6. Hors périmètre explicite
 
@@ -129,11 +129,12 @@ kadi/weather/
 - [x] Prérequis T2 à T5 et porte normative `CR-0004` (`DC-WE-06`, PR #365 `bea7670`) vérifiés sur `refactor/v2.0.0`.
 - [x] Module `kadi/weather/water.py` conforme aux contrats approuvés (`FR-WE-50` à `FR-WE-58`, `FR-X-02`, `CR-0004`) et inscrit en `mypy --strict`.
 - [x] `et0_hargreaves`, `et0_penman_monteith`, `runoff` et le bilan hydrique FAO-56 Ch. 8 validés contre `OR-WE-07` (`543,3461 mm`), `OR-WE-08` (FAO-56 Exemple 18 `3,8801 mm/j`) et `OR-WE-09` (régimes analytiques `RAW`, `Ks`, `ETa`, `unmet_etc`, `DP`).
-- [x] Conservation exacte `reserve_mm + deficit_mm == taw_mm`, fermeture massique journalière/cumulée (`reserve_t - reserve_prev == effective_precip - eta - dp`), partition `etc == eta + unmet_etc` et bornes `[0, taw_mm]` démontrées inconditionnellement par Hypothesis.
+- [x] Conservation exacte `reserve_mm + deficit_mm == taw_mm`, fermeture massique journalière/cumulée (`reserve_t - reserve_prev == effective_precip - eta - dp`), cohérence `eta == ks * etc` / `unmet_etc == stress_index * etc`, partition `etc == eta + unmet_etc` et bornes `[0, taw_mm]` démontrées inconditionnellement par Hypothesis (`TAW >= 2 mm`).
+- [x] Amorçage SCS-CN AMC pré-période (`prior_precip_mm`, extraction automatique des jours contigus finis pré-`start`) et repli neutre AMC II lorsque `< 5` jours antérieurs sont connus vérifiés (`FR-WE-56`).
 - [x] Données manquantes (`NaN`, lacunes, séries vides) rejetées atomiquement avant mise à jour du réservoir par `DataError` identifiant les dates ISO concernées sans substitution par `0.0 mm` (`FR-WE-58`, `CR-0003`, `CR-0004`).
-- [x] Paramètres `SOIL_PARAMS`, `CROP_KC` et `CROP_DEPLETION_FRACTION` immuables, sourcés et explicitement qualifiés (provisoires pour `SOIL_PARAMS`, limite Footnote 4 pour le riz, suivi INRAB maintenu ouvert).
-- [x] Façade `Weather.water_balance` et `Weather.water_balance_report` migrée (`1B`) avec surcharge `depletion_fraction`, zéro I/O au constructeur (`FR-WE-70`) et réutilisation de l'historique (`FR-WE-72`).
-- [x] Zéro dépendance `geo` requise, vérifié dans un venv vierge sans `geo` (`288 passed, 10 skipped`).
+- [x] Paramètres `SOIL_PARAMS`, `CROP_KC` et `CROP_DEPLETION_FRACTION` immuables, sourcés et explicitement qualifiés (provisoires pour `SOIL_PARAMS`, `ksat_mm_h` documenté comme descripteur normatif non consommé par le bilan journalier, limite Footnote 4 pour le riz, suivi INRAB maintenu ouvert).
+- [x] Façade `Weather.water_balance` et `Weather.water_balance_report` migrée (`1B`) avec surcharges `depletion_fraction` et `prior_precip_mm`, zéro I/O au constructeur (`FR-WE-70`) et réutilisation de l'historique (`FR-WE-72`).
+- [x] Zéro dépendance `geo` requise, vérifié dans un venv vierge sans `geo` (`289 passed, 10 skipped`).
 - [x] Couverture branches `water.py` >= 90 % (`99 %`), performance 10 ans `< 0,5 s`, `ruff` / `C901 <= 10` / `mypy` / `lint-imports` verts.
 - [ ] Contrôles CI multi-version GitHub Actions observés sur le SHA exact après mise à jour de la PR #364 et fusion validée.
 - [x] Réserves `G4 / DE-3`, `QU-5`, `SPEC-006`, `D7`, `DC-WE-03`, `DC-WE-04`, consultations externes et statut `not_started` du registre préservés.

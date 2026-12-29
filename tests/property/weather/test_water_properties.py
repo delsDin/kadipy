@@ -52,7 +52,7 @@ _ABOMEY = Location(lat=9.3041, lon=2.0890, name="Abomey")
         max_size=45,
     ),
     taw_mm=st.floats(
-        min_value=20.0, max_value=300.0, allow_nan=False, allow_infinity=False
+        min_value=2.0, max_value=300.0, allow_nan=False, allow_infinity=False
     ),
     cn_amc2=st.floats(
         min_value=35.0, max_value=100.0, allow_nan=False, allow_infinity=False
@@ -68,6 +68,16 @@ _ABOMEY = Location(lat=9.3041, lon=2.0890, name="Abomey")
             min_value=0.05, max_value=0.95, allow_nan=False, allow_infinity=False
         ),
     ),
+    prior_precip=st.one_of(
+        st.none(),
+        st.lists(
+            st.floats(
+                min_value=0.0, max_value=60.0, allow_nan=False, allow_infinity=False
+            ),
+            min_size=0,
+            max_size=5,
+        ),
+    ),
 )
 def test_property_water_balance_conservation_and_bounds(
     n_days: int,
@@ -80,8 +90,9 @@ def test_property_water_balance_conservation_and_bounds(
     crop: str,
     stage: CropStage,
     depletion_override: float | None,
+    prior_precip: list[float] | None,
 ) -> None:
-    """water_balance obeys unconditional FAO-56 Ch. 8 daily and cumulative mass conservation."""
+    """water_balance obeys unconditional FAO-56 Ch. 8 mass conservation and Ks/ETa coherence even at low TAW."""
     dates = pd.date_range("2020-05-01", periods=n_days, freq="D", name="date")
     tmin = tmin_vals[:n_days]
     tmax = [lo + dt for lo, dt in zip(tmin, tdiff_vals[:n_days], strict=True)]
@@ -105,6 +116,7 @@ def test_property_water_balance_conservation_and_bounds(
         stage=stage,
         initial_deficit_mm=init_def,
         depletion_fraction=depletion_override,
+        prior_precip_mm=prior_precip,
     )
     daily = result.to_dataframe()
     kc = crop_coefficient(crop, stage)
@@ -130,7 +142,11 @@ def test_property_water_balance_conservation_and_bounds(
     assert np.allclose(daily["etc_mm"], daily["et0_mm"] * kc, atol=1e-12)
     assert (daily["eta_mm"] >= 0.0).all()
     assert (daily["eta_mm"] <= daily["etc_mm"] + 1e-12).all()
+    assert np.allclose(daily["eta_mm"], daily["ks"] * daily["etc_mm"], atol=1e-9)
     assert (daily["unmet_etc_mm"] >= 0.0).all()
+    assert np.allclose(
+        daily["unmet_etc_mm"], daily["stress_index"] * daily["etc_mm"], atol=1e-9
+    )
     assert np.allclose(
         daily["etc_mm"], daily["eta_mm"] + daily["unmet_etc_mm"], atol=1e-9
     )

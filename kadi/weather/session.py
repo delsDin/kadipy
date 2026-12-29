@@ -32,11 +32,13 @@ from kadi.weather.water import (
     SoilParameters,
     WaterBalanceReport,
     WaterBalanceResult,
+    _extract_contiguous_prior_precip,
     _parse_date_input,
     _resolve_soil,
     _validate_crop_sequence,
     _validate_depletion_fraction,
     _validate_finite_float,
+    _validate_prior_precip_mm,
     crop_coefficient,
 )
 from kadi.weather.water import water_balance as _compute_water_balance
@@ -699,6 +701,7 @@ class Weather:
         initial_deficit_mm: float = 0.0,
         stress_threshold: float = 0.5,
         depletion_fraction: float | None = None,
+        prior_precip_mm: Sequence[float] | None = None,
         source: WeatherSourceName = "open-meteo",
     ) -> WaterBalanceResult:
         """Compute the daily FAO-56 Chapter 8 root-zone water balance for this locality.
@@ -708,11 +711,15 @@ class Weather:
         when ``soil is None``, and never overwrites the detected soil when an
         explicit ``soil`` is passed.
 
-        Applies FAO-56 Chapter 8 (``RAW``, post-infiltration ``Ks``, ``ETa``,
-        ``unmet_etc_mm``, ``deep_percolation_mm``, ``stress_index = 1 - Ks``,
-        and exact daily mass closure; ``CR-0004`` / ``DC-WE-06``). By default,
-        ``initial_deficit_mm = 0.0`` assumes the root zone starts at field
-        capacity (``reserve_mm = taw_mm``, 100 % available water). Missing
+        Applies FAO-56 Chapter 8 (``RAW``, post-infiltration realized ``Ks``,
+        ``ETa == Ks * ETc``, ``unmet_etc_mm``, ``deep_percolation_mm``,
+        ``stress_index = 1 - Ks``, and exact daily mass closure; ``CR-0004`` /
+        ``DC-WE-06``). When ``prior_precip_mm is None``, automatically uses up
+        to 5 contiguous finite precipitation days preceding ``start`` if already
+        present in the cached session series to seed SCS-CN 5-day AMC (days with
+        fewer than 5 known preceding days default to neutral AMC II). By
+        default, ``initial_deficit_mm = 0.0`` assumes the root zone starts at
+        field capacity (``reserve_mm = taw_mm``, 100 % available water). Missing
         daily precipitation or weather observations raise :class:`DataError`
         identifying affected ISO dates before any reservoir update
         (``FR-WE-58``).
@@ -732,6 +739,9 @@ class Weather:
             depletion_fraction: Optional override for the baseline FAO-56 Table
                 22 depletion fraction strictly within ``(0.0, 1.0)`` (before
                 daily Footnote 2 climatic adjustment).
+            prior_precip_mm: Optional sequence of up to 5 chronological daily
+                precipitation totals (``>= 0.0 mm``) immediately preceding
+                ``start`` for SCS-CN 5-day AMC seeding.
             source: Historical weather source (``"open-meteo"``, ``"chirps"``,
                 or ``"merged"``).
 
@@ -754,6 +764,11 @@ class Weather:
         )
         if depletion_fraction is not None:
             _ = _validate_depletion_fraction(depletion_fraction)
+        explicit_prior = (
+            None
+            if prior_precip_mm is None
+            else _validate_prior_precip_mm(prior_precip_mm)
+        )
         if elevation_m is not None:
             _ = _validate_finite_float(
                 elevation_m,
@@ -777,6 +792,11 @@ class Weather:
             include_penman_vars=elevation_m is not None,
         )
         frame = series.to_dataframe()
+        effective_prior = (
+            _extract_contiguous_prior_precip(frame, start_date=start_date)
+            if explicit_prior is None
+            else explicit_prior
+        )
         import pandas as pd
 
         sliced = frame.loc[
@@ -795,6 +815,7 @@ class Weather:
             initial_deficit_mm=initial_deficit_mm,
             stress_threshold=stress_threshold,
             depletion_fraction=depletion_fraction,
+            prior_precip_mm=effective_prior,
             provenance=combined_prov,
             simulated=combined_sim,
         )
@@ -811,15 +832,17 @@ class Weather:
         initial_deficit_mm: float = 0.0,
         stress_threshold: float = 0.5,
         depletion_fraction: float | None = None,
+        prior_precip_mm: Sequence[float] | None = None,
         source: WeatherSourceName = "open-meteo",
     ) -> WaterBalanceReport:
         """Compute a multi-crop FAO-56 Chapter 8 water balance report (``FR-X-02``).
 
         Fetches historical weather at most once across all requested crops
         (``FR-WE-72``) and calls :class:`SoilGridsProvider` only if ``soil is None``.
-        Inherits :meth:`water_balance` FAO-56 Chapter 8 equations, atomic
-        missing-data rejection (``FR-WE-58``), and initial field-capacity
-        default (``initial_deficit_mm = 0.0``, ``reserve_mm = taw_mm``).
+        Inherits :meth:`water_balance` FAO-56 Chapter 8 equations, SCS-CN
+        antecedent rainfall seeding, atomic missing-data rejection
+        (``FR-WE-58``), and initial field-capacity default
+        (``initial_deficit_mm = 0.0``, ``reserve_mm = taw_mm``).
 
         Args:
             crops: Non-empty sequence of unique canonical English crop names.
@@ -834,6 +857,9 @@ class Weather:
             stress_threshold: Stress index threshold in ``[0.0, 1.0]``.
             depletion_fraction: Optional override for the baseline FAO-56 Table
                 22 depletion fraction strictly within ``(0.0, 1.0)``.
+            prior_precip_mm: Optional sequence of up to 5 chronological daily
+                precipitation totals (``>= 0.0 mm``) immediately preceding
+                ``start`` for SCS-CN 5-day AMC seeding.
             source: Historical weather source (``"open-meteo"``, ``"chirps"``,
                 or ``"merged"``).
 
@@ -851,6 +877,11 @@ class Weather:
         )
         if depletion_fraction is not None:
             _ = _validate_depletion_fraction(depletion_fraction)
+        explicit_prior = (
+            None
+            if prior_precip_mm is None
+            else _validate_prior_precip_mm(prior_precip_mm)
+        )
         if elevation_m is not None:
             _ = _validate_finite_float(
                 elevation_m,
@@ -893,6 +924,7 @@ class Weather:
             initial_deficit_mm=initial_deficit_mm,
             stress_threshold=stress_threshold,
             depletion_fraction=depletion_fraction,
+            prior_precip_mm=explicit_prior,
             provenance=combined_prov,
             simulated=combined_sim,
         )

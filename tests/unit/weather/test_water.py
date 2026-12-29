@@ -730,7 +730,7 @@ def test_water_balance_fao56_ch8_analytical_regimes_mass_closure_and_override() 
     assert float(wet_row["reserve_mm"]) == sandy.taw_mm
     assert res_wet.total_deep_percolation_mm == pytest.approx(expected_dp, abs=1e-12)
 
-    # 5. Physical available-water cap (min(Ks * ETc, reserve_prev + P_eff)) on shallow soil
+    # 5. Physical available-water cap on shallow custom TAW (2A: realized effective Ks)
     shallow = SoilParameters("sandy", 10.0, 65.0, 100.0, "Shallow synthetic test")
     res_cap = water_balance(
         df_1d,
@@ -738,17 +738,55 @@ def test_water_balance_fao56_ch8_analytical_regimes_mass_closure_and_override() 
         crop="maize",
         soil=shallow,
         initial_deficit_mm=8.0,  # reserve_prev = 2.0 mm
-        depletion_fraction=0.90,  # clamped to 0.80 -> RAW = 8.0 -> D_ref <= RAW -> Ks = 1.0
+        depletion_fraction=0.90,  # clamped to 0.80 -> RAW = 8.0 -> D_ref <= RAW
     )
     cap_row = res_cap.to_dataframe().iloc[0]
-    assert float(cap_row["ks"]) == 1.0
-    assert float(cap_row["etc_mm"]) > 2.0
+    cap_etc = float(cap_row["etc_mm"])
+    expected_ks_eff = 2.0 / cap_etc
+    assert cap_etc > 2.0
     assert float(cap_row["eta_mm"]) == pytest.approx(2.0, abs=1e-12)
+    assert float(cap_row["ks"]) == pytest.approx(expected_ks_eff, abs=1e-12)
+    assert float(cap_row["stress_index"]) == pytest.approx(
+        1.0 - expected_ks_eff, abs=1e-12
+    )
+    assert float(cap_row["eta_mm"]) == pytest.approx(
+        float(cap_row["ks"]) * cap_etc, abs=1e-12
+    )
+    assert float(cap_row["unmet_etc_mm"]) == pytest.approx(cap_etc - 2.0, abs=1e-12)
     assert float(cap_row["unmet_etc_mm"]) == pytest.approx(
-        float(cap_row["etc_mm"]) - 2.0, abs=1e-12
+        float(cap_row["stress_index"]) * cap_etc, abs=1e-12
     )
     assert float(cap_row["deficit_mm"]) == pytest.approx(10.0, abs=1e-12)
     assert float(cap_row["reserve_mm"]) == pytest.approx(0.0, abs=1e-12)
+
+    # Zero thermal range -> ETc == 0.0 keeps Ks from Eq. 84 without 0/0 division
+    # At ETc == 0.0, p_i = clip(0.55 + 0.04 * 5.0, 0.10, 0.80) = 0.75 -> RAW = 45.0 mm.
+    zero_etc_df = _sample_df(days=1, precip=0.0, tmin=25.0, tmax=25.0)
+    res_zero_etc = water_balance(
+        zero_etc_df, loc, crop="maize", soil=sandy, initial_deficit_mm=50.0
+    )
+    z_row = res_zero_etc.to_dataframe().iloc[0]
+    expected_zero_etc_ks = (sandy.taw_mm - 50.0) / (sandy.taw_mm - 0.75 * sandy.taw_mm)
+    assert float(z_row["etc_mm"]) == 0.0
+    assert float(z_row["eta_mm"]) == 0.0
+    assert float(z_row["ks"]) == pytest.approx(expected_zero_etc_ks, abs=1e-12)
+    assert float(z_row["stress_index"]) == pytest.approx(
+        1.0 - expected_zero_etc_ks, abs=1e-12
+    )
+
+    # 3A: ksat_mm_h is a normative SoilParameters descriptor not consumed by daily balance
+    soil_low_ksat = SoilParameters(
+        soil_class="sandy", taw_mm=60.0, cn_amc2=65.0, ksat_mm_h=5.0, source="custom"
+    )
+    soil_high_ksat = SoilParameters(
+        soil_class="sandy", taw_mm=60.0, cn_amc2=65.0, ksat_mm_h=250.0, source="custom"
+    )
+    wet_df = _sample_df(days=10, precip=25.0, tmin=23.0, tmax=33.0)
+    res_low_ksat = water_balance(wet_df, loc, crop="maize", soil=soil_low_ksat)
+    res_high_ksat = water_balance(wet_df, loc, crop="maize", soil=soil_high_ksat)
+    pd.testing.assert_frame_equal(
+        res_low_ksat.to_dataframe(), res_high_ksat.to_dataframe()
+    )
 
     # 6. Explicit depletion_fraction override (3P-1) alters RAW and Ks
     res_low_p = water_balance(
@@ -773,6 +811,159 @@ def test_water_balance_fao56_ch8_analytical_regimes_mass_closure_and_override() 
     assert float(res_low_p.to_dataframe()["ks"].iloc[0]) < float(
         res_high_p.to_dataframe()["ks"].iloc[0]
     )
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-WE-54")
+@pytest.mark.requirement("FR-WE-56")
+@pytest.mark.use_case("UC-3")
+def test_water_balance_scs_cn_prior_precip_amc_seeding_and_neutral_amc2_default() -> (
+    None
+):
+    """Verify prior_precip_mm AMC seeding, pre-start extraction, and neutral AMC II default."""
+    loc = Location(lat=9.3041, lon=2.0890, name="Abomey")
+    loamy = soil_parameters("loamy")  # cn_amc2 = 78.0
+    storm_df = _sample_df(
+        days=6,
+        start="2020-05-06",
+        precip=[50.0, 0.0, 50.0, 0.0, 0.0, 50.0],
+    )
+
+    q_amc1 = runoff(50.0, loamy.cn_amc2, prior_5d_precip_mm=0.0)
+    q_amc2 = runoff(50.0, loamy.cn_amc2, prior_5d_precip_mm=20.0)
+    q_amc3 = runoff(50.0, loamy.cn_amc2, prior_5d_precip_mm=50.0)
+    assert q_amc1 < q_amc2 < q_amc3
+
+    # 1. Without prior_precip_mm (< 5 known prior days), days 0..4 use neutral AMC II
+    res_default = water_balance(storm_df, loc, crop="maize", soil=loamy)
+    def_df = res_default.to_dataframe()
+    assert float(def_df["runoff_mm"].iloc[0]) == pytest.approx(q_amc2, abs=1e-12)
+    assert float(def_df["runoff_mm"].iloc[2]) == pytest.approx(q_amc2, abs=1e-12)
+    # Day 5 has 5 full preceding days (50+0+50+0+0 = 100 mm > 35.5 -> AMC III)
+    assert float(def_df["runoff_mm"].iloc[5]) == pytest.approx(q_amc3, abs=1e-12)
+
+    # 2. Explicit 5 dry prior days -> day 0 uses AMC I
+    res_dry_prior = water_balance(
+        storm_df,
+        loc,
+        crop="maize",
+        soil=loamy,
+        prior_precip_mm=(0.0, 0.0, 0.0, 0.0, 0.0),
+    )
+    assert float(res_dry_prior.to_dataframe()["runoff_mm"].iloc[0]) == pytest.approx(
+        q_amc1, abs=1e-12
+    )
+
+    # 3. Explicit 5 wet prior days -> day 0 uses AMC III, sliding smoothly on days 1..4
+    res_wet_prior = water_balance(
+        storm_df,
+        loc,
+        crop="maize",
+        soil=loamy,
+        prior_precip_mm=(10.0, 10.0, 10.0, 10.0, 10.0),
+    )
+    wet_df = res_wet_prior.to_dataframe()
+    assert float(wet_df["runoff_mm"].iloc[0]) == pytest.approx(q_amc3, abs=1e-12)
+    # Day 2 has 5-day window [10, 10, 10, 50, 0] = 80 mm -> AMC III
+    assert float(wet_df["runoff_mm"].iloc[2]) == pytest.approx(q_amc3, abs=1e-12)
+
+    # 4. Partial prior_precip_mm (2 days) uses AMC II on days 0..2 and full 5-day sum on day 3+
+    partial_df = _sample_df(
+        days=5,
+        start="2020-05-06",
+        precip=[0.0, 0.0, 0.0, 50.0, 0.0],
+    )
+    res_partial = water_balance(
+        partial_df,
+        loc,
+        crop="maize",
+        soil=loamy,
+        prior_precip_mm=(25.0, 25.0),
+    )
+    # Day 3 has 5-day window [25, 25, 0, 0, 0] = 50 mm -> AMC III
+    assert float(res_partial.to_dataframe()["runoff_mm"].iloc[3]) == pytest.approx(
+        q_amc3, abs=1e-12
+    )
+
+    # 5. water_balance_report automatically extracts up to 5 contiguous finite pre-start days
+    full_10d = _sample_df(
+        days=10,
+        start="2020-05-01",
+        precip=[10.0, 10.0, 10.0, 10.0, 10.0, 50.0, 0.0, 0.0, 0.0, 0.0],
+    )
+    rep_auto = water_balance_report(
+        full_10d,
+        loc,
+        crops=("maize",),
+        soil=loamy,
+        start="2020-05-06",
+        end="2020-05-10",
+    )
+    assert float(
+        rep_auto.results_by_crop["maize"].to_dataframe()["runoff_mm"].iloc[0]
+    ) == pytest.approx(q_amc3, abs=1e-12)
+
+    # Explicit prior_precip_mm overrides pre-start rows in water_balance_report
+    rep_override = water_balance_report(
+        full_10d,
+        loc,
+        crops=("maize",),
+        soil=loamy,
+        start="2020-05-06",
+        end="2020-05-10",
+        prior_precip_mm=(0.0, 0.0, 0.0, 0.0, 0.0),
+    )
+    assert float(
+        rep_override.results_by_crop["maize"].to_dataframe()["runoff_mm"].iloc[0]
+    ) == pytest.approx(q_amc1, abs=1e-12)
+
+    # Pre-start NaN on 2020-05-05 is NEVER imputed as 0.0 (falls back to neutral AMC II)
+    nan_pre_df = full_10d.copy(deep=True)
+    nan_pre_df.loc[pd.Timestamp("2020-05-05"), "precip_mm"] = float("nan")
+    rep_nan_pre = water_balance_report(
+        nan_pre_df,
+        loc,
+        crops=("maize",),
+        soil=loamy,
+        start="2020-05-06",
+        end="2020-05-10",
+    )
+    assert float(
+        rep_nan_pre.results_by_crop["maize"].to_dataframe()["runoff_mm"].iloc[0]
+    ) == pytest.approx(q_amc2, abs=1e-12)
+
+    # 6. Validation errors on prior_precip_mm
+    for bad_prior in (
+        "12345",
+        b"123",
+        123,
+        [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+        [-1.0],
+        [float("nan")],
+        [float("inf")],
+        [True],
+    ):
+        with pytest.raises(ValidationError) as exc_prior:
+            water_balance(
+                storm_df,
+                loc,
+                crop="maize",
+                soil=loamy,
+                prior_precip_mm=bad_prior,  # type: ignore[arg-type]
+            )
+        assert exc_prior.value.argument == "prior_precip_mm"
+
+        with pytest.raises(ValidationError) as exc_rep_prior:
+            water_balance_report(
+                full_10d,
+                loc,
+                crops=("maize",),
+                soil=loamy,
+                start="2020-05-06",
+                end="2020-05-10",
+                prior_precip_mm=bad_prior,  # type: ignore[arg-type]
+            )
+        assert exc_rep_prior.value.argument == "prior_precip_mm"
 
 
 @pytest.mark.unit

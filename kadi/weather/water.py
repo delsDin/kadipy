@@ -83,6 +83,7 @@ _MIN_ELEVATION_M: float = -500.0
 _MAX_ELEVATION_M: float = 9000.0
 _AMC1_UPPER_MM: float = 12.5
 _AMC3_LOWER_MM: float = 35.5
+_AMC_WINDOW_DAYS: int = 5
 _DEPLETION_ADJUSTMENT_SLOPE: float = 0.04
 _DEPLETION_REFERENCE_ETC_MM: float = 5.0
 _DEPLETION_MIN_P: float = 0.10
@@ -193,6 +194,59 @@ def _format_iso_dates_preview(
     return f"{preview}, ... (+{remaining} more)"
 
 
+def _validate_prior_precip_mm(
+    prior_precip_mm: Sequence[float] | None,
+) -> tuple[float, ...]:
+    """Validate optional chronological antecedent precipitation (0 to 5 days, >= 0)."""
+    if prior_precip_mm is None:
+        return ()
+    if isinstance(prior_precip_mm, (str, bytes)) or not isinstance(
+        prior_precip_mm, Sequence
+    ):
+        raise ValidationError(
+            "prior_precip_mm must be a sequence of up to 5 non-negative daily "
+            "precipitation values in mm.",
+            argument="prior_precip_mm",
+        )
+    if len(prior_precip_mm) > _AMC_WINDOW_DAYS:
+        raise ValidationError(
+            f"prior_precip_mm accepts at most {_AMC_WINDOW_DAYS} daily values, "
+            f"got {len(prior_precip_mm)}.",
+            argument="prior_precip_mm",
+        )
+    return tuple(
+        _validate_finite_float(val, argument="prior_precip_mm", min_value=0.0)
+        for val in prior_precip_mm
+    )
+
+
+def _extract_contiguous_prior_precip(
+    frame: pd.DataFrame,
+    *,
+    start_date: date,
+) -> tuple[float, ...]:
+    """Extract up to 5 contiguous finite daily ``precip_mm`` values before ``start_date``."""
+    if frame.empty or "precip_mm" not in frame.columns:
+        return ()
+    if not isinstance(frame.index, pd.DatetimeIndex):
+        return ()
+    start_ts = pd.Timestamp(start_date)
+    prior_vals: list[float] = []
+    for offset in range(1, _AMC_WINDOW_DAYS + 1):
+        candidate_ts = start_ts - pd.Timedelta(days=offset)
+        if candidate_ts not in frame.index:
+            break
+        raw_val = frame.loc[candidate_ts, "precip_mm"]
+        if isinstance(raw_val, pd.Series):
+            break
+        numeric = float(raw_val)
+        if not math.isfinite(numeric) or numeric < 0.0:
+            break
+        prior_vals.append(numeric)
+    prior_vals.reverse()
+    return tuple(prior_vals)
+
+
 def _validate_day_of_year(day_of_year: object) -> int:
     """Validate calendar day-of-year in ``[1, 366]``."""
     if isinstance(day_of_year, bool) or not isinstance(day_of_year, (int, np.integer)):
@@ -268,6 +322,11 @@ class SoilParameters:
         taw_mm: Total Available Water capacity of the root zone in millimeters.
         cn_amc2: USDA-SCS Curve Number under average moisture condition (AMC II).
         ksat_mm_h: Saturated hydraulic conductivity in millimeters per hour.
+            Exposed as a normative soil physical descriptor (``FR-WE-53``) and
+            not consumed by the current daily SCS-CN / FAO-56 Chapter 8 water
+            balance equations (where surface partitioning uses ``cn_amc2`` and
+            excess above field capacity drains within the daily step as
+            ``deep_percolation_mm``).
         source: Documented scientific provenance and validation status.
     """
 
@@ -322,13 +381,13 @@ class WaterBalanceResult:
     private slot and exposed exclusively as fresh deep copies via
     :meth:`to_dataframe` (no mutable ``.daily`` public attribute).
 
-    Every daily step satisfies exact physical mass conservation
-    (``CR-0004`` / ``DC-WE-06``):
+    Every daily step satisfies exact physical mass conservation and stress
+    consistency unconditionally (``CR-0004`` / ``DC-WE-06``):
 
     - ``reserve_mm + deficit_mm == soil.taw_mm`` and ``0.0 <= deficit_mm <= soil.taw_mm``;
     - ``reserve_mm[t] - reserve_mm[t - 1] == effective_precip_mm[t] - eta_mm[t] - deep_percolation_mm[t]``;
-    - ``etc_mm[t] == eta_mm[t] + unmet_etc_mm[t]``;
-    - ``stress_index[t] == 1.0 - ks[t]``.
+    - ``eta_mm[t] == ks[t] * etc_mm[t]`` and ``etc_mm[t] == eta_mm[t] + unmet_etc_mm[t]``;
+    - ``stress_index[t] == 1.0 - ks[t]`` and ``unmet_etc_mm[t] == stress_index[t] * etc_mm[t]``.
     """
 
     daily: InitVar[pd.DataFrame]
@@ -504,7 +563,9 @@ def soil_parameters(soil: SoilClass | str) -> SoilParameters:
 
     Returns:
         SoilParameters: Immutable soil parameter record with ``taw_mm``,
-            ``cn_amc2``, ``ksat_mm_h``, and explicit provisional provenance.
+            ``cn_amc2``, ``ksat_mm_h`` (normative physical descriptor not
+            consumed by the daily SCS-CN / FAO-56 Ch. 8 water balance), and
+            explicit provisional provenance.
 
     Raises:
         ValidationError: If ``soil`` is not a supported English soil class.
@@ -1150,27 +1211,48 @@ def _compute_et0_arrays(
 def _compute_runoff_array(
     precip_series: pd.Series,
     cn_amc2: float,
+    *,
+    prior_precip: tuple[float, ...] = (),
 ) -> NDArray[np.float64]:
-    """Compute vectorized daily SCS-CN surface runoff with 5-day AMC adjustment."""
+    """Compute vectorized daily SCS-CN surface runoff with 5-day AMC adjustment.
+
+    Prepends up to 5 chronological antecedent precipitation totals
+    ``prior_precip`` ending the day before day 0. Any day with fewer than 5
+    known preceding days uses neutral AMC II (``cn_amc2``, USDA-SCS NEH-4
+    average condition) rather than biasing early days to dry AMC I.
+    """
     precip_arr = precip_series.to_numpy(dtype=np.float64)
     if cn_amc2 == 100.0:
         return cast(
             "NDArray[np.float64]", np.array(precip_arr, dtype=np.float64, copy=True)
         )
 
-    prior_5d = (
-        precip_series.shift(1)
-        .rolling(window=5, min_periods=0)
+    prefix_len = len(prior_precip)
+    combined = (
+        np.concatenate([np.asarray(prior_precip, dtype=np.float64), precip_arr])
+        if prefix_len > 0
+        else precip_arr
+    )
+    prior_5d_full = (
+        pd.Series(combined)
+        .shift(1)
+        .rolling(window=_AMC_WINDOW_DAYS, min_periods=_AMC_WINDOW_DAYS)
         .sum()
-        .fillna(0.0)
         .to_numpy(dtype=np.float64)
     )
+    prior_5d = prior_5d_full[prefix_len:]
+    has_full_window = np.isfinite(prior_5d)
+
     cn1 = cn_amc2 / (2.281 - 0.0128 * cn_amc2)
     cn3 = min(100.0, cn_amc2 / (0.427 + 0.00573 * cn_amc2))
     cn_arr = np.where(
-        prior_5d < _AMC1_UPPER_MM,
-        cn1,
-        np.where(prior_5d > _AMC3_LOWER_MM, cn3, cn_amc2),
+        ~has_full_window,
+        cn_amc2,
+        np.where(
+            prior_5d < _AMC1_UPPER_MM,
+            cn1,
+            np.where(prior_5d > _AMC3_LOWER_MM, cn3, cn_amc2),
+        ),
     )
     s_arr = (25400.0 / cn_arr) - 254.0
     ia_arr = 0.2 * s_arr
@@ -1202,8 +1284,12 @@ def _simulate_bucket_arrays(
     """Run the sequential FAO-56 Chapter 8 root-zone water balance update.
 
     Applies FAO-56 Eqs. 81, 83, 84, 85, 88 and Table 22 Footnote 2 with
-    post-infiltration reference depletion (``CR-0004`` / ``DC-WE-06``),
-    guaranteeing exact daily mass closure without silent clipping.
+    post-infiltration reference depletion (``CR-0004`` / ``DC-WE-06``). When
+    the 1-day physical available-water cap ``reserve_prev + P_eff < Ks_eq84 *
+    ETc`` binds (for very small custom ``TAW`` where ``ETc > (1 - p) * TAW``),
+    reports the realized effective stress coefficient ``Ks = (reserve_prev +
+    P_eff) / ETc`` so ``ETa == Ks * ETc``, ``unmet_etc == (1 - Ks) * ETc``,
+    ``stress_index == 1 - Ks``, and daily mass closure hold unconditionally.
     """
     n = len(effective_precip_arr)
     p_arr = np.clip(
@@ -1230,11 +1316,17 @@ def _simulate_bucket_arrays(
 
         d_ref = max(0.0, deficit - p_eff)
         if d_ref <= raw:
-            ks = 1.0
+            ks_eq84 = 1.0
         else:
-            ks = max(0.0, (taw_mm - d_ref) / (taw_mm - raw))
+            ks_eq84 = max(0.0, (taw_mm - d_ref) / (taw_mm - raw))
 
-        eta = min(ks * etc, reserve_prev + p_eff)
+        available_water = reserve_prev + p_eff
+        if etc > 0.0 and available_water < ks_eq84 * etc:
+            eta = available_water
+            ks = max(0.0, min(1.0, eta / etc))
+        else:
+            ks = ks_eq84
+            eta = ks * etc
         unmet = max(0.0, etc - eta)
         net_excess = p_eff - eta - deficit
         if net_excess >= 0.0:
@@ -1276,6 +1368,7 @@ def water_balance(
     initial_deficit_mm: float = 0.0,
     stress_threshold: float = 0.5,
     depletion_fraction: float | None = None,
+    prior_precip_mm: Sequence[float] | None = None,
     provenance: tuple[ProvenanceEntry, ...] = (),
     simulated: bool = False,
 ) -> WaterBalanceResult:
@@ -1288,15 +1381,24 @@ def water_balance(
     - Daily depletion fraction ``p_i = clip(p_base + 0.04 * (5.0 - ETc_i),
       0.10, 0.80)`` and readily available water ``RAW_i = p_i * TAW`` (Eq. 83);
     - Post-infiltration reference depletion ``D_ref_i = max(0.0, D_{i-1} -
-      P_eff_i)`` and stress coefficient ``Ks_i = 1.0`` if ``D_ref_i <= RAW_i``
-      else ``max(0.0, (TAW - D_ref_i) / (TAW - RAW_i))`` (Eq. 84);
-    - Actual crop evapotranspiration ``ETa_i = min(Ks_i * ETc_i, reserve_{i-1}
-      + P_eff_i)`` (Eq. 81 bounded by physically available water) and unmet
-      demand ``unmet_etc_i = ETc_i - ETa_i``;
+      P_eff_i)`` and Eq. 84 coefficient ``Ks_eq84 = 1.0`` if ``D_ref_i <= RAW_i``
+      else ``max(0.0, (TAW - D_ref_i) / (TAW - RAW_i))``;
+    - Realized stress coefficient ``Ks_i = min(Ks_eq84, (reserve_{i-1} +
+      P_eff_i) / ETc_i)`` when ``ETc_i > 0`` (otherwise ``Ks_eq84``), actual
+      crop evapotranspiration ``ETa_i = Ks_i * ETc_i``, unmet demand
+      ``unmet_etc_i = ETc_i - ETa_i = (1 - Ks_i) * ETc_i``, and physiological
+      water-stress index ``stress_index_i = 1.0 - Ks_i``;
     - Deep percolation ``DP_i = max(0.0, P_eff_i - ETa_i - D_{i-1})`` (Eq. 88,
       assuming rain-fed ``I = 0`` and ``CR = 0``), end-of-day depletion
-      ``D_i = D_{i-1} - P_eff_i + ETa_i + DP_i`` (Eq. 85), ``reserve_i = TAW -
-      D_i``, and physiological water-stress index ``stress_index_i = 1.0 - Ks_i``.
+      ``D_i = D_{i-1} - P_eff_i + ETa_i + DP_i`` (Eq. 85), and ``reserve_i =
+      TAW - D_i``.
+
+    Surface runoff uses SCS-CN (``soil.cn_amc2``) with a 5-day antecedent
+    moisture window seeded by ``prior_precip_mm`` when provided; days with
+    fewer than 5 known preceding days default to neutral AMC II (``cn_amc2``)
+    per USDA-SCS NEH-4. ``soil.ksat_mm_h`` is retained as a normative soil
+    physical descriptor (``FR-WE-53``) and is not consumed by this daily
+    balance.
 
     By default ``initial_deficit_mm = 0.0``, which assumes the root zone starts
     at field capacity (``reserve_mm = taw_mm``, 100 % full available water on
@@ -1335,6 +1437,10 @@ def water_balance(
             depletion fraction strictly within ``(0.0, 1.0)`` (before applying
             the daily Footnote 2 climatic adjustment). Defaults to
             ``CROP_DEPLETION_FRACTION[crop]`` when ``None``.
+        prior_precip_mm: Optional sequence of up to 5 chronological daily
+            precipitation totals (``>= 0.0 mm``) immediately preceding day 0
+            for SCS-CN 5-day AMC classification. Days with fewer than 5 known
+            antecedent days use neutral AMC II (``cn_amc2``).
         provenance: Immutable tuple of :class:`ProvenanceEntry` metadata.
         simulated: Whether any upstream input is simulated (viral propagation).
 
@@ -1347,8 +1453,8 @@ def water_balance(
 
     Raises:
         ValidationError: If any argument, crop, stage, soil,
-            ``depletion_fraction``, or physical weather value violates contract
-            bounds.
+            ``depletion_fraction``, ``prior_precip_mm``, or physical weather
+            value violates contract bounds.
         DataError: If ``series`` is empty, missing required columns, or contains
             calendar gaps or ``NaN`` values (identifying affected ISO dates).
 
@@ -1379,6 +1485,7 @@ def water_balance(
         if depletion_fraction is None
         else _validate_depletion_fraction(depletion_fraction)
     )
+    prior_precip = _validate_prior_precip_mm(prior_precip_mm)
     soil_params = _resolve_soil(soil)
     init_def = _validate_finite_float(
         initial_deficit_mm,
@@ -1407,7 +1514,11 @@ def water_balance(
     aligned, et0_method = _prepare_water_balance_frame(series, elevation_m=elev)
     precip_series = aligned["precip_mm"]
     precip_arr = precip_series.to_numpy(dtype=np.float64)
-    runoff_arr = _compute_runoff_array(precip_series, soil_params.cn_amc2)
+    runoff_arr = _compute_runoff_array(
+        precip_series,
+        soil_params.cn_amc2,
+        prior_precip=prior_precip,
+    )
     effective_precip_arr = np.maximum(0.0, precip_arr - runoff_arr)
     et0_arr = _compute_et0_arrays(
         aligned,
@@ -1505,8 +1616,8 @@ def _slice_series_closed_period(
     *,
     start_date: date,
     end_date: date,
-) -> pd.DataFrame:
-    """Slice ``series`` over the closed ``[start_date, end_date]`` calendar grid."""
+) -> tuple[pd.DataFrame, tuple[float, ...]]:
+    """Slice ``series`` over ``[start_date, end_date]`` and extract pre-start rain."""
     if not isinstance(series, pd.DataFrame):
         raise ValidationError(
             f"series must be a pandas DataFrame, got {type(series).__name__}.",
@@ -1554,7 +1665,8 @@ def _slice_series_closed_period(
             available_count=len(sliced),
             missing_count=missing_count,
         )
-    return sliced
+    inferred_prior = _extract_contiguous_prior_precip(validated, start_date=start_date)
+    return sliced, inferred_prior
 
 
 def water_balance_report(
@@ -1570,6 +1682,7 @@ def water_balance_report(
     initial_deficit_mm: float = 0.0,
     stress_threshold: float = 0.5,
     depletion_fraction: float | None = None,
+    prior_precip_mm: Sequence[float] | None = None,
     provenance: tuple[ProvenanceEntry, ...] = (),
     simulated: bool = False,
 ) -> WaterBalanceReport:
@@ -1578,14 +1691,19 @@ def water_balance_report(
     Implements ``FR-X-02``, ``UC-3`` alternative scenarios A2/A4, and
     ``CR-0004`` / ``DC-WE-06`` over the closed calendar range ``[start, end]``,
     counting days with ``stress_index > stress_threshold`` (where
-    ``stress_index = 1.0 - ks``) for every requested crop. Inherits the
+    ``stress_index = 1.0 - ks``) for every requested crop. When
+    ``prior_precip_mm is None``, automatically uses up to 5 contiguous finite
+    daily precipitation observations immediately preceding ``start`` if already
+    present in ``series`` to seed the SCS-CN 5-day AMC window (otherwise days
+    with fewer than 5 known antecedent days use neutral AMC II). Inherits the
     atomic missing-data rejection of :func:`water_balance` (``FR-WE-58``) and
     defaults ``initial_deficit_mm = 0.0`` (initial field capacity,
     ``reserve_mm = taw_mm``).
 
     Args:
-        series: Canonical daily weather DataFrame covering ``[start, end]``.
-            Never mutated in place.
+        series: Canonical daily weather DataFrame covering ``[start, end]``
+            (and optionally preceding days for 5-day AMC seeding). Never
+            mutated in place.
         location: Validated immutable :class:`Location`.
         crops: Non-empty sequence of unique canonical English crop names.
         soil: Canonical English soil class name or explicit
@@ -1601,6 +1719,10 @@ def water_balance_report(
             depletion fraction strictly within ``(0.0, 1.0)`` applied across
             the requested crops; when ``None``, each crop uses its entry in
             :data:`CROP_DEPLETION_FRACTION`.
+        prior_precip_mm: Optional sequence of up to 5 chronological daily
+            precipitation totals (``>= 0.0 mm``) immediately preceding
+            ``start`` for SCS-CN AMC classification. Overrides automatic
+            extraction from pre-``start`` rows of ``series`` when provided.
         provenance: Immutable tuple of :class:`ProvenanceEntry` metadata.
         simulated: Whether any upstream input is simulated (viral propagation).
 
@@ -1610,7 +1732,8 @@ def water_balance_report(
 
     Raises:
         ValidationError: If ``crops``, dates, soil, stage,
-            ``depletion_fraction``, or numeric parameters are invalid.
+            ``depletion_fraction``, ``prior_precip_mm``, or numeric parameters
+            are invalid.
         DataError: If ``series`` does not cover the full ``[start, end]`` range
             or contains missing observations (identifying affected ISO dates).
     """
@@ -1636,10 +1759,14 @@ def water_balance_report(
     )
     if depletion_fraction is not None:
         _ = _validate_depletion_fraction(depletion_fraction)
+    explicit_prior = (
+        None if prior_precip_mm is None else _validate_prior_precip_mm(prior_precip_mm)
+    )
     clean_prov, eff_sim = _validate_provenance_and_simulated(provenance, simulated)
-    sliced = _slice_series_closed_period(
+    sliced, inferred_prior = _slice_series_closed_period(
         series, start_date=start_date, end_date=end_date
     )
+    effective_prior = inferred_prior if explicit_prior is None else explicit_prior
 
     results: dict[str, WaterBalanceResult] = {}
     stress_days_map: dict[str, int] = {}
@@ -1654,6 +1781,7 @@ def water_balance_report(
             initial_deficit_mm=initial_deficit_mm,
             stress_threshold=threshold,
             depletion_fraction=depletion_fraction,
+            prior_precip_mm=effective_prior,
             provenance=clean_prov,
             simulated=eff_sim,
         )
