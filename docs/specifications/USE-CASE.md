@@ -144,7 +144,7 @@
 - **UC-E3-a — Classe de sol inconnue** : `ValidationError` listant les classes supportées (FR-WE-53).
 - **UC-E3-b — Culture inconnue** : `ValidationError` (FR-WE-43).
 - **UC-E3-c — Humidité hors de [0 ; 100] %** : `ValidationError` (FR-WE-52).
-- **UC-E3-d — Série de précipitations absente** : `DataError` (FR-WE-58).
+- **UC-E3-d - Données météorologiques absentes ou incomplètes (`CR-0004` / `DC-WE-06`)** : série vide, colonne requise absente, lacune calendaire ou observation manquante (`NaN`, notamment de précipitations, jamais assimilée à `0,0 mm`) -> `DataError` avec compteurs `CC-02` et identification des dates ISO concernées, sans mise à jour de l'état du réservoir hydrique (`FR-WE-58`, `CR-0003` / `DC-WE-05`).
 
 ---
 

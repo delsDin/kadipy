@@ -93,7 +93,7 @@ La Phase 4 doit satisfaire au minimum les objectifs suivants :
 3. **`DC-WE-03` (7 classes SPI McKee/OMM, `FR-WE-62`) :** `not_opened` / `not_applied` (orientation T1 uniquement ; doit être formellement ouverte, approuvée et appliquée avant le démarrage de T7).
 4. **`DC-WE-04` (module de simulation isolé `kadi.weather.simulation`, `FR-WE-73`, `UC-8`) :** `not_opened` / `not_applied` (orientation T1 uniquement ; doit être formellement ouverte, approuvée et appliquée avant le démarrage de T8).
 5. **`CR-0003` (`DC-WE-05`, précipitations manquantes conservées à `NaN`, `FR-WE-21`) :** `implemented` et fusionnée dans `refactor/v2.0.0` (`2026-12-28`, normatif PR #357 `3606709`, `EXIGENCE.md` `SHA-256 f0f660da...`, implémentation et tests T3 PR #358 `9a12bc4`, CI `17/17` verte sur `502ecd8`).
-6. **`CR-0004` (`DC-WE-06`, bilan hydrique FAO-56 Chapitre 8 avec `RAW`, `Ks`, `ETa`, demande non satisfaite, percolation profonde et fermeture massique exacte, `FR-WE-54`, `UC-3`) :** `approved` / `applied` (`2026-12-29`, `EXIGENCE.md` `SHA-256 b2dbd97e...`, `USE-CASE.md` `SHA-256 113ec913...` ; implémentation code et tests prévue sur la PR #364 `feat/phase4-t6-water` après fusion).
+6. **`CR-0004` (`DC-WE-06`, bilan hydrique FAO-56 Chapitre 8 avec `RAW`, `Ks`, `ETa`, demande non satisfaite, percolation profonde, fermeture massique exacte et rejet strict des précipitations manquantes, `FR-WE-54`, `FR-WE-58`, `UC-3`) :** `approved` / `applied` (`2026-12-29`, `EXIGENCE.md` `SHA-256 33cf8fd7...`, `USE-CASE.md` `SHA-256 6cdce9ab...` ; implémentation code et tests prévue sur la PR #364 `feat/phase4-t6-water` après fusion).
 
 ### 3.2 Réserves antérieures à suivre sans les absorber dans cette phase
 
@@ -275,8 +275,8 @@ Exigences principales : `FR-WE-30` à `FR-WE-36` et `FR-WE-40` à `FR-WE-44`.
 - [ ] Implémenter le ruissellement SCS-CN (`runoff`) avec ajustement de l'humidité antérieure.
 - [ ] Implémenter le bilan hydrique journalier FAO-56 Chapitre 8 (`water_balance`, `CROP_DEPLETION_FRACTION`, `crop_depletion_fraction`, `CR-0004` / `DC-WE-06`), le rapport multi-cultures (`water_balance_report`, `FR-X-02`) et les coefficients culturaux par stade (`initial`, `mid`, `end`).
 - [ ] Vérifier les invariants : réserve et déficit bornés, conservation de la réserve utile maximale (`reserve + deficit == taw`), conservation massique journalière (`reserve_t - reserve_prev == precip_eff - eta - dp`), partition `etc == eta + unmet_etc` et absence de valeurs négatives impossibles.
-- [ ] Retourner une erreur explicite (`DataError`) si les séries requises sont absentes.
-- [ ] Ajouter des tests de propriétés pour les invariants hydrologiques.
+- [ ] Retourner une erreur explicite (`DataError` avec compteurs `CC-02` et identification des dates ISO `YYYY-MM-DD` concernées dans le message, sans modifier `kadi/errors.py`) avant toute mise à jour de l'état du réservoir hydrique si la série est vide, si une colonne requise manque, si des jours calendaires manquent ou si des observations de précipitations ou de météo requises sont `NaN`, sans jamais assimiler `NaN` à `0,0 mm` (`FR-WE-58`, `CR-0003`, `CR-0004`).
+- [ ] Couvrir explicitement dans la stratégie de tests T6 (`tests/unit/weather/test_water.py`, `tests/property/weather/test_water_properties.py`) : précipitations `NaN` isolées ou multiples vs jour sec `0,0 mm`, lacunes calendaires, identification des dates ISO concernées dans `DataError`, absence de calcul partiel ou de mise à jour du réservoir, et propriétés `hypothesis` de conservation massique.
 
 Exigences principales : `FR-WE-50` à `FR-WE-58`, `FR-X-02`.
 
