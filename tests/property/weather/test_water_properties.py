@@ -62,6 +62,12 @@ _ABOMEY = Location(lat=9.3041, lon=2.0890, name="Abomey")
     ),
     crop=st.sampled_from(["maize", "rice", "cassava", "sorghum", "tomato"]),
     stage=st.sampled_from(["initial", "mid", "end"]),
+    depletion_override=st.one_of(
+        st.none(),
+        st.floats(
+            min_value=0.05, max_value=0.95, allow_nan=False, allow_infinity=False
+        ),
+    ),
 )
 def test_property_water_balance_conservation_and_bounds(
     n_days: int,
@@ -73,8 +79,9 @@ def test_property_water_balance_conservation_and_bounds(
     init_frac: float,
     crop: str,
     stage: CropStage,
+    depletion_override: float | None,
 ) -> None:
-    """water_balance always obeys reserve + deficit == taw, [0, taw] bounds, and flux consistency."""
+    """water_balance obeys unconditional FAO-56 Ch. 8 daily and cumulative mass conservation."""
     dates = pd.date_range("2020-05-01", periods=n_days, freq="D", name="date")
     tmin = tmin_vals[:n_days]
     tmax = [lo + dt for lo, dt in zip(tmin, tdiff_vals[:n_days], strict=True)]
@@ -88,6 +95,7 @@ def test_property_water_balance_conservation_and_bounds(
     )
     soil = SoilParameters("loamy", taw_mm, cn_amc2, 15.0, "Hypothesis synthetic")
     init_def = init_frac * taw_mm
+    init_reserve = taw_mm - init_def
 
     result = water_balance(
         df,
@@ -96,6 +104,7 @@ def test_property_water_balance_conservation_and_bounds(
         soil=soil,
         stage=stage,
         initial_deficit_mm=init_def,
+        depletion_fraction=depletion_override,
     )
     daily = result.to_dataframe()
     kc = crop_coefficient(crop, stage)
@@ -107,6 +116,11 @@ def test_property_water_balance_conservation_and_bounds(
     assert (
         float((daily["reserve_mm"] + daily["deficit_mm"] - taw_mm).abs().max()) <= 1e-9
     )
+    assert (daily["raw_mm"] >= 0.10 * taw_mm - 1e-12).all()
+    assert (daily["raw_mm"] <= 0.80 * taw_mm + 1e-12).all()
+    assert (daily["ks"] >= 0.0).all()
+    assert (daily["ks"] <= 1.0 + 1e-12).all()
+    assert np.allclose(daily["stress_index"], 1.0 - daily["ks"], atol=1e-12)
     assert (daily["stress_index"] >= 0.0).all()
     assert (daily["stress_index"] <= 1.0 + 1e-12).all()
     assert (daily["runoff_mm"] >= 0.0).all()
@@ -114,16 +128,40 @@ def test_property_water_balance_conservation_and_bounds(
     assert (daily["effective_precip_mm"] >= 0.0).all()
     assert (daily["et0_mm"] >= 0.0).all()
     assert np.allclose(daily["etc_mm"], daily["et0_mm"] * kc, atol=1e-12)
+    assert (daily["eta_mm"] >= 0.0).all()
+    assert (daily["eta_mm"] <= daily["etc_mm"] + 1e-12).all()
+    assert (daily["unmet_etc_mm"] >= 0.0).all()
+    assert np.allclose(
+        daily["etc_mm"], daily["eta_mm"] + daily["unmet_etc_mm"], atol=1e-9
+    )
+    assert (daily["deep_percolation_mm"] >= 0.0).all()
 
-    # Interior (unclamped) days satisfy exact daily mass conservation
-    prev_def = init_def
+    # Unconditional daily mass closure on EVERY day (zero silent clipping)
+    prev_reserve = init_reserve
     for idx in range(n_days):
-        cur_def = float(daily["deficit_mm"].iloc[idx])
+        cur_reserve = float(daily["reserve_mm"].iloc[idx])
         p_eff = float(daily["effective_precip_mm"].iloc[idx])
-        etc = float(daily["etc_mm"].iloc[idx])
-        if 0.0 < cur_def < taw_mm:
-            assert cur_def - prev_def == pytest.approx(etc - p_eff, abs=1e-9)
-        prev_def = cur_def
+        eta = float(daily["eta_mm"].iloc[idx])
+        dp = float(daily["deep_percolation_mm"].iloc[idx])
+        assert cur_reserve - prev_reserve == pytest.approx(p_eff - eta - dp, abs=1e-9)
+        prev_reserve = cur_reserve
+
+    # Unconditional cumulative mass closure and demand partitioning
+    final_reserve = float(daily["reserve_mm"].iloc[-1])
+    assert final_reserve - init_reserve == pytest.approx(
+        result.total_effective_precip_mm
+        - result.total_eta_mm
+        - result.total_deep_percolation_mm,
+        abs=1e-7,
+    )
+    assert result.total_precip_mm == pytest.approx(
+        float(daily["runoff_mm"].sum()) + result.total_effective_precip_mm,
+        abs=1e-7,
+    )
+    assert result.total_etc_mm == pytest.approx(
+        result.total_eta_mm + result.total_unmet_etc_mm,
+        abs=1e-7,
+    )
 
 
 @pytest.mark.property

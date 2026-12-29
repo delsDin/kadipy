@@ -35,6 +35,7 @@ from kadi.weather.water import (
     _parse_date_input,
     _resolve_soil,
     _validate_crop_sequence,
+    _validate_depletion_fraction,
     _validate_finite_float,
     crop_coefficient,
 )
@@ -697,21 +698,24 @@ class Weather:
         elevation_m: float | None = None,
         initial_deficit_mm: float = 0.0,
         stress_threshold: float = 0.5,
+        depletion_fraction: float | None = None,
         source: WeatherSourceName = "open-meteo",
     ) -> WaterBalanceResult:
-        """Compute the daily simplified root-zone water balance for this locality.
+        """Compute the daily FAO-56 Chapter 8 root-zone water balance for this locality.
 
         Reuses cached in-memory historical series for the requested source and
         date range (``FR-WE-72``). Calls :class:`SoilGridsProvider` lazily only
         when ``soil is None``, and never overwrites the detected soil when an
         explicit ``soil`` is passed.
 
-        Note:
-            ``etc_mm`` and ``total_etc_mm`` represent standard potential crop
-            water demand (``ETc = Kc * ET0``, FAO-56 Ch. 6), not stress-reduced
-            actual evapotranspiration (``ETa``). By default,
-            ``initial_deficit_mm = 0.0`` assumes the root zone starts at field
-            capacity (``reserve_mm = taw_mm``, 100 % available water).
+        Applies FAO-56 Chapter 8 (``RAW``, post-infiltration ``Ks``, ``ETa``,
+        ``unmet_etc_mm``, ``deep_percolation_mm``, ``stress_index = 1 - Ks``,
+        and exact daily mass closure; ``CR-0004`` / ``DC-WE-06``). By default,
+        ``initial_deficit_mm = 0.0`` assumes the root zone starts at field
+        capacity (``reserve_mm = taw_mm``, 100 % available water). Missing
+        daily precipitation or weather observations raise :class:`DataError`
+        identifying affected ISO dates before any reservoir update
+        (``FR-WE-58``).
 
         Args:
             crop: Canonical English crop name from :data:`kadi.weather.CROP_KC`.
@@ -725,6 +729,9 @@ class Weather:
             initial_deficit_mm: Starting soil water depletion in ``[0.0, taw_mm]``.
                 Defaults to ``0.0`` (field capacity, ``reserve_mm = taw_mm``).
             stress_threshold: Stress index threshold in ``[0.0, 1.0]``.
+            depletion_fraction: Optional override for the baseline FAO-56 Table
+                22 depletion fraction strictly within ``(0.0, 1.0)`` (before
+                daily Footnote 2 climatic adjustment).
             source: Historical weather source (``"open-meteo"``, ``"chirps"``,
                 or ``"merged"``).
 
@@ -745,6 +752,8 @@ class Weather:
             min_value=0.0,
             max_value=1.0,
         )
+        if depletion_fraction is not None:
+            _ = _validate_depletion_fraction(depletion_fraction)
         if elevation_m is not None:
             _ = _validate_finite_float(
                 elevation_m,
@@ -785,6 +794,7 @@ class Weather:
             elevation_m=elevation_m,
             initial_deficit_mm=initial_deficit_mm,
             stress_threshold=stress_threshold,
+            depletion_fraction=depletion_fraction,
             provenance=combined_prov,
             simulated=combined_sim,
         )
@@ -800,16 +810,16 @@ class Weather:
         elevation_m: float | None = None,
         initial_deficit_mm: float = 0.0,
         stress_threshold: float = 0.5,
+        depletion_fraction: float | None = None,
         source: WeatherSourceName = "open-meteo",
     ) -> WaterBalanceReport:
-        """Compute a multi-crop water balance and stress-day report (``FR-X-02``).
+        """Compute a multi-crop FAO-56 Chapter 8 water balance report (``FR-X-02``).
 
         Fetches historical weather at most once across all requested crops
         (``FR-WE-72``) and calls :class:`SoilGridsProvider` only if ``soil is None``.
-        Inherits :meth:`water_balance` assumptions: ``etc_mm`` reports standard
-        potential crop demand (``ETc``, not actual ``ETa``) and
-        ``initial_deficit_mm = 0.0`` assumes initial field capacity
-        (``reserve_mm = taw_mm``).
+        Inherits :meth:`water_balance` FAO-56 Chapter 8 equations, atomic
+        missing-data rejection (``FR-WE-58``), and initial field-capacity
+        default (``initial_deficit_mm = 0.0``, ``reserve_mm = taw_mm``).
 
         Args:
             crops: Non-empty sequence of unique canonical English crop names.
@@ -822,6 +832,8 @@ class Weather:
             initial_deficit_mm: Starting soil water depletion in ``[0.0, taw_mm]``.
                 Defaults to ``0.0`` (field capacity, ``reserve_mm = taw_mm``).
             stress_threshold: Stress index threshold in ``[0.0, 1.0]``.
+            depletion_fraction: Optional override for the baseline FAO-56 Table
+                22 depletion fraction strictly within ``(0.0, 1.0)``.
             source: Historical weather source (``"open-meteo"``, ``"chirps"``,
                 or ``"merged"``).
 
@@ -837,6 +849,8 @@ class Weather:
             min_value=0.0,
             max_value=1.0,
         )
+        if depletion_fraction is not None:
+            _ = _validate_depletion_fraction(depletion_fraction)
         if elevation_m is not None:
             _ = _validate_finite_float(
                 elevation_m,
@@ -878,6 +892,7 @@ class Weather:
             elevation_m=elevation_m,
             initial_deficit_mm=initial_deficit_mm,
             stress_threshold=stress_threshold,
+            depletion_fraction=depletion_fraction,
             provenance=combined_prov,
             simulated=combined_sim,
         )

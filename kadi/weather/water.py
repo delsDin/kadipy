@@ -11,22 +11,28 @@ KadiPy 2.0.0:
   Antecedent Moisture Condition adjustment (``runoff``, USDA-SCS NEH-4, 1972;
   Hawkins et al., 1985; Chow, Maidment & Mays, 1988; ``FR-WE-56``).
 - Immutable, documented soil physical parameters (``SOIL_PARAMS``,
-  ``SoilParameters``, ``soil_parameters``; ``FR-WE-53``) and FAO-56 crop
+  ``SoilParameters``, ``soil_parameters``; ``FR-WE-53``), FAO-56 crop
   coefficients (``CROP_KC``, ``CropStage``, ``crop_coefficient``;
-  ``FR-WE-57``).
-- Daily simplified root-zone bucket water balance (``water_balance``,
-  ``WaterBalanceResult``; ``FR-WE-54``, ``FR-WE-55``, ``FR-WE-58``) and
-  multi-crop stress summary reports (``water_balance_report``,
-  ``WaterBalanceReport``; ``FR-X-02``), driven by standard potential crop
-  water demand ``ETc = Kc * ET0`` (FAO-56 Ch. 6) without water-stress
-  coefficient ``Ks`` / ``RAW`` actual evapotranspiration (``ETa``, FAO-56
-  Ch. 8 Eqs. 82-84) and defaulting to an initial root zone at field capacity
+  ``FR-WE-57``), and FAO-56 Table 22 soil-water depletion fractions
+  (``CROP_DEPLETION_FRACTION``, ``crop_depletion_fraction``; ``CR-0004``).
+- Daily FAO-56 Chapter 8 root-zone water balance (``water_balance``,
+  ``WaterBalanceResult``; ``FR-WE-54``, ``FR-WE-55``, ``FR-WE-58``,
+  ``CR-0004`` / ``DC-WE-06``) and multi-crop stress summary reports
+  (``water_balance_report``, ``WaterBalanceReport``; ``FR-X-02``), explicitly
+  computing readily available water (``RAW = p * TAW``, Eq. 83 with Table 22
+  Footnote 2 daily climatic adjustment), post-infiltration water-stress
+  coefficient (``Ks``, Eq. 84), actual crop evapotranspiration (``ETa``,
+  Eq. 81 bounded by physically available water), unmet evaporative demand
+  (``unmet_etc = ETc - ETa``), deep percolation (``DP``, Eq. 88), root-zone
+  depletion (Eq. 85), and physiological stress index (``1 - Ks``) with exact
+  daily mass conservation and default initial field capacity
   (``initial_deficit_mm = 0.0``, ``reserve_mm = taw_mm``).
 
 All functions are pure (zero network, cache, or filesystem I/O), never mutate
-caller-provided DataFrames, never silently replace missing observations with
-zeros (``CR-0003`` / ``DC-WE-05``), and require no optional ``geo``
-dependencies (``ADR-0010``).
+caller-provided DataFrames, reject missing observations atomically via
+``DataError`` identifying affected ISO dates without ever imputing ``0.0 mm``
+(``FR-WE-58``, ``CR-0003`` / ``DC-WE-05``, ``CR-0004`` / ``DC-WE-06``), and
+require no optional ``geo`` dependencies (``ADR-0010``).
 """
 
 from __future__ import annotations
@@ -49,6 +55,7 @@ from kadi.weather.providers import SoilClass
 from kadi.weather.series import validate_weather_series
 
 __all__ = [
+    "CROP_DEPLETION_FRACTION",
     "CROP_KC",
     "SOIL_PARAMS",
     "CropStage",
@@ -56,6 +63,7 @@ __all__ = [
     "WaterBalanceReport",
     "WaterBalanceResult",
     "crop_coefficient",
+    "crop_depletion_fraction",
     "et0_hargreaves",
     "et0_penman_monteith",
     "runoff",
@@ -75,6 +83,11 @@ _MIN_ELEVATION_M: float = -500.0
 _MAX_ELEVATION_M: float = 9000.0
 _AMC1_UPPER_MM: float = 12.5
 _AMC3_LOWER_MM: float = 35.5
+_DEPLETION_ADJUSTMENT_SLOPE: float = 0.04
+_DEPLETION_REFERENCE_ETC_MM: float = 5.0
+_DEPLETION_MIN_P: float = 0.10
+_DEPLETION_MAX_P: float = 0.80
+_MAX_REPORTED_MISSING_DATES: int = 10
 _VALID_STAGES: tuple[CropStage, ...] = ("initial", "mid", "end")
 _VALID_SOIL_CLASSES: tuple[SoilClass, ...] = (
     "ferrallitic",
@@ -94,6 +107,11 @@ _DAILY_OUTPUT_COLUMNS: tuple[str, ...] = (
     "effective_precip_mm",
     "et0_mm",
     "etc_mm",
+    "raw_mm",
+    "ks",
+    "eta_mm",
+    "unmet_etc_mm",
+    "deep_percolation_mm",
     "deficit_mm",
     "reserve_mm",
     "stress_index",
@@ -137,6 +155,42 @@ def _validate_finite_float(
             argument=argument,
         )
     return numeric
+
+
+def _validate_depletion_fraction(value: object) -> float:
+    """Validate an explicit FAO-56 depletion fraction strictly within ``(0.0, 1.0)``."""
+    numeric = _validate_finite_float(
+        value,
+        argument="depletion_fraction",
+        min_value=0.0,
+        strict_min=True,
+    )
+    if numeric >= 1.0:
+        raise ValidationError(
+            f"depletion_fraction must be strictly less than 1.0, got {numeric}.",
+            argument="depletion_fraction",
+        )
+    return numeric
+
+
+def _adjust_depletion_fraction(base_p: float, etc_mm: float) -> float:
+    """Apply FAO-56 Table 22 Footnote 2 climatic adjustment clipped to ``[0.10, 0.80]``."""
+    adjusted = base_p + _DEPLETION_ADJUSTMENT_SLOPE * (
+        _DEPLETION_REFERENCE_ETC_MM - etc_mm
+    )
+    return float(max(_DEPLETION_MIN_P, min(_DEPLETION_MAX_P, adjusted)))
+
+
+def _format_iso_dates_preview(
+    dates: Sequence[pd.Timestamp] | pd.DatetimeIndex,
+) -> str:
+    """Format chronological ISO dates (``YYYY-MM-DD``), capped at 10 entries."""
+    iso_dates = [ts.strftime("%Y-%m-%d") for ts in dates]
+    if len(iso_dates) <= _MAX_REPORTED_MISSING_DATES:
+        return ", ".join(iso_dates)
+    preview = ", ".join(iso_dates[:_MAX_REPORTED_MISSING_DATES])
+    remaining = len(iso_dates) - _MAX_REPORTED_MISSING_DATES
+    return f"{preview}, ... (+{remaining} more)"
 
 
 def _validate_day_of_year(day_of_year: object) -> int:
@@ -262,19 +316,19 @@ class SoilParameters:
 
 @dataclass(frozen=True, slots=True)
 class WaterBalanceResult:
-    """Immutable daily and aggregated root-zone water balance result.
+    """Immutable daily and aggregated FAO-56 Chapter 8 root-zone water balance result.
 
     Tabular daily series are defensively deep-copied at construction into a
     private slot and exposed exclusively as fresh deep copies via
     :meth:`to_dataframe` (no mutable ``.daily`` public attribute).
 
-    Note:
-        ``total_etc_mm`` and the daily ``etc_mm`` column represent standard
-        potential crop water demand (``ETc = Kc * ET0``, FAO-56 Ch. 6), not
-        stress-reduced actual evapotranspiration (``ETa = Ks * ETc``, FAO-56
-        Ch. 8 Eqs. 82-84). Even when the soil reserve reaches ``0.0 mm``
-        (``deficit_mm == taw_mm``), ``etc_mm`` continues to report unreduced
-        potential demand while soil depletion stays clamped at ``taw_mm``.
+    Every daily step satisfies exact physical mass conservation
+    (``CR-0004`` / ``DC-WE-06``):
+
+    - ``reserve_mm + deficit_mm == soil.taw_mm`` and ``0.0 <= deficit_mm <= soil.taw_mm``;
+    - ``reserve_mm[t] - reserve_mm[t - 1] == effective_precip_mm[t] - eta_mm[t] - deep_percolation_mm[t]``;
+    - ``etc_mm[t] == eta_mm[t] + unmet_etc_mm[t]``;
+    - ``stress_index[t] == 1.0 - ks[t]``.
     """
 
     daily: InitVar[pd.DataFrame]
@@ -285,6 +339,9 @@ class WaterBalanceResult:
     total_effective_precip_mm: float
     total_et0_mm: float
     total_etc_mm: float
+    total_eta_mm: float
+    total_unmet_etc_mm: float
+    total_deep_percolation_mm: float
     mean_stress_index: float
     stress_days: int
     stress_threshold: float
@@ -305,10 +362,10 @@ class WaterBalanceResult:
         """Return a fresh deep copy of the daily water balance table.
 
         Returns:
-            pd.DataFrame: Daily table indexed by ``date`` with canonical columns
-                ``precip_mm``, ``runoff_mm``, ``effective_precip_mm``,
-                ``et0_mm``, ``etc_mm`` (standard potential crop demand
-                ``Kc * ET0``, not actual ``ETa``), ``deficit_mm``,
+            pd.DataFrame: Daily table indexed by ``date`` with the 13 canonical
+                columns ``precip_mm``, ``runoff_mm``, ``effective_precip_mm``,
+                ``et0_mm``, ``etc_mm``, ``raw_mm``, ``ks``, ``eta_mm``,
+                ``unmet_etc_mm``, ``deep_percolation_mm``, ``deficit_mm``,
                 ``reserve_mm``, and ``stress_index``.
         """
         return self._daily.copy(deep=True)
@@ -325,6 +382,9 @@ class WaterBalanceResult:
             and self.total_effective_precip_mm == other.total_effective_precip_mm
             and self.total_et0_mm == other.total_et0_mm
             and self.total_etc_mm == other.total_etc_mm
+            and self.total_eta_mm == other.total_eta_mm
+            and self.total_unmet_etc_mm == other.total_unmet_etc_mm
+            and self.total_deep_percolation_mm == other.total_deep_percolation_mm
             and self.mean_stress_index == other.mean_stress_index
             and self.stress_days == other.stress_days
             and self.stress_threshold == other.stress_threshold
@@ -421,6 +481,18 @@ _CROP_KC_DATA: dict[str, Mapping[CropStage, float]] = {
 
 CROP_KC: Mapping[str, Mapping[CropStage, float]] = MappingProxyType(_CROP_KC_DATA)
 
+_CROP_DEPLETION_FRACTION_DATA: dict[str, float] = {
+    "maize": 0.55,
+    "rice": 0.20,
+    "cassava": 0.35,
+    "sorghum": 0.55,
+    "tomato": 0.40,
+}
+
+CROP_DEPLETION_FRACTION: Mapping[str, float] = MappingProxyType(
+    _CROP_DEPLETION_FRACTION_DATA
+)
+
 
 def soil_parameters(soil: SoilClass | str) -> SoilParameters:
     """Return documented physical parameters for a canonical English soil class.
@@ -506,6 +578,64 @@ def crop_coefficient(crop: str, stage: CropStage | str) -> float:
             argument="stage",
         )
     return _CROP_KC_DATA[crop_key][stage_key]
+
+
+def crop_depletion_fraction(
+    crop: str,
+    *,
+    etc_mm: float | None = None,
+) -> float:
+    """Return the FAO-56 Table 22 soil-water depletion fraction ``p`` for a crop.
+
+    Source: Allen, Pereira, Raes & Smith (1998), *FAO Irrigation and Drainage
+    Paper No. 56*, Table 22 (baseline values at ``ETc ~= 5 mm/day``:
+    ``maize=0.55`` grain, ``rice=0.20``, ``cassava=0.35`` Year 1 aligned with
+    ``CROP_KC``, ``sorghum=0.55`` grain, ``tomato=0.40``) and Table 22 Footnote
+    2 climatic adjustment ``p = clip(p_table22 + 0.04 * (5.0 - ETc), 0.10, 0.80)``.
+
+    Note:
+        Per FAO-56 Table 22 Footnote 4, ``p = 0.20`` for paddy rice is defined
+        relative to saturation rather than field capacity. For upland or
+        locally calibrated crops, callers may pass an explicit
+        ``depletion_fraction`` to :func:`water_balance`.
+
+    Args:
+        crop: Canonical English crop name from :data:`CROP_DEPLETION_FRACTION`.
+        etc_mm: Optional daily potential crop evapotranspiration in ``mm/day``
+            (``>= 0.0``). When provided, applies the FAO-56 Table 22 Footnote 2
+            climatic adjustment clipped to ``[0.10, 0.80]``; when ``None``,
+            returns the baseline Table 22 value.
+
+    Returns:
+        float: Dimensionless depletion fraction ``p`` in ``(0.0, 1.0)``.
+
+    Raises:
+        ValidationError: If ``crop`` is not supported or ``etc_mm`` is negative
+            or non-finite.
+
+    Example:
+        >>> crop_depletion_fraction("maize")
+        0.55
+        >>> round(crop_depletion_fraction("maize", etc_mm=7.5), 4)
+        0.45
+    """
+    accepted_crops = ", ".join(sorted(_CROP_DEPLETION_FRACTION_DATA))
+    if not isinstance(crop, str) or not crop.strip():
+        raise ValidationError(
+            f"crop must be a non-empty crop name. Accepted crops: {accepted_crops}.",
+            argument="crop",
+        )
+    crop_key = crop.strip().lower()
+    if crop_key not in _CROP_DEPLETION_FRACTION_DATA:
+        raise ValidationError(
+            f"Unsupported crop {crop!r}. Accepted crops: {accepted_crops}.",
+            argument="crop",
+        )
+    base_p = _CROP_DEPLETION_FRACTION_DATA[crop_key]
+    if etc_mm is None:
+        return base_p
+    etc_val = _validate_finite_float(etc_mm, argument="etc_mm", min_value=0.0)
+    return _adjust_depletion_fraction(base_p, etc_val)
 
 
 def _extraterrestrial_radiation_scalar(day_of_year: int, lat_deg: float) -> float:
@@ -867,6 +997,31 @@ def _resolve_soil(soil: SoilClass | SoilParameters) -> SoilParameters:
     return soil_parameters(soil)
 
 
+def _raise_incomplete_water_series(
+    aligned: pd.DataFrame,
+    expected_grid: pd.DatetimeIndex,
+    required_cols: tuple[str, ...],
+) -> None:
+    """Raise ``DataError`` with ``CC-02`` counts and affected chronological ISO dates."""
+    invalid_mask = aligned.isna().any(axis=1)
+    missing_dates = expected_grid[invalid_mask]
+    required_count = len(expected_grid)
+    missing_count = len(missing_dates)
+    available_count = required_count - missing_count
+    affected_cols = [col for col in required_cols if bool(aligned[col].isna().any())]
+    cols_str = ", ".join(affected_cols)
+    dates_str = _format_iso_dates_preview(missing_dates)
+    raise DataError(
+        "Incomplete daily meteorological series for water balance: "
+        f"{missing_count} of {required_count} day(s) have missing values or "
+        f"calendar gaps in [{cols_str}] on date(s): {dates_str}. "
+        "Missing observations are never imputed as 0.0 mm.",
+        required_count=required_count,
+        available_count=available_count,
+        missing_count=missing_count,
+    )
+
+
 def _prepare_water_balance_frame(
     series: pd.DataFrame,
     *,
@@ -928,18 +1083,8 @@ def _prepare_water_balance_frame(
         name="date",
     )
     aligned = validated.loc[:, list(required_cols)].reindex(expected_grid)
-    valid_mask = aligned.notna().all(axis=1)
-    available_count = int(valid_mask.sum())
-    required_count = len(expected_grid)
-    if available_count < required_count:
-        missing_count = required_count - available_count
-        raise DataError(
-            "Incomplete daily meteorological series for water balance: "
-            f"{missing_count} of {required_count} day(s) have missing values or calendar gaps.",
-            required_count=required_count,
-            available_count=available_count,
-            missing_count=missing_count,
-        )
+    if bool(aligned.isna().any().any()):
+        _raise_incomplete_water_series(aligned, expected_grid, required_cols)
     return aligned, method
 
 
@@ -1043,22 +1188,81 @@ def _simulate_bucket_arrays(
     *,
     taw_mm: float,
     initial_deficit_mm: float,
-) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
-    """Run the sequential FAO-56 Ch. 8 root-zone bucket update."""
+    base_depletion_fraction: float,
+) -> tuple[
+    NDArray[np.float64],
+    NDArray[np.float64],
+    NDArray[np.float64],
+    NDArray[np.float64],
+    NDArray[np.float64],
+    NDArray[np.float64],
+    NDArray[np.float64],
+    NDArray[np.float64],
+]:
+    """Run the sequential FAO-56 Chapter 8 root-zone water balance update.
+
+    Applies FAO-56 Eqs. 81, 83, 84, 85, 88 and Table 22 Footnote 2 with
+    post-infiltration reference depletion (``CR-0004`` / ``DC-WE-06``),
+    guaranteeing exact daily mass closure without silent clipping.
+    """
     n = len(effective_precip_arr)
+    p_arr = np.clip(
+        base_depletion_fraction
+        + _DEPLETION_ADJUSTMENT_SLOPE * (_DEPLETION_REFERENCE_ETC_MM - etc_arr),
+        _DEPLETION_MIN_P,
+        _DEPLETION_MAX_P,
+    )
+    raw_arr: NDArray[np.float64] = p_arr * taw_mm
+    ks_arr = np.empty(n, dtype=np.float64)
+    eta_arr = np.empty(n, dtype=np.float64)
+    unmet_arr = np.empty(n, dtype=np.float64)
+    dp_arr = np.empty(n, dtype=np.float64)
     deficit_arr = np.empty(n, dtype=np.float64)
     reserve_arr = np.empty(n, dtype=np.float64)
     stress_arr = np.empty(n, dtype=np.float64)
 
     deficit = initial_deficit_mm
     for idx in range(n):
-        deficit = min(
-            taw_mm, max(0.0, deficit - effective_precip_arr[idx] + etc_arr[idx])
-        )
+        p_eff = float(effective_precip_arr[idx])
+        etc = float(etc_arr[idx])
+        raw = float(raw_arr[idx])
+        reserve_prev = taw_mm - deficit
+
+        d_ref = max(0.0, deficit - p_eff)
+        if d_ref <= raw:
+            ks = 1.0
+        else:
+            ks = max(0.0, (taw_mm - d_ref) / (taw_mm - raw))
+
+        eta = min(ks * etc, reserve_prev + p_eff)
+        unmet = max(0.0, etc - eta)
+        net_excess = p_eff - eta - deficit
+        if net_excess >= 0.0:
+            dp = net_excess
+            deficit = 0.0
+        else:
+            dp = 0.0
+            deficit = min(taw_mm, max(0.0, -net_excess))
+        reserve = taw_mm - deficit
+
+        ks_arr[idx] = ks
+        eta_arr[idx] = eta
+        unmet_arr[idx] = unmet
+        dp_arr[idx] = dp
         deficit_arr[idx] = deficit
-        reserve_arr[idx] = taw_mm - deficit
-        stress_arr[idx] = deficit / taw_mm
-    return deficit_arr, reserve_arr, stress_arr
+        reserve_arr[idx] = reserve
+        stress_arr[idx] = 1.0 - ks
+
+    return (
+        raw_arr,
+        ks_arr,
+        eta_arr,
+        unmet_arr,
+        dp_arr,
+        deficit_arr,
+        reserve_arr,
+        stress_arr,
+    )
 
 
 def water_balance(
@@ -1071,19 +1275,28 @@ def water_balance(
     elevation_m: float | None = None,
     initial_deficit_mm: float = 0.0,
     stress_threshold: float = 0.5,
+    depletion_fraction: float | None = None,
     provenance: tuple[ProvenanceEntry, ...] = (),
     simulated: bool = False,
 ) -> WaterBalanceResult:
-    """Compute a daily simplified root-zone bucket water balance.
+    """Compute a daily FAO-56 Chapter 8 root-zone water balance.
 
-    Uses standard potential crop water demand ``ETc = Kc * ET0`` (FAO-56 Ch. 6)
-    with bounded daily depletion ``deficit_t = clip(deficit_{t-1} - P_eff_t +
-    ETc_t, 0, TAW)`` and ``reserve_t = TAW - deficit_t``. Does **not** compute
-    water-stress-reduced actual evapotranspiration (``ETa = Ks * ETc`` via
-    ``RAW = p * TAW``, FAO-56 Ch. 8 Eqs. 82-84): when soil water is exhausted
-    (``reserve_mm == 0.0``, ``deficit_mm == taw_mm``), depletion remains
-    clamped at ``taw_mm`` while ``etc_mm`` and ``total_etc_mm`` still report
-    unreduced potential crop demand ``ETc``.
+    Implements Allen et al. (1998), *FAO Irrigation and Drainage Paper No. 56*,
+    Chapter 8 (Eqs. 81, 83, 84, 85, 88 and Table 22 Footnotes 2 and 4;
+    ``FR-WE-54``, ``FR-WE-55``, ``FR-WE-58``, ``CR-0004`` / ``DC-WE-06``):
+
+    - Daily depletion fraction ``p_i = clip(p_base + 0.04 * (5.0 - ETc_i),
+      0.10, 0.80)`` and readily available water ``RAW_i = p_i * TAW`` (Eq. 83);
+    - Post-infiltration reference depletion ``D_ref_i = max(0.0, D_{i-1} -
+      P_eff_i)`` and stress coefficient ``Ks_i = 1.0`` if ``D_ref_i <= RAW_i``
+      else ``max(0.0, (TAW - D_ref_i) / (TAW - RAW_i))`` (Eq. 84);
+    - Actual crop evapotranspiration ``ETa_i = min(Ks_i * ETc_i, reserve_{i-1}
+      + P_eff_i)`` (Eq. 81 bounded by physically available water) and unmet
+      demand ``unmet_etc_i = ETc_i - ETa_i``;
+    - Deep percolation ``DP_i = max(0.0, P_eff_i - ETa_i - D_{i-1})`` (Eq. 88,
+      assuming rain-fed ``I = 0`` and ``CR = 0``), end-of-day depletion
+      ``D_i = D_{i-1} - P_eff_i + ETa_i + DP_i`` (Eq. 85), ``reserve_i = TAW -
+      D_i``, and physiological water-stress index ``stress_index_i = 1.0 - Ks_i``.
 
     By default ``initial_deficit_mm = 0.0``, which assumes the root zone starts
     at field capacity (``reserve_mm = taw_mm``, 100 % full available water on
@@ -1095,9 +1308,10 @@ def water_balance(
     (``relative_humidity_pct``, ``wind_speed_m_s``, ``solar_radiation_mj_m2``)
     are present in ``series``; raises :class:`DataError` if ``elevation_m`` is
     provided without those columns, and uses ``"hargreaves"`` when
-    ``elevation_m is None``. Missing days or ``NaN`` entries raise
-    :class:`DataError` without ever substituting zeros (``FR-WE-58``,
-    ``CR-0003``).
+    ``elevation_m is None``. Missing days or ``NaN`` entries (notably missing
+    ``precip_mm``) are rejected atomically before any reservoir state update
+    via :class:`DataError` identifying the affected chronological ISO dates,
+    without ever imputing ``0.0 mm`` (``FR-WE-58``, ``CR-0003``, ``CR-0004``).
 
     Args:
         series: Canonical daily weather DataFrame containing at least
@@ -1117,19 +1331,26 @@ def water_balance(
             starting outside wet/field-capacity conditions.
         stress_threshold: Stress index threshold in ``[0.0, 1.0]``; days with
             ``stress_index > stress_threshold`` are counted in ``stress_days``.
+        depletion_fraction: Optional override for the baseline FAO-56 Table 22
+            depletion fraction strictly within ``(0.0, 1.0)`` (before applying
+            the daily Footnote 2 climatic adjustment). Defaults to
+            ``CROP_DEPLETION_FRACTION[crop]`` when ``None``.
         provenance: Immutable tuple of :class:`ProvenanceEntry` metadata.
         simulated: Whether any upstream input is simulated (viral propagation).
 
     Returns:
-        WaterBalanceResult: Immutable result containing summary totals,
-            strictly counted ``stress_days``, provenance, and defensive deep-copy
-            access to daily outputs via :meth:`WaterBalanceResult.to_dataframe`.
+        WaterBalanceResult: Immutable result containing summary totals
+            (including ``total_eta_mm``, ``total_unmet_etc_mm``, and
+            ``total_deep_percolation_mm``), strictly counted ``stress_days``,
+            provenance, and defensive deep-copy access to the 13-column daily
+            table via :meth:`WaterBalanceResult.to_dataframe`.
 
     Raises:
-        ValidationError: If any argument, crop, stage, soil, or physical weather
-            value violates contract bounds.
+        ValidationError: If any argument, crop, stage, soil,
+            ``depletion_fraction``, or physical weather value violates contract
+            bounds.
         DataError: If ``series`` is empty, missing required columns, or contains
-            calendar gaps or ``NaN`` values.
+            calendar gaps or ``NaN`` values (identifying affected ISO dates).
 
     Example:
         >>> import pandas as pd
@@ -1143,8 +1364,8 @@ def water_balance(
         ...     }
         ... )
         >>> res = water_balance(df, loc, crop="maize", soil="loamy")
-        >>> (res.et0_method, res.soil.soil_class, len(res.to_dataframe()))
-        ('hargreaves', 'loamy', 2)
+        >>> (res.et0_method, res.soil.soil_class, len(res.to_dataframe().columns))
+        ('hargreaves', 'loamy', 13)
     """
     if not isinstance(location, Location):
         raise ValidationError(
@@ -1153,6 +1374,11 @@ def water_balance(
         )
     kc = crop_coefficient(crop, stage)
     crop_key = crop.strip().lower()
+    base_p = (
+        crop_depletion_fraction(crop_key)
+        if depletion_fraction is None
+        else _validate_depletion_fraction(depletion_fraction)
+    )
     soil_params = _resolve_soil(soil)
     init_def = _validate_finite_float(
         initial_deficit_mm,
@@ -1190,11 +1416,21 @@ def water_balance(
         elevation_m=elev,
     )
     etc_arr = et0_arr * kc
-    deficit_arr, reserve_arr, stress_arr = _simulate_bucket_arrays(
+    (
+        raw_arr,
+        ks_arr,
+        eta_arr,
+        unmet_arr,
+        dp_arr,
+        deficit_arr,
+        reserve_arr,
+        stress_arr,
+    ) = _simulate_bucket_arrays(
         effective_precip_arr,
         etc_arr,
         taw_mm=soil_params.taw_mm,
         initial_deficit_mm=init_def,
+        base_depletion_fraction=base_p,
     )
 
     daily_df = pd.DataFrame(
@@ -1204,6 +1440,11 @@ def water_balance(
             "effective_precip_mm": effective_precip_arr,
             "et0_mm": et0_arr,
             "etc_mm": etc_arr,
+            "raw_mm": raw_arr,
+            "ks": ks_arr,
+            "eta_mm": eta_arr,
+            "unmet_etc_mm": unmet_arr,
+            "deep_percolation_mm": dp_arr,
             "deficit_mm": deficit_arr,
             "reserve_mm": reserve_arr,
             "stress_index": stress_arr,
@@ -1221,6 +1462,9 @@ def water_balance(
         total_effective_precip_mm=float(np.sum(effective_precip_arr)),
         total_et0_mm=float(np.sum(et0_arr)),
         total_etc_mm=float(np.sum(etc_arr)),
+        total_eta_mm=float(np.sum(eta_arr)),
+        total_unmet_etc_mm=float(np.sum(unmet_arr)),
+        total_deep_percolation_mm=float(np.sum(dp_arr)),
         mean_stress_index=float(np.mean(stress_arr)),
         stress_days=int(np.sum(stress_arr > threshold)),
         stress_threshold=threshold,
@@ -1300,10 +1544,12 @@ def _slice_series_closed_period(
     end_ts = pd.Timestamp(end_date)
     sliced = validated.loc[(validated.index >= start_ts) & (validated.index <= end_ts)]
     if len(sliced) < required_days:
-        missing_count = required_days - len(sliced)
+        missing_dates = expected_grid.difference(sliced.index)
+        missing_count = len(missing_dates)
+        dates_str = _format_iso_dates_preview(missing_dates)
         raise DataError(
             f"Meteorological series covers {len(sliced)} of {required_days} required day(s) "
-            f"between {start_date} and {end_date}.",
+            f"between {start_date} and {end_date}; missing date(s): {dates_str}.",
             required_count=required_days,
             available_count=len(sliced),
             missing_count=missing_count,
@@ -1323,18 +1569,19 @@ def water_balance_report(
     elevation_m: float | None = None,
     initial_deficit_mm: float = 0.0,
     stress_threshold: float = 0.5,
+    depletion_fraction: float | None = None,
     provenance: tuple[ProvenanceEntry, ...] = (),
     simulated: bool = False,
 ) -> WaterBalanceReport:
-    """Compute a multi-crop water balance and stress-day report over ``[start, end]``.
+    """Compute a multi-crop FAO-56 Chapter 8 water balance and stress-day report.
 
-    Implements ``FR-X-02`` and ``UC-3`` alternative scenario A2 over the closed
-    calendar range ``[start, end]``, counting days with
-    ``stress_index > stress_threshold`` for every requested crop. Inherits the
-    modeling assumptions of :func:`water_balance`: ``etc_mm`` reports standard
-    potential crop demand (``ETc = Kc * ET0``, not actual ``ETa``) and
-    ``initial_deficit_mm = 0.0`` assumes initial field capacity
-    (``reserve_mm = taw_mm``).
+    Implements ``FR-X-02``, ``UC-3`` alternative scenarios A2/A4, and
+    ``CR-0004`` / ``DC-WE-06`` over the closed calendar range ``[start, end]``,
+    counting days with ``stress_index > stress_threshold`` (where
+    ``stress_index = 1.0 - ks``) for every requested crop. Inherits the
+    atomic missing-data rejection of :func:`water_balance` (``FR-WE-58``) and
+    defaults ``initial_deficit_mm = 0.0`` (initial field capacity,
+    ``reserve_mm = taw_mm``).
 
     Args:
         series: Canonical daily weather DataFrame covering ``[start, end]``.
@@ -1350,6 +1597,10 @@ def water_balance_report(
         initial_deficit_mm: Starting soil water depletion in ``[0.0, taw_mm]``.
             Defaults to ``0.0`` (field capacity, ``reserve_mm = taw_mm``).
         stress_threshold: Stress index threshold in ``[0.0, 1.0]``.
+        depletion_fraction: Optional override for the baseline FAO-56 Table 22
+            depletion fraction strictly within ``(0.0, 1.0)`` applied across
+            the requested crops; when ``None``, each crop uses its entry in
+            :data:`CROP_DEPLETION_FRACTION`.
         provenance: Immutable tuple of :class:`ProvenanceEntry` metadata.
         simulated: Whether any upstream input is simulated (viral propagation).
 
@@ -1358,10 +1609,10 @@ def water_balance_report(
             day count and full :class:`WaterBalanceResult`.
 
     Raises:
-        ValidationError: If ``crops``, dates, soil, stage, or numeric parameters
-            are invalid.
+        ValidationError: If ``crops``, dates, soil, stage,
+            ``depletion_fraction``, or numeric parameters are invalid.
         DataError: If ``series`` does not cover the full ``[start, end]`` range
-            or contains missing observations.
+            or contains missing observations (identifying affected ISO dates).
     """
     if not isinstance(location, Location):
         raise ValidationError(
@@ -1383,6 +1634,8 @@ def water_balance_report(
         min_value=0.0,
         max_value=1.0,
     )
+    if depletion_fraction is not None:
+        _ = _validate_depletion_fraction(depletion_fraction)
     clean_prov, eff_sim = _validate_provenance_and_simulated(provenance, simulated)
     sliced = _slice_series_closed_period(
         series, start_date=start_date, end_date=end_date
@@ -1400,6 +1653,7 @@ def water_balance_report(
             elevation_m=elevation_m,
             initial_deficit_mm=initial_deficit_mm,
             stress_threshold=threshold,
+            depletion_fraction=depletion_fraction,
             provenance=clean_prov,
             simulated=eff_sim,
         )

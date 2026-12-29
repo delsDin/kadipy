@@ -172,6 +172,17 @@ def test_uc3_frozen_abomey_oracle_and_weather_facade_end_to_end() -> None:
         float((pure_daily["reserve_mm"] + pure_daily["deficit_mm"] - 150.0).abs().max())
         == 0.0
     )
+    # FAO-56 Ch. 8 cumulative mass conservation and demand partitioning on real 120d dataset
+    assert float(pure_daily["reserve_mm"].iloc[-1]) - 150.0 == pytest.approx(
+        pure_res.total_effective_precip_mm
+        - pure_res.total_eta_mm
+        - pure_res.total_deep_percolation_mm,
+        abs=1e-9,
+    )
+    assert pure_res.total_etc_mm == pytest.approx(
+        pure_res.total_eta_mm + pure_res.total_unmet_etc_mm,
+        abs=1e-9,
+    )
 
     # 2. Migrated Weather facade reuses history and does not call SoilGrids for explicit soil
     history_prov = _CountingHistoryProvider(df_full)
@@ -256,6 +267,26 @@ def test_uc3_frozen_abomey_oracle_and_weather_facade_end_to_end() -> None:
     )
     assert soil_prov.calls == 0
 
+    # UC-3 A4: Explicit depletion_fraction override on facade water_balance & report
+    override_res = weather.water_balance(
+        crop="maize",
+        soil="loamy",
+        start="2020-05-01",
+        end="2020-08-28",
+        depletion_fraction=0.30,
+    )
+    override_rep = weather.water_balance_report(
+        crops=("maize", "rice"),
+        soil="loamy",
+        start="2020-05-01",
+        end="2020-08-28",
+        depletion_fraction=0.30,
+    )
+    assert override_res == override_rep.results_by_crop["maize"]
+    assert override_res.total_eta_mm <= facade_h.total_eta_mm + 1e-12
+    assert len(history_prov.calls) == 2
+    assert soil_prov.calls == 0
+
 
 @pytest.mark.requirement("CC-01")
 @pytest.mark.requirement("FR-WE-53")
@@ -288,6 +319,18 @@ def test_weather_facade_soil_detection_zero_fallback_and_validation() -> None:
             crops=("maize",), soil="loamy", start="2020-08-01", end="2020-05-01"
         )
     assert exc_rep_dates.value.argument == "start"
+    with pytest.raises(ValidationError) as exc_wb_p:
+        weather.water_balance(crop="maize", soil="loamy", depletion_fraction=0.0)
+    assert exc_wb_p.value.argument == "depletion_fraction"
+    with pytest.raises(ValidationError) as exc_rep_p:
+        weather.water_balance_report(
+            crops=("maize",),
+            soil="loamy",
+            start="2020-05-01",
+            end="2020-05-10",
+            depletion_fraction=1.0,
+        )
+    assert exc_rep_p.value.argument == "depletion_fraction"
     assert history_prov.calls == []
     assert failing_soil.calls == 0
 
@@ -506,7 +549,7 @@ def test_weather_facade_open_meteo_penman_transport_and_source_routing(
         }
 
         # CHIRPS alone has no temperature columns -> clean DataError (no fake temperatures)
-        with pytest.raises(DataError):
+        with pytest.raises(DataError) as exc_chirps:
             weather.water_balance(
                 crop="maize",
                 soil="loamy",
@@ -514,3 +557,4 @@ def test_weather_facade_open_meteo_penman_transport_and_source_routing(
                 end="2020-05-03",
                 source="chirps",
             )
+        assert "2020-05-01" in str(exc_chirps.value)

@@ -17,14 +17,17 @@ import pytest
 
 from kadi._types import ProvenanceEntry
 from kadi.errors import DataError, ValidationError
+from kadi.weather import water as water_mod
 from kadi.weather.location import Location
 from kadi.weather.water import (
+    CROP_DEPLETION_FRACTION,
     CROP_KC,
     SOIL_PARAMS,
     SoilParameters,
     WaterBalanceReport,
     WaterBalanceResult,
     crop_coefficient,
+    crop_depletion_fraction,
     et0_hargreaves,
     et0_penman_monteith,
     runoff,
@@ -211,6 +214,65 @@ def test_crop_coefficient_rejects_unknown_crop_and_unknown_stage() -> None:
         assert exc_stage.value.argument == "stage"
         for expected in ("initial", "mid", "end"):
             assert expected in str(exc_stage.value)
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-WE-54")
+@pytest.mark.requirement("CC-11")
+@pytest.mark.parametrize(
+    ("crop", "expected_p"),
+    [
+        ("maize", 0.55),
+        ("rice", 0.20),
+        ("cassava", 0.35),
+        ("sorghum", 0.55),
+        ("tomato", 0.40),
+    ],
+)
+def test_crop_depletion_fraction_fao56_table22_and_climatic_adjustment(
+    crop: str,
+    expected_p: float,
+) -> None:
+    """crop_depletion_fraction matches FAO-56 Table 22 and Footnote 2 adjustment."""
+    assert crop_depletion_fraction(f" {crop.upper()} ") == expected_p
+    assert CROP_DEPLETION_FRACTION[crop] == expected_p
+    assert set(CROP_DEPLETION_FRACTION.keys()) == {
+        "maize",
+        "rice",
+        "cassava",
+        "sorghum",
+        "tomato",
+    }
+    assert crop_depletion_fraction(crop, etc_mm=5.0) == pytest.approx(
+        expected_p, abs=1e-12
+    )
+    # Footnote 2: p = clip(p_base + 0.04 * (5.0 - ETc), 0.10, 0.80)
+    expected_at_7_5 = max(0.10, min(0.80, expected_p + 0.04 * (5.0 - 7.5)))
+    assert crop_depletion_fraction(crop, etc_mm=7.5) == pytest.approx(
+        expected_at_7_5, abs=1e-12
+    )
+    # Extreme high ETc clamps at 0.10
+    assert crop_depletion_fraction(crop, etc_mm=30.0) == pytest.approx(0.10, abs=1e-12)
+
+    with pytest.raises(TypeError):
+        CROP_DEPLETION_FRACTION["yam"] = 0.5  # type: ignore[index]
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-WE-54")
+@pytest.mark.requirement("FR-WE-43")
+def test_crop_depletion_fraction_validation_errors() -> None:
+    """crop_depletion_fraction rejects unknown crops and invalid etc_mm values."""
+    for bad_crop in ("manioc", "yam", "", "   ", None, 10):
+        with pytest.raises(ValidationError) as exc_crop:
+            crop_depletion_fraction(bad_crop)  # type: ignore[arg-type]
+        assert exc_crop.value.argument == "crop"
+        assert "cassava" in str(exc_crop.value)
+
+    for bad_etc in (-0.1, float("nan"), float("inf"), True, "5.0"):
+        with pytest.raises(ValidationError) as exc_etc:
+            crop_depletion_fraction("maize", etc_mm=bad_etc)  # type: ignore[arg-type]
+        assert exc_etc.value.argument == "etc_mm"
 
 
 @pytest.mark.unit
@@ -461,6 +523,11 @@ def test_water_balance_methods_immutability_strict_stress_and_provenance() -> No
         "effective_precip_mm",
         "et0_mm",
         "etc_mm",
+        "raw_mm",
+        "ks",
+        "eta_mm",
+        "unmet_etc_mm",
+        "deep_percolation_mm",
         "deficit_mm",
         "reserve_mm",
         "stress_index",
@@ -478,6 +545,14 @@ def test_water_balance_methods_immutability_strict_stress_and_provenance() -> No
     )
     assert res_h.total_et0_mm == pytest.approx(float(fresh["et0_mm"].sum()))
     assert res_h.total_etc_mm == pytest.approx(float(fresh["etc_mm"].sum()))
+    assert res_h.total_eta_mm == pytest.approx(float(fresh["eta_mm"].sum()))
+    assert res_h.total_unmet_etc_mm == pytest.approx(float(fresh["unmet_etc_mm"].sum()))
+    assert res_h.total_deep_percolation_mm == pytest.approx(
+        float(fresh["deep_percolation_mm"].sum())
+    )
+    assert res_h.total_etc_mm == pytest.approx(
+        res_h.total_eta_mm + res_h.total_unmet_etc_mm, abs=1e-12
+    )
     assert res_h.mean_stress_index == pytest.approx(float(fresh["stress_index"].mean()))
 
     # 3A-1: elevation_m provided with Penman columns uses exact FAO-56 Penman-Monteith
@@ -505,12 +580,23 @@ def test_water_balance_methods_immutability_strict_stress_and_provenance() -> No
         assert row["et0_mm"] == pytest.approx(expected_et0, abs=1e-12)
 
     # 3B-1: stress_days uses strict '>' (day equal to threshold is NOT counted)
-    exact_threshold = float(fresh["stress_index"].iloc[2])
+    # Start beyond RAW (initial_deficit_mm=100.0 on loamy taw=150) so stress_index grows daily.
+    res_stressed = water_balance(
+        df_with_pm,
+        loc,
+        crop="maize",
+        soil="loamy",
+        initial_deficit_mm=100.0,
+    )
+    stressed_df = res_stressed.to_dataframe()
+    exact_threshold = float(stressed_df["stress_index"].iloc[2])
+    assert 0.0 < exact_threshold < 1.0
     res_strict = water_balance(
         df_with_pm,
         loc,
         crop="maize",
         soil="loamy",
+        initial_deficit_mm=100.0,
         stress_threshold=exact_threshold,
     )
     assert res_strict.stress_days == 2  # only indices 3 and 4 strictly exceed index 2
@@ -556,50 +642,215 @@ def test_water_balance_methods_immutability_strict_stress_and_provenance() -> No
 @pytest.mark.unit
 @pytest.mark.requirement("FR-WE-54")
 @pytest.mark.requirement("FR-WE-55")
-def test_water_balance_potential_etc_at_exhaustion_and_field_capacity_default() -> None:
-    """Verify unreduced potential ETc at zero reserve and default field-capacity start."""
+def test_water_balance_fao56_ch8_analytical_regimes_mass_closure_and_override() -> None:
+    """Verify FAO-56 Ch. 8 regimes (RAW, Ks, ETa, unmet_etc, DP), post-infiltration relief, and override."""
     loc = Location(lat=9.3041, lon=2.0890, name="Abomey")
-    dry_df = _sample_df(days=15, precip=0.0, tmin=24.0, tmax=36.0)
     sandy = soil_parameters("sandy")  # taw_mm = 60.0
 
-    # Default initial_deficit_mm=0.0 starts at field capacity (reserve = taw_mm on day 0)
+    # 1. Unstressed regime (D_ref <= RAW) with default field capacity (initial_deficit_mm=0.0)
+    dry_df = _sample_df(days=15, precip=0.0, tmin=24.0, tmax=36.0)
     res_fc = water_balance(dry_df, loc, crop="maize", soil=sandy)
     daily_fc = res_fc.to_dataframe()
     day0_etc = float(daily_fc["etc_mm"].iloc[0])
+    expected_p0 = crop_depletion_fraction("maize", etc_mm=day0_etc)
+    assert float(daily_fc["raw_mm"].iloc[0]) == pytest.approx(
+        expected_p0 * sandy.taw_mm, abs=1e-12
+    )
+    assert float(daily_fc["ks"].iloc[0]) == 1.0
+    assert float(daily_fc["stress_index"].iloc[0]) == 0.0
+    assert float(daily_fc["eta_mm"].iloc[0]) == pytest.approx(day0_etc, abs=1e-12)
+    assert float(daily_fc["unmet_etc_mm"].iloc[0]) == 0.0
+    assert float(daily_fc["deep_percolation_mm"].iloc[0]) == 0.0
     assert float(daily_fc["deficit_mm"].iloc[0]) == pytest.approx(day0_etc, abs=1e-12)
     assert float(daily_fc["reserve_mm"].iloc[0]) == pytest.approx(
         sandy.taw_mm - day0_etc, abs=1e-12
     )
 
-    # Contrast with an explicit 50 % initial depletion (as in uc3/soil_crop_params.json)
-    res_half = water_balance(
-        dry_df,
+    # 2. Stressed regime (RAW < D_ref < TAW): exact FAO-56 Eqs. 81, 83, 84, 85
+    df_1d = _sample_df(days=1, precip=0.0, tmin=24.0, tmax=36.0)
+    res_mid = water_balance(
+        df_1d, loc, crop="maize", soil=sandy, initial_deficit_mm=45.0
+    )
+    row = res_mid.to_dataframe().iloc[0]
+    etc_1 = float(row["etc_mm"])
+    p_1 = crop_depletion_fraction("maize", etc_mm=etc_1)
+    raw_1 = p_1 * sandy.taw_mm
+    assert 45.0 > raw_1
+    expected_ks = (sandy.taw_mm - 45.0) / (sandy.taw_mm - raw_1)
+    expected_eta = expected_ks * etc_1
+    assert float(row["raw_mm"]) == pytest.approx(raw_1, abs=1e-12)
+    assert float(row["ks"]) == pytest.approx(expected_ks, abs=1e-12)
+    assert float(row["stress_index"]) == pytest.approx(1.0 - expected_ks, abs=1e-12)
+    assert float(row["eta_mm"]) == pytest.approx(expected_eta, abs=1e-12)
+    assert float(row["unmet_etc_mm"]) == pytest.approx(etc_1 - expected_eta, abs=1e-12)
+    assert float(row["deep_percolation_mm"]) == 0.0
+    assert float(row["deficit_mm"]) == pytest.approx(45.0 + expected_eta, abs=1e-12)
+    assert float(row["reserve_mm"]) == pytest.approx(15.0 - expected_eta, abs=1e-12)
+
+    # 3. Exhaustion (reserve == 0 -> Ks == 0, ETa == 0, unmet_etc == ETc) followed by
+    #    storm day proving post-infiltration relief (1A: D_ref = max(0, D_prev - P_eff))
+    storm_df = _sample_df(days=2, precip=[0.0, 40.0], tmin=24.0, tmax=36.0)
+    res_exh = water_balance(
+        storm_df,
         loc,
         crop="maize",
         soil=sandy,
-        initial_deficit_mm=0.5 * sandy.taw_mm,
+        initial_deficit_mm=sandy.taw_mm,
     )
-    daily_half = res_half.to_dataframe()
-    assert float(daily_half["deficit_mm"].iloc[0]) == pytest.approx(
-        0.5 * sandy.taw_mm + day0_etc, abs=1e-12
+    exh_df = res_exh.to_dataframe()
+    assert float(exh_df["ks"].iloc[0]) == 0.0
+    assert float(exh_df["stress_index"].iloc[0]) == 1.0
+    assert float(exh_df["eta_mm"].iloc[0]) == 0.0
+    assert float(exh_df["unmet_etc_mm"].iloc[0]) == pytest.approx(
+        float(exh_df["etc_mm"].iloc[0]), abs=1e-12
     )
-    assert float(daily_half["reserve_mm"].iloc[0]) == pytest.approx(
-        0.5 * sandy.taw_mm - day0_etc, abs=1e-12
+    assert float(exh_df["reserve_mm"].iloc[0]) == 0.0
+    # Day 1 storm relieves stress on the same day (1A)
+    p_eff_day1 = float(exh_df["effective_precip_mm"].iloc[1])
+    assert p_eff_day1 > 0.0
+    assert float(exh_df["ks"].iloc[1]) > 0.0
+    assert float(exh_df["eta_mm"].iloc[1]) > 0.0
+    assert float(exh_df["reserve_mm"].iloc[1]) == pytest.approx(
+        p_eff_day1
+        - float(exh_df["eta_mm"].iloc[1])
+        - float(exh_df["deep_percolation_mm"].iloc[1]),
+        abs=1e-12,
     )
 
-    # When reserve reaches 0.0 mm, deficit stays clamped at taw_mm while etc_mm still
-    # reports standard potential crop water demand (Kc * ET0), not stress-reduced ETa
-    exhausted = daily_fc.loc[daily_fc["reserve_mm"] == 0.0]
-    assert not exhausted.empty
-    kc_maize_mid = crop_coefficient("maize", "mid")
-    assert np.allclose(exhausted["deficit_mm"], sandy.taw_mm, atol=1e-12)
-    assert np.allclose(
-        exhausted["etc_mm"], exhausted["et0_mm"] * kc_maize_mid, atol=1e-12
+    # 4. Deep percolation (FAO-56 Eq. 88) above field capacity
+    wet_df = _sample_df(days=1, precip=60.0, tmin=22.0, tmax=30.0)
+    res_wet = water_balance(wet_df, loc, crop="maize", soil=sandy)
+    wet_row = res_wet.to_dataframe().iloc[0]
+    expected_dp = float(wet_row["effective_precip_mm"]) - float(wet_row["eta_mm"])
+    assert expected_dp > 0.0
+    assert float(wet_row["deep_percolation_mm"]) == pytest.approx(
+        expected_dp, abs=1e-12
     )
-    assert (exhausted["etc_mm"] > 0.0).all()
-    assert np.allclose(
-        exhausted["reserve_mm"] + exhausted["deficit_mm"], sandy.taw_mm, atol=1e-12
+    assert float(wet_row["deficit_mm"]) == 0.0
+    assert float(wet_row["reserve_mm"]) == sandy.taw_mm
+    assert res_wet.total_deep_percolation_mm == pytest.approx(expected_dp, abs=1e-12)
+
+    # 5. Physical available-water cap (min(Ks * ETc, reserve_prev + P_eff)) on shallow soil
+    shallow = SoilParameters("sandy", 10.0, 65.0, 100.0, "Shallow synthetic test")
+    res_cap = water_balance(
+        df_1d,
+        loc,
+        crop="maize",
+        soil=shallow,
+        initial_deficit_mm=8.0,  # reserve_prev = 2.0 mm
+        depletion_fraction=0.90,  # clamped to 0.80 -> RAW = 8.0 -> D_ref <= RAW -> Ks = 1.0
     )
+    cap_row = res_cap.to_dataframe().iloc[0]
+    assert float(cap_row["ks"]) == 1.0
+    assert float(cap_row["etc_mm"]) > 2.0
+    assert float(cap_row["eta_mm"]) == pytest.approx(2.0, abs=1e-12)
+    assert float(cap_row["unmet_etc_mm"]) == pytest.approx(
+        float(cap_row["etc_mm"]) - 2.0, abs=1e-12
+    )
+    assert float(cap_row["deficit_mm"]) == pytest.approx(10.0, abs=1e-12)
+    assert float(cap_row["reserve_mm"]) == pytest.approx(0.0, abs=1e-12)
+
+    # 6. Explicit depletion_fraction override (3P-1) alters RAW and Ks
+    res_low_p = water_balance(
+        df_1d,
+        loc,
+        crop="maize",
+        soil=sandy,
+        initial_deficit_mm=30.0,
+        depletion_fraction=0.20,
+    )
+    res_high_p = water_balance(
+        df_1d,
+        loc,
+        crop="maize",
+        soil=sandy,
+        initial_deficit_mm=30.0,
+        depletion_fraction=0.75,
+    )
+    assert float(res_low_p.to_dataframe()["raw_mm"].iloc[0]) < float(
+        res_high_p.to_dataframe()["raw_mm"].iloc[0]
+    )
+    assert float(res_low_p.to_dataframe()["ks"].iloc[0]) < float(
+        res_high_p.to_dataframe()["ks"].iloc[0]
+    )
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-WE-54")
+@pytest.mark.requirement("FR-WE-58")
+@pytest.mark.requirement("CC-01")
+@pytest.mark.requirement("CC-02")
+@pytest.mark.use_case("UC-3")
+def test_water_balance_rejects_missing_precip_with_iso_dates_and_blocks_state_update(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Missing precip_mm (NaN) raises DataError with ISO dates, distinct from dry 0.0 mm, before bucket update."""
+    loc = Location(lat=9.3041, lon=2.0890, name="Abomey")
+
+    # Dry 0.0 mm days are valid observations and succeed cleanly
+    dry_valid = _sample_df(days=4, start="2020-05-01", precip=[0.0, 0.0, 0.0, 0.0])
+    dry_res = water_balance(dry_valid, loc, crop="maize", soil="loamy")
+    assert dry_res.total_precip_mm == 0.0
+
+    # Block bucket recurrence to prove incomplete inputs NEVER update reservoir state
+    def _forbidden_bucket(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError(
+            "Reservoir state update must not execute on incomplete data."
+        )
+
+    monkeypatch.setattr(water_mod, "_simulate_bucket_arrays", _forbidden_bucket)
+
+    # Single NaN precipitation day -> DataError identifying date and precip_mm
+    df_single_nan = _sample_df(
+        days=4, start="2020-05-01", precip=[0.0, float("nan"), 10.0, 0.0]
+    )
+    with pytest.raises(DataError) as exc_single:
+        water_balance(df_single_nan, loc, crop="maize", soil="loamy")
+    assert (
+        exc_single.value.required_count,
+        exc_single.value.available_count,
+        exc_single.value.missing_count,
+    ) == (4, 3, 1)
+    msg_single = str(exc_single.value)
+    assert "2020-05-02" in msg_single
+    assert "precip_mm" in msg_single
+    assert "0.0 mm" in msg_single
+
+    # Multiple NaN precipitation days -> DataError listing all chronological ISO dates
+    df_multi_nan = _sample_df(
+        days=5,
+        start="2020-05-01",
+        precip=[0.0, float("nan"), 5.0, float("nan"), 0.0],
+    )
+    with pytest.raises(DataError) as exc_multi:
+        water_balance_report(
+            df_multi_nan,
+            loc,
+            crops=("maize", "rice"),
+            soil="loamy",
+            start="2020-05-01",
+            end="2020-05-05",
+        )
+    assert (
+        exc_multi.value.required_count,
+        exc_multi.value.available_count,
+        exc_multi.value.missing_count,
+    ) == (5, 3, 2)
+    msg_multi = str(exc_multi.value)
+    assert "2020-05-02" in msg_multi
+    assert "2020-05-04" in msg_multi
+
+    # More than 10 missing dates -> preview caps at 10 ISO dates + '(+2 more)'
+    df_many_nan = _sample_df(days=15, start="2020-05-01", precip=0.0)
+    df_many_nan.iloc[1:13, df_many_nan.columns.get_loc("precip_mm")] = float("nan")
+    with pytest.raises(DataError) as exc_many:
+        water_balance(df_many_nan, loc, crop="maize", soil="loamy")
+    assert exc_many.value.missing_count == 12
+    msg_many = str(exc_many.value)
+    assert "2020-05-02" in msg_many
+    assert "2020-05-11" in msg_many
+    assert "+2 more" in msg_many
+    assert "2020-05-12" not in msg_many
 
 
 @pytest.mark.unit
@@ -638,11 +889,12 @@ def test_water_balance_errors_on_missing_data_penman_columns_and_invalid_args() 
         exc_nan.value.missing_count,
     ) == (4, 3, 1)
 
-    # Calendar gap (missing intermediate day) -> DataError
+    # Calendar gap (missing intermediate day) -> DataError with missing ISO date
     df_gap = _sample_df(days=4).drop(index=pd.Timestamp("2020-05-02"))
     with pytest.raises(DataError) as exc_gap:
         water_balance(df_gap, loc, crop="maize", soil="loamy")
     assert exc_gap.value.missing_count == 1
+    assert "2020-05-02" in str(exc_gap.value)
 
     # Argument validation errors
     base_df = _sample_df(days=3)
@@ -664,6 +916,17 @@ def test_water_balance_errors_on_missing_data_penman_columns_and_invalid_args() 
         water_balance(base_df, loc, crop="maize", soil="loamy", stress_threshold=1.5)
     assert exc_thr.value.argument == "stress_threshold"
 
+    for bad_p in (0.0, -0.1, 1.0, 1.2, float("nan"), True):
+        with pytest.raises(ValidationError) as exc_p:
+            water_balance(
+                base_df,
+                loc,
+                crop="maize",
+                soil="loamy",
+                depletion_fraction=bad_p,  # type: ignore[arg-type]
+            )
+        assert exc_p.value.argument == "depletion_fraction"
+
     with pytest.raises(ValidationError) as exc_sim:
         water_balance(base_df, loc, crop="maize", soil="loamy", simulated="yes")  # type: ignore[arg-type]
     assert exc_sim.value.argument == "simulated"
@@ -682,6 +945,9 @@ def test_water_balance_errors_on_missing_data_penman_columns_and_invalid_args() 
             total_effective_precip_mm=0.0,
             total_et0_mm=0.0,
             total_etc_mm=0.0,
+            total_eta_mm=0.0,
+            total_unmet_etc_mm=0.0,
+            total_deep_percolation_mm=0.0,
             mean_stress_index=0.0,
             stress_days=0,
             stress_threshold=0.5,
@@ -716,12 +982,38 @@ def test_water_balance_report_multi_crop_and_validation() -> None:
     assert report.start_date == date(2020, 5, 2)
     assert report.end_date == date(2020, 5, 15)
     assert list(report.stress_days_by_crop.keys()) == ["maize", "cassava", "rice"]
-    # Higher Kc (maize/rice 1.2) reaches stress faster than cassava (0.8)
-    assert report.stress_days_by_crop["maize"] == report.stress_days_by_crop["rice"]
-    assert report.stress_days_by_crop["maize"] >= report.stress_days_by_crop["cassava"]
+    # Lower p (rice 0.20) enters water stress earlier than maize (0.55) at equal Kc=1.20
+    assert report.stress_days_by_crop["rice"] >= report.stress_days_by_crop["maize"]
+    assert report.stress_days_by_crop["rice"] >= report.stress_days_by_crop["cassava"]
     for crop_name, res in report.results_by_crop.items():
         assert len(res.to_dataframe()) == 14
         assert res.stress_days == report.stress_days_by_crop[crop_name]
+
+    # Explicit depletion_fraction override aligns maize and rice (same Kc=1.20 and same p)
+    report_override = water_balance_report(
+        df,
+        loc,
+        crops=("maize", "rice"),
+        soil="sandy",
+        start="2020-05-02",
+        end="2020-05-15",
+        depletion_fraction=0.40,
+    )
+    assert (
+        report_override.stress_days_by_crop["maize"]
+        == report_override.stress_days_by_crop["rice"]
+    )
+    with pytest.raises(ValidationError) as exc_rep_p:
+        water_balance_report(
+            df,
+            loc,
+            crops=("maize",),
+            soil="sandy",
+            start="2020-05-01",
+            end="2020-05-05",
+            depletion_fraction=1.0,
+        )
+    assert exc_rep_p.value.argument == "depletion_fraction"
 
     with pytest.raises(TypeError):
         report.stress_days_by_crop["maize"] = 0  # type: ignore[index]
@@ -803,7 +1095,7 @@ def test_water_balance_report_multi_crop_and_validation() -> None:
         )
     assert exc_series.value.argument == "series"
 
-    # Series too short to cover [start, end] -> DataError
+    # Series too short to cover [start, end] -> DataError listing missing ISO dates
     with pytest.raises(DataError) as exc_cov:
         water_balance_report(
             df, loc, crops=["maize"], soil="sandy", start="2020-05-01", end="2020-05-30"
@@ -813,6 +1105,8 @@ def test_water_balance_report_multi_crop_and_validation() -> None:
         exc_cov.value.available_count,
         exc_cov.value.missing_count,
     ) == (30, 20, 10)
+    assert "2020-05-21" in str(exc_cov.value)
+    assert "2020-05-30" in str(exc_cov.value)
 
     with pytest.raises(DataError):
         water_balance_report(

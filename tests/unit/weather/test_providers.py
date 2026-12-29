@@ -60,6 +60,7 @@ def test_weather_package_exports_exact_t6_public_api() -> None:
     expected = [
         "CHIRPS_DEFAULT_AVAILABILITY_LAG_DAYS",
         "CHIRPS_V3_DAILY_RNL_URL",
+        "CROP_DEPLETION_FRACTION",
         "CROP_KC",
         "CROP_PARAMS",
         "SOILGRIDS_CLASSIFICATION_URL",
@@ -89,6 +90,7 @@ def test_weather_package_exports_exact_t6_public_api() -> None:
         "build_daily_series",
         "cessation",
         "crop_coefficient",
+        "crop_depletion_fraction",
         "et0_hargreaves",
         "et0_penman_monteith",
         "fetch_merged_history",

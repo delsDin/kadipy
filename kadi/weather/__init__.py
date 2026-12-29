@@ -47,6 +47,7 @@ from kadi.weather.series import (
 )
 from kadi.weather.session import Weather
 from kadi.weather.water import (
+    CROP_DEPLETION_FRACTION,
     CROP_KC,
     SOIL_PARAMS,
     CropStage,
@@ -54,6 +55,7 @@ from kadi.weather.water import (
     WaterBalanceReport,
     WaterBalanceResult,
     crop_coefficient,
+    crop_depletion_fraction,
     et0_hargreaves,
     et0_penman_monteith,
     runoff,
@@ -65,6 +67,7 @@ from kadi.weather.water import (
 __all__ = [
     "CHIRPS_DEFAULT_AVAILABILITY_LAG_DAYS",
     "CHIRPS_V3_DAILY_RNL_URL",
+    "CROP_DEPLETION_FRACTION",
     "CROP_KC",
     "CROP_PARAMS",
     "SOILGRIDS_CLASSIFICATION_URL",
@@ -94,6 +97,7 @@ __all__ = [
     "build_daily_series",
     "cessation",
     "crop_coefficient",
+    "crop_depletion_fraction",
     "et0_hargreaves",
     "et0_penman_monteith",
     "fetch_merged_history",
