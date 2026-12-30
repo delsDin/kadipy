@@ -100,7 +100,7 @@
 2. L'agronome appelle `w.onset()`. Le système applique Sivakumar (régime `unimodal`) ou Walter-Anyadike (régimes `bimodal` et `transitional`, `onset_2=None` autorisé) et retourne la date, l'algorithme et la zone (FR-WE-30, FR-WE-31, `DC-WE-02`).
 3. L'agronome appelle `w.cessation()`. Le système retourne la date de fin de saison.
 4. L'agronome appelle `w.growing_degree_days("maize", start=<date de semis>)`. Le système retourne les degrés-jours accumulés, le pourcentage du cycle et le stade.
-5. L'agronome appelle `w.drought(method="spi", window=3)`. Le système retourne la valeur du SPI et sa classe de sévérité.
+5. L'agronome appelle `w.drought(method="spi", window_months=3)`. Le système calcule le SPI stratifié par mois calendaire selon OMM `WMO-No. 1090` (en excluant les mois incomplets contenant des `NaN`) et retourne la valeur du SPI ainsi que sa classe de sévérité parmi les 7 catégories McKee (`extremely_wet` à `extremely_dry`, `CR-0005` / `DC-WE-03`).
 6. Le système retourne les résultats dans des objets nommés (FR-WE-74).
 
 **Scénarios alternatifs**
@@ -112,7 +112,7 @@
 **Cas d'erreur**
 - **UC-E2-a - Coordonnées hors zone** : `ValidationError` indiquant la contrainte territoriale du polygone national ADM0 du Bénin WGS84 (`FR-WE-02`, `CR-0001` / `DC-WE-01`).
 - **UC-E2-b — Fournisseur indisponible** : `SourceUnavailableError` ; aucune saison simulée n'est produite (CC-01).
-- **UC-E2-c — Historique trop court pour le SPI** : `DataError` avec le nombre de fenêtres manquantes (FR-WE-61, CC-02).
+- **UC-E2-c - Historique insuffisant pour le SPI (`CR-0005` / `DC-WE-03`)** : moins de 30 occurrences complètes du mois calendaire cible, moins de 10 cumuls positifs ou ajustement gamma dégénéré -> `DataError` avec les compteurs `CC-02` (`FR-WE-61`, `CC-02`).
 - **UC-E2-d — Culture inconnue pour les degrés-jours** : `ValidationError` listant les cultures acceptées (FR-WE-43).
 - **UC-E2-e — Données de température absentes** : `DataError` distinct d'un résultat nul (FR-WE-44).
 
