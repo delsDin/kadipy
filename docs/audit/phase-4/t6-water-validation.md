@@ -4,9 +4,10 @@
 |---|---|
 | Dépôt | `delsDin/kadipy` |
 | Branche cible | `refactor/v2.0.0` |
+| SHA de fusion T6 (`refactor/v2.0.0`) | `bb2589866ed67e89ba70f2a0e6e01dda277cba65` (PR #364 fusionnée le `2026-12-29`, tête PR revue `e3fe89e96e02cec71ecf0224452bbb14f5320639`) |
 | SHA d'entrée T6 | `347ada1` (PR #363 clôture T5) puis `bea7670` (PR #365 `CR-0004` / `DC-WE-06` fusionnée dans `refactor/v2.0.0`) |
-| Branche de travail T6 | `feat/phase4-t6-water` |
-| Date | `2026-12-29` |
+| Branche de travail T6 | `feat/phase4-t6-water` (PR #364 fusionnée) |
+| Date de clôture | `2026-12-30` (fusion PR #364 le `2026-12-29`) |
 | Environnement | `.kadi_venv` (Python `3.14.4`) + environnement vierge sans `geo` vérifié |
 | Statut registre `kadi.weather` | `not_started` (conservé conformément au plan Phase 4 ; T6 ne vaut pas validation globale de `kadi.weather`) |
 
@@ -45,6 +46,7 @@
 | Oracles UC-3 et FAO-56 (`OR-WE-07`, `OR-WE-08`, `OR-WE-09`) | `OR-WE-07` (`water_balance_invariants_oracle.json`) : `min=2.1067`, `mean=4.5279`, `max=6.1974`, `sum=543.3461 mm`, `max(\|reserve+deficit-150\|)=0.0`, fermeture massique cumulée exacte ; `OR-WE-08` (FAO-56 Ex. 18 Uccle) : `3.8801 mm/j` (Eq. 17) et `3.7873 mm/j` (Eq. 19) ; `OR-WE-09` SCS-CN (`prior_precip_mm`, extraction pré-`start`, repli neutre AMC II) + régimes analytiques FAO-56 Ch. 8 (`RAW`, `Ks` effectif réalisé sur post-infiltration et faibles `TAW`, `ETa = Ks * ETc`, `unmet_etc = stress_index * ETc`, `DP`, `ETc = 0`) + conservation massique inconditionnelle Hypothesis (`TAW >= 2 mm`) exacte (`<= 1e-9 mm`) ; rejet atomique `FR-WE-58` (`NaN` vs `0.0 mm`, dates ISO dans `DataError`, blocage avant mise à jour du réservoir) ; budget 10 ans (`3 650` j) `< 0,5 s` vérifié pour Hargreaves et Penman-Monteith |
 | Suite complète hors ligne avec `--extra geo` (`uv run --locked --no-sync python -m pytest tests/ -q`, identique à `.github/workflows/tests.yml`) | **`1 417 passed, 1 skipped` (`xlrd`), `6 deselected` (`integration`)** en `58,17 s` |
 | Environnement vierge **sans** `--extra geo` (commande exacte de `tests-no-geo`) | **`Base install OK: 0 geo packages installed.` ; `289 passed, 10 skipped`** en `11,63 s` (`0` échec ; `water.py` et `Weather.water_balance` tournent intégralement sans `geo`) |
+| CI GitHub Actions multi-version observée sur PR #364 (`e3fe89e96e02cec71ecf0224452bbb14f5320639`, fusionnée à `bb25898`) | **`17/17` contrôles bloquants verts** (`Python 3.12`, `Python 3.13`, `Python 3.14`, `Base install without geo extra`, `Excel optional extra (.xls)`, `Offline integration (UC-1, UC-7, UC-10)`, `Detect quality scope`, `Import contracts (blocking)`, `Ruff targeted (blocking)`, `Mypy targeted (blocking)`, `Tests targeted (blocking)`, `Global quality advisory (kadi/)`, `quality-gate`, `Gitleaks secret scan`, `CodeQL`, `Analyze (python)`, `Analyze (actions)`) + job non bloquant `Tests d'intégration (réseau réel)` terminé avec succès séparément (`18/18` checks verts) |
 
 ---
 
@@ -58,7 +60,7 @@
 
 ## 4. Réserves et étapes suivantes maintenues ouvertes
 
-- **CI multi-version et revue PR :** la validation GitHub Actions (`Python 3.12`/`3.13`/`3.14`, `tests-no-geo`, `quality-gate` incluant `Mypy targeted` sur `water.py`) reste à observer après ouverture de la PR T6.
+- **CI multi-version et fusion PR #364 :** validées et fusionnées dans `refactor/v2.0.0` au SHA `bb2589866ed67e89ba70f2a0e6e01dda277cba65` (tête revue `e3fe89e96e02cec71ecf0224452bbb14f5320639`, `17/17` contrôles CI bloquants verts + job réseau non bloquant terminé séparément).
 - **Façade `Weather` restante (`FR-WE-71`, `FR-WE-72`) :** les autres méthodes de `Weather` (`forecast`, `history`, `onset`, `cessation`, `growing_degree_days`, `drought`, `rain_probability`, `locality_report`) restent à migrer en T7/T8 ; `kadi/weather/session.py` reste hors `mypy --strict` tant que ces méthodes legacy subsistent.
 - **Lots suivants non démarrés :** T7 (`drought.py`, conditionné par l'ouverture/application préalable de `DC-WE-03`), T8 (`simulation.py` conditionné par `DC-WE-04`, `report.py`, finalisation `session.py`), T9 (clôture globale `kadi.weather`).
 - **Réserves antérieures et limites scientifiques inchangées :** `G4 / DE-3`, `QU-5`, `SPEC-006`, `D7`, `DC-WE-03`, `DC-WE-04`, consultations externes (`pending`, dont validation agronome/pédologue/hydrologue INRAB sur `PARAM-WE-01`, `PARAM-WE-03`, `PARAM-WE-04` et `CROP_DEPLETION_FRACTION`, incluant la limite riz inondé Footnote 4), et statut `not_started` de `kadi.weather` dans `docs/audit/quality/module-migration-registry.json`.
