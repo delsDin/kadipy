@@ -1,7 +1,7 @@
 # Registre des décisions ouvertes - KadiPy 2.0.0 (P0.7)
 
 > **Branche :** `refactor/v2.0.0`
-> **Dernière mise à jour :** 2026-12-30 (`CR-0005`/`DC-WE-03` SPI stratifié mois calendaire OMM `WMO-No. 1090` + exclusion mois incomplets + 7 classes McKee approuvée et appliquée dans `EXIGENCE.md`, `USE-CASE.md`, `weather-contracts.md` et les matrices avant démarrage de T7 `kadi.weather.drought` ; T2-T6 fusionnés dans `refactor/v2.0.0` via PR #355 `34a5960`, PR #358 `9a12bc4`, PR #360 `b4433b6`, PR #362 `f5aa204`, PR #364 `bb25898`, PR #366 `6cc2c36` ; réserves `G4/DE-3`, `QU-5`, `SPEC-006`, `D7` et `DC-WE-04` avant T8 maintenues ouvertes)
+> **Dernière mise à jour :** 2026-12-30 (`CR-0005`/`DC-WE-03` SPI stratifié mois calendaire OMM `WMO-No. 1090` + exclusion mois incomplets + 7 classes McKee + règles `NaN`/blocs complets Hurst `FR-WE-65` approuvée et appliquée dans `EXIGENCE.md`, `USE-CASE.md`, `weather-contracts.md` et les matrices avant démarrage de T7 `kadi.weather.drought` ; T2-T6 fusionnés dans `refactor/v2.0.0` via PR #355 `34a5960`, PR #358 `9a12bc4`, PR #360 `b4433b6`, PR #362 `f5aa204`, PR #364 `bb25898`, PR #366 `6cc2c36` ; réserves `G4/DE-3`, `QU-5`, `SPEC-006`, `D7` et `DC-WE-04` avant T8 maintenues ouvertes)
 > **Règle de gouvernance :** aucune proposition ci-dessous n'est considérée comme approuvée sans validation explicite du décideur désigné. Les décisions d'architecture approuvées feront l'objet d'un ADR dans `docs/adr/`.
 
 ---

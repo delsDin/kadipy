@@ -1,4 +1,4 @@
-# CR-0005 (`DC-WE-03`) - Adopter le SPI stratifié par mois calendaire OMM (`WMO-No. 1090`), les 7 classes de McKee et al. (1993) et l'exclusion stricte des mois incomplets (`FR-WE-60`, `FR-WE-61`, `FR-WE-62`, `UC-2`)
+# CR-0005 (`DC-WE-03`) - Adopter le SPI stratifié par mois calendaire OMM (`WMO-No. 1090`), les 7 classes de McKee et al. (1993), l'exclusion stricte des mois incomplets et les règles de données manquantes Hurst (`FR-WE-60`, `FR-WE-61`, `FR-WE-62`, `FR-WE-65`, `UC-2`)
 
 - **Statut :** Approved *(normatif appliqué dans `EXIGENCE.md`, `USE-CASE.md`, `weather-contracts.md`, `decision-register.md`, `00-phase-4-kadi-weather-plan.md`, `08-plan-t7-secheresse-risque-pluie-kadi-weather.md` et les matrices de traçabilité ; implémentation code prévue sur la branche `feat/phase4-t7-drought` après fusion)*
 - **Date de création :** 2026-12-30
@@ -23,6 +23,7 @@
   - `FR-WE-60` et `FR-WE-61` ne précisaient pas la stratification par mois calendaire OMM ni l'exclusion des mois incomplets contenant des `NaN`.
   - `FR-WE-62` définissait 5 classes asymétriques (`wet`, `normal`, `moderate`, `severe`, `extreme`, à confirmer en `DE-2`).
   - `Risk.spi` utilisait une fenêtre glissante `window * 30` jours (`min_periods = days // 2`), mélangeait tous les mois calendaires (`pooled`), appliquait `q / 2.0` en `x = 0`, retournait `0.0` sur écart-type nul et arrondissait à 2 décimales.
+  - `FR-WE-65` ne précisait ni le traitement des lacunes calendaires / `NaN` ni le comportement en cas de blocs à écart-type nul ou d'échelles R/S insuffisantes (`Risk.hurst` appliquait `np.mean`/`np.std` directement sur les `NaN` et retournait silencieusement `0.5` si `< 3` échelles).
 - **Comportement approuvé (`CR-0005` / `DC-WE-03`, arbitrages `1A`, `3A-1`, `3B-1`) :**
   - **Échelle temporelle (`FR-WE-60`, `3A-1`) :** `window_months` est un entier dans `[1 ; 24]` (rejet de `bool`, `< 1` ou `> 24` par `ValidationError(argument="window_months")`), avec couverture explicite des échelles standard OMM `1, 3, 6, 12` mois.
   - **Complétude mensuelle et stratification calendaire OMM (`FR-WE-60`, `3B-1`, `CR-0003`) :**
@@ -42,9 +43,9 @@
     - `"severely_dry"` : `-2.0 < SPI <= -1.5`
     - `"extremely_dry"` : `SPI <= -2.0`
     - Toute entrée booléenne ou non finie (`NaN`, `+inf`, `-inf`) lève `ValidationError(..., argument="spi_value")`.
-  - **Précisions associées sur le lot T7 (`2A`, `3C-1`, `3D`, `4A`) :**
+  - **Règles normatives `hurst_exponent` (`FR-WE-65`, arbitrage `3C-1`, cohérent avec `CR-0003`) :** réindexation sur grille journalière lorsque l'index est un `DatetimeIndex` (aucune suppression silencieuse de dates, aucune imputation `NaN -> 0,0 mm`), exclusion des blocs R/S non chevauchants de taille `w` (`min_w = 10`, croissance géométrique `1,5`) contenant un `NaN` ou un écart-type nul, levée de `DataError` (avec compteurs `CC-02` lorsque dénombrables) si `< 100` observations finies ou `< 3` échelles valides (aucun repli silencieux `0,5`), et bornage du résultat dans `[0,01 ; 0,99]`.
+  - **Précisions associées sur le lot T7 (`2A`, `3D`, `4A`) :**
     - Périmètre T7 : module pur `kadi/weather/drought.py` (`mypy --strict`, `14` exports dans `kadi/weather/__init__.py`) ; `kadi/weather/risk.py` et la bascule de `Weather.drought` / `Weather.rain_probability` dans `session.py` sont différés à T8 pour préserver les consommateurs legacy de `kadi/market` et `tests/weather/test_session.py` jusqu'au retrait coordonné (`2A`).
-    - `hurst_exponent` (`FR-WE-65`, `3C-1`) : réindexation sur calendrier journalier lorsque l'index est un `DatetimeIndex` (aucune suppression silencieuse de dates, aucune imputation `NaN -> 0.0`), exclusion des blocs R/S de taille `w` contenant un `NaN` ou un écart-type nul, `DataError` si `< 100` observations finies ou `< 3` échelles valides.
     - `rain_probability` (`FR-WE-66`, `FR-WE-67`, `FR-MA-39`, `3D`) : maintien intégral du contrat T1 `DE-6-A` (score expérimental `[0, 1]`, `experimental=True`, `calibrated=False`, `event_aligned=False` par défaut, `PROVISIONAL_FORECAST_WEIGHTS`, `RainProbResult(RainProbabilityResult)`, mode `event_aligned=True` strictement opt-in sur `drought.rain_probability(...)`).
 
 ## 3. Périmètre exact et fichiers concernés
@@ -52,13 +53,13 @@
 - **Documents normatifs, contrats, plan T7 et traçabilité mis à jour dans cette PR normative (`1A`, `4A`) :**
   - `docs/changes/CR-0005-dc-we-03-spi-wmo-mckee-classes.md`
   - `docs/changes/README.md`
-  - `docs/specifications/EXIGENCE.md` (§5.7 `FR-WE-60`, `FR-WE-61`, `FR-WE-62`)
+  - `docs/specifications/EXIGENCE.md` (§5.7 `FR-WE-60`, `FR-WE-61`, `FR-WE-62`, `FR-WE-65`)
   - `docs/specifications/USE-CASE.md` (`UC-2` étape 5 et cas d'erreur `UC-E2-c`)
   - `docs/specifications/contracts/weather-contracts.md` (en-tête, §1.2, §10, §14, §19.1)
   - `docs/audit/specifications/decision-register.md` (en-tête et ligne `DE-2`)
   - `docs/audit/phase-4/t1-decisions-and-contracts-review.md` (§9)
-  - `docs/audit/specifications/traceability-matrix.csv` (`FR-WE-60`, `FR-WE-61`, `FR-WE-62`)
-  - `docs/audit/phase-4/weather-requirements-tests-matrix.csv` (`FR-WE-60`, `FR-WE-61`, `FR-WE-62`, `t0_status` préservé strictement intact)
+  - `docs/audit/specifications/traceability-matrix.csv` (`FR-WE-60`, `FR-WE-61`, `FR-WE-62`, `FR-WE-65`)
+  - `docs/audit/phase-4/weather-requirements-tests-matrix.csv` (`FR-WE-60`, `FR-WE-61`, `FR-WE-62`, `FR-WE-65`, `t0_status` préservé strictement intact)
   - `docs/process/phase-4/00-phase-4-kadi-weather-plan.md` (en-tête, §3.1, §5 T7)
   - `docs/process/phase-4/08-plan-t7-secheresse-risque-pluie-kadi-weather.md` (plan T7 aligné et versionné sans suffixe `-corrige`)
 - **Implémentation cible (lot T7 sur branche `feat/phase4-t7-drought` après fusion de cette PR normative) :**
@@ -70,7 +71,7 @@
 
 | Document | SHA-256 avant `CR-0005` (`6cc2c36`) | SHA-256 après `CR-0005` |
 |---|---|---|
-| `docs/specifications/EXIGENCE.md` | `1575d8d866086601410ab4ad1affbd68479a191c6fb4a3d3ff7d5d63e0b57a18` | `41af95214ff0d76eb57c213b40aa073764ebf472a985b99f0b3cb81c8b54be25` |
+| `docs/specifications/EXIGENCE.md` | `1575d8d866086601410ab4ad1affbd68479a191c6fb4a3d3ff7d5d63e0b57a18` | `2478dae892f6880dcb3f588dea9d0abbe39bfd4161d3a370779f0a31f90058c5` |
 | `docs/specifications/USE-CASE.md` | `6cdce9ab81183ba00faa3a02cedda61db02c81b172a99d89c9fca4356d84d075` | `28a2a5d582dd90a32dd8269f972777f219b63d632db70f34fdb1a6cda63195e3` |
 
 *(Le compte rendu historique de Phase 0 `docs/audit/specifications/specification-approval.md` du `2026-12-13`, `kadi/errors.py`, `kadi/_types.py`, `docs/audit/quality/module-migration-registry.json` et les artefacts gelés de `tests/reference/`, dont `spi_3m_oracle.json`, sont conservés strictement intacts.)*
@@ -112,5 +113,5 @@
 
 - **Décision :** Approuvé
 - **Date :** 2026-12-30
-- **Conditions ou commentaires :** Arbitrages approuvés par le mainteneur (`@delsDin`) : `1A` (PR normative dédiée préalable couvrant `FR-WE-60`, `FR-WE-61`, `FR-WE-62` et `UC-2`), `2A` (module pur `kadi/weather/drought.py` en T7 et bascule façade `Weather` différée à T8 pour préserver `kadi/market` et `tests/weather/test_session.py`), `3A-1` (`window_months` entier dans `[1, 24]`), `3B-1` (`H(0) = q` OMM, exclusion stricte des mois incomplets, `DataError` sur ajustement Gamma dégénéré/constant), `3C-1` (`hurst_exponent` avec réindexation journalière si `DatetimeIndex` et exclusion des blocs contenant `NaN` ou écart-type nul), `3D` (maintien intégral du contrat T1 `DE-6-A` score expérimental `[0, 1]`), `4A` (`14` noms publics validés et plan T7 versionné sous `docs/process/phase-4/08-plan-t7-secheresse-risque-pluie-kadi-weather.md`). Les réserves antérieures (`G4`/`DE-3`, `QU-5`, `SPEC-006`, `D7`), la porte `DC-WE-04` (avant T8), les consultations externes (`pending`) et le statut `not_started` de `kadi.weather` dans le registre de migration restent inchangés.
+- **Conditions ou commentaires :** Arbitrages approuvés par le mainteneur (`@delsDin`) : `1A` (PR normative dédiée préalable couvrant `FR-WE-60`, `FR-WE-61`, `FR-WE-62`, `FR-WE-65` et `UC-2`, complétée par arbitrage Option A lors de la revue PR #367 pour la synchronisation explicite de `FR-WE-65`), `2A` (module pur `kadi/weather/drought.py` en T7 et bascule façade `Weather` différée à T8 pour préserver `kadi/market` et `tests/weather/test_session.py`), `3A-1` (`window_months` entier dans `[1, 24]`), `3B-1` (`H(0) = q` OMM, exclusion stricte des mois incomplets, `DataError` sur ajustement Gamma dégénéré/constant), `3C-1` (`hurst_exponent` avec réindexation journalière si `DatetimeIndex`, exclusion des blocs contenant `NaN` ou écart-type nul, `DataError` si `< 100` observations finies ou `< 3` échelles valides), `3D` (maintien intégral du contrat T1 `DE-6-A` score expérimental `[0, 1]`), `4A` (`14` noms publics validés et plan T7 versionné sous `docs/process/phase-4/08-plan-t7-secheresse-risque-pluie-kadi-weather.md`). Les réserves antérieures (`G4`/`DE-3`, `QU-5`, `SPEC-006`, `D7`), la porte `DC-WE-04` (avant T8), les consultations externes (`pending`) et le statut `not_started` de `kadi.weather` dans le registre de migration restent inchangés.
 - **PR / Commit d'implémentation :** Application normative sur branche `docs/phase4-t7-cr-0005-dc-we-03-spi-drought` (implémentation code et tests prévue sur `feat/phase4-t7-drought` après fusion).

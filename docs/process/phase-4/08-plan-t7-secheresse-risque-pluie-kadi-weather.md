@@ -29,7 +29,7 @@ T7 produit des indicateurs d'aide à l'analyse. Il ne présente jamais une estim
 | T2 à T5 | Fusionnés dans `refactor/v2.0.0` (`location`, `providers`, `series`, `season`, `growth` ; `CR-0001`, `CR-0002`, `CR-0003` implémentées). |
 | T6 - Hydrologie et bilan hydrique | Fusionné dans `refactor/v2.0.0` (`PR #365 bea7670`, `PR #364 bb25898`, clôture `PR #366 6cc2c36` ; `17/17` contrôles CI bloquants verts sur `e3fe89e`). |
 | Baseline legacy `kadi/weather/risk.py` | `pytest tests/weather/test_risk.py tests/weather/test_issue_198.py tests/weather/test_performance.py` -> **`29 passed, 2 warnings in 1.53s`** sur `6cc2c36`. |
-| Porte normative `CR-0005` (`DC-WE-03`) | Préparée et appliquée sur `docs/phase4-t7-cr-0005-dc-we-03-spi-drought` (`FR-WE-60`, `FR-WE-61`, `FR-WE-62`, `UC-2`) ; à fusionner avant tout code `feat/phase4-t7-drought`. |
+| Porte normative `CR-0005` (`DC-WE-03`) | Préparée et appliquée sur `docs/phase4-t7-cr-0005-dc-we-03-spi-drought` (`FR-WE-60`, `FR-WE-61`, `FR-WE-62`, `FR-WE-65`, `UC-2`) ; à fusionner avant tout code `feat/phase4-t7-drought`. |
 
 Références normatives faisant autorité :
 - `docs/specifications/EXIGENCE.md` (`FR-WE-60` à `FR-WE-67`, `FR-MA-39`, `CC-01`, `CC-02`, `CC-05`, `CC-06`, `CC-07`, `CC-11`, `CC-12`, `CC-13`)
@@ -43,7 +43,7 @@ Références normatives faisant autorité :
 
 | Référence | Sujet | Condition pour T7 |
 |---|---|---|
-| `CR-0005` / `DC-WE-03` | SPI OMM stratifié + 7 classes McKee (`FR-WE-60` à `FR-WE-62`) | Approuvée et appliquée dans la PR normative préalable ; à fusionner avant toute branche de code `feat/phase4-t7-drought`. |
+| `CR-0005` / `DC-WE-03` | SPI OMM stratifié, 7 classes McKee et règles `NaN`/blocs Hurst (`FR-WE-60` à `FR-WE-62`, `FR-WE-65`) | Approuvée et appliquée dans la PR normative préalable ; à fusionner avant toute branche de code `feat/phase4-t7-drought`. |
 | `DE-6-A` | Score expérimental de risque de pluie (`FR-WE-66`, `FR-WE-67`, `FR-MA-39`) | Appliqué intégralement tel que contractualisé en T1 (`experimental=True`, `calibrated=False`, `event_aligned=False` par défaut ; protocole Brier/ECE/log-loss conservé ouvert pour un futur passage à `calibrated=True`). |
 | `DC-WE-04` | Simulation isolée (`kadi.weather.simulation`) | Maintenue `not_opened` / hors périmètre T7 (requise avant T8). |
 | `G4 / DE-3` et `QU-5` | Référentiels cultures, marchés et gouvernance tables | Maintenues ouvertes ; aucune table métier bloquée n'est introduite en T7. |
@@ -55,7 +55,7 @@ Références normatives faisant autorité :
 
 | Point | Arbitrage retenu | Règle normative et technique appliquée |
 |---|---|---|
-| Séquençage `DC-WE-03` | **`1A`** | PR normative dédiée préalable `docs/phase4-t7-cr-0005-dc-we-03-spi-drought` (`CR-0005`, `EXIGENCE.md` `FR-WE-60..62`, `USE-CASE.md` `UC-2`, contrats et matrices CSV) avant toute branche de code `feat/phase4-t7-drought`. |
+| Séquençage `DC-WE-03` | **`1A` (+ Option A PR #367)** | PR normative dédiée préalable `docs/phase4-t7-cr-0005-dc-we-03-spi-drought` (`CR-0005`, `EXIGENCE.md` `FR-WE-60..62` et `FR-WE-65`, `USE-CASE.md` `UC-2`, contrats et matrices CSV) avant toute branche de code `feat/phase4-t7-drought`. |
 | Périmètre module / façade | **`2A`** | Module pur `kadi/weather/drought.py` (`mypy --strict`, `14` exports dans `kadi/weather/__init__.py`) en T7 ; conservation intacte de `kadi/weather/risk.py` et report de la bascule de `Weather.drought` / `Weather.rain_probability` à T8 (préserve `kadi/market/logistics.py`, `kadi/market/__init__.py` et `tests/weather/test_session.py`). |
 | Échelles `window_months` SPI | **`3A-1`** | Entier `window_months` dans `[1, 24]` (rejet de `bool`, `< 1`, `> 24` par `ValidationError(argument="window_months")`), avec tests dédiés sur les échelles standard OMM `1, 3, 6, 12` et `OR-WE-10` (SPI-3). |
 | Cas limites SPI | **`3B-1`** | `H(0) = q` (OMM `WMO-No. 1090`), clip `[1e-6, 1 - 1e-6]`, exclusion stricte de tout mois calendaire incomplet (jour manquant ou `NaN`, zéro imputation `0,0 mm`), `DataError` (`CC-02`) si `< 30` occurrences complètes du mois cible, `< 10` cumuls positifs ou échec / dégénérescence constante de l'ajustement Gamma. |
@@ -105,7 +105,7 @@ tests/
 ## 6. Suivi d'exécution
 
 - [x] **T7.0 - Cadrage et baseline :** SHA `6cc2c36` vérifié (T6 clôturé via PR #366), baseline legacy `tests/weather/test_risk.py` / `test_issue_198.py` / `test_performance.py` (`29 passed, 2 warnings`), consommateurs `kadi/market` inventoriés, arbitrages `1A`, `2A`, `3A-1`, `3B-1`, `3C-1`, `3D`, `4A` validés.
-- [x] **T7.1 - Porte normative `CR-0005` (`DC-WE-03`) :** `CR-0005` rédigée, `EXIGENCE.md` (`FR-WE-60..62`), `USE-CASE.md` (`UC-2`), `weather-contracts.md`, `decision-register.md`, `t1-decisions-and-contracts-review.md`, plans Phase 4 et matrices CSV mis à jour sur `docs/phase4-t7-cr-0005-dc-we-03-spi-drought` (en attente de fusion avant démarrage code).
+- [x] **T7.1 - Porte normative `CR-0005` (`DC-WE-03`) :** `CR-0005` rédigée, `EXIGENCE.md` (`FR-WE-60..62`, `FR-WE-65`), `USE-CASE.md` (`UC-2`), `weather-contracts.md`, `decision-register.md`, `t1-decisions-and-contracts-review.md`, plans Phase 4 et matrices CSV mis à jour sur `docs/phase4-t7-cr-0005-dc-we-03-spi-drought` (en attente de fusion avant démarrage code).
 - [ ] **T7.2 - Implémentation `kadi/weather/drought.py` :** après fusion de `CR-0005`, implémenter `drought.py`, exporter les `14` symboles dans `kadi/weather/__init__.py` et inscrire `kadi.weather.drought` en `mypy --strict` dans `pyproject.toml`.
 - [ ] **T7.3 - Tests, oracles, propriétés, sécurité, performance et doctests :** couvrir `FR-WE-60` à `FR-WE-67`, `FR-MA-39`, `OR-WE-10`, `OR-WE-11`, `OR-WE-12`, compatibilité `slots=True` Python 3.12-3.14, zéro `geo` (`tests-no-geo`).
 - [ ] **T7.4 - Validation CI multi-version et clôture T7 :** observer les contrôles GitHub Actions sur le SHA exact, archiver `docs/audit/phase-4/t7-drought-validation.md` et synchroniser la clôture T7 après fusion.
