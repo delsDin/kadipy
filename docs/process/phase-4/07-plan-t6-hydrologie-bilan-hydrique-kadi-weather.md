@@ -30,7 +30,7 @@ Le modèle de réservoir journalier est une représentation comptable FAO-56 Cha
 | T3 - Fournisseurs et séries | Fusionné (`PR #357`, `PR #358`, `PR #359`) ; `OpenMeteoProvider(..., include_penman_vars=True)` (conversion vent 10 m -> 2 m FAO-56 Eq. 47) et `WeatherSeries` disponibles. |
 | T4 - CHIRPS, SoilGrids et extra `geo` | Fusionné (`PR #360` `b4433b6`, `PR #361` `be847c3`) ; `SoilGridsProvider` (base hors `geo`, `SoilClass`, zéro repli `"ferruginous"`) et `ChirpsProvider` (`extra="geo"`) disponibles. |
 | T5 - Phénologie et GDD | Fusionné dans `refactor/v2.0.0` via PR #362 (`f5aa204`, tête `18aca98`, CI `18/18` verte dont `17/17` bloquants) et clôture synchronisée via PR #363 (`347ada1`). |
-| T6 - Hydrologie et bilan hydrique | `CR-0004` (`DC-WE-06`, PR #365 `bea7670`) fusionnée dans `refactor/v2.0.0` ; implémentation complète FAO-56 Chapitre 8 et `FR-WE-58` vérifiée localement sur `feat/phase4-t6-water` (PR #364 en attente de synchronisation et CI). |
+| T6 - Hydrologie et bilan hydrique | `CR-0004` (`DC-WE-06`, PR #365 `bea7670`) et lot complet T6 fusionnés dans `refactor/v2.0.0` via PR #364 (`bb2589866ed67e89ba70f2a0e6e01dda277cba65`, tête revue `e3fe89e96e02cec71ecf0224452bbb14f5320639`, `17/17` contrôles CI bloquants verts + job réseau non bloquant réussi séparément). |
 
 Références normatives faisant autorité :
 - `docs/specifications/EXIGENCE.md` (`FR-WE-50` à `FR-WE-58`, `FR-X-02`, `FR-WE-70`, `FR-WE-72`, `FR-WE-74`)
@@ -114,7 +114,7 @@ kadi/weather/
   - Doctests (`location`, `providers`, `series`, `season`, `growth`, `water`) : **`18 passed`** (`7` dans `water.py`, séparés).
   - Suite complète hors ligne (`pytest tests/ -q`) : **`1 417 passed, 1 skipped` (`xlrd`), `6 deselected` (`integration`)**.
   - Environnement vierge sans `geo` (`tests-no-geo`) : **`Base install OK: 0 geo packages installed.` ; `289 passed, 10 skipped`**.
-- [ ] **CI GitHub Actions multi-version (`Python 3.12`/`3.13`/`3.14`, `tests-no-geo`, `quality-gate`, `Gitleaks`, `CodeQL`) et revue/fusion PR #364** (à observer après push de la mise à jour `1A-i`/`2A`/`3A`/`4A`).
+- [x] **CI GitHub Actions multi-version (`Python 3.12`/`3.13`/`3.14`, `tests-no-geo`, `quality-gate`, `Gitleaks`, `CodeQL`) et revue/fusion PR #364** : **`17/17` contrôles bloquants verts** sur la tête revue `e3fe89e96e02cec71ecf0224452bbb14f5320639` (+ job non bloquant `Tests d'intégration (réseau réel)` réussi séparément), fusionnée dans `refactor/v2.0.0` à `bb2589866ed67e89ba70f2a0e6e01dda277cba65`.
 
 ## 6. Hors périmètre explicite
 
@@ -136,5 +136,5 @@ kadi/weather/
 - [x] Façade `Weather.water_balance` et `Weather.water_balance_report` migrée (`1B`) avec surcharges `depletion_fraction` et `prior_precip_mm`, zéro I/O au constructeur (`FR-WE-70`) et réutilisation de l'historique (`FR-WE-72`).
 - [x] Zéro dépendance `geo` requise, vérifié dans un venv vierge sans `geo` (`289 passed, 10 skipped`).
 - [x] Couverture branches `water.py` >= 90 % (`99 %`), performance 10 ans `< 0,5 s`, `ruff` / `C901 <= 10` / `mypy` / `lint-imports` verts.
-- [ ] Contrôles CI multi-version GitHub Actions observés sur le SHA exact après mise à jour de la PR #364 et fusion validée.
+- [x] Contrôles CI multi-version GitHub Actions observés sur le SHA exact `e3fe89e96e02cec71ecf0224452bbb14f5320639` (`17/17` contrôles bloquants verts + job réseau non bloquant séparé) et fusion PR #364 validée (`bb2589866ed67e89ba70f2a0e6e01dda277cba65`).
 - [x] Réserves `G4 / DE-3`, `QU-5`, `SPEC-006`, `D7`, `DC-WE-03`, `DC-WE-04`, consultations externes et statut `not_started` du registre préservés.
