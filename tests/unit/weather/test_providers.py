@@ -19,6 +19,7 @@ from kadi.config import Settings
 from kadi.weather import (
     CHIRPS_DEFAULT_AVAILABILITY_LAG_DAYS,
     CHIRPS_V3_DAILY_RNL_URL,
+    PROVISIONAL_FORECAST_WEIGHTS,
     SOILGRIDS_CLASSIFICATION_URL,
     WRB_TO_SOIL_CLASS,
     ChirpsProvider,
@@ -55,14 +56,15 @@ class _DummyTransport:
 @pytest.mark.unit
 @pytest.mark.requirement("CC-07")
 @pytest.mark.requirement("CC-11")
-def test_weather_package_exports_exact_t6_public_api() -> None:
-    """kadi.weather exposes the exact approved T2+T3+T4+T5+T6 public English symbols."""
+def test_weather_package_exports_exact_t7_public_api() -> None:
+    """kadi.weather exposes the exact approved T2+T3+T4+T5+T6+T7 public English symbols."""
     expected = [
         "CHIRPS_DEFAULT_AVAILABILITY_LAG_DAYS",
         "CHIRPS_V3_DAILY_RNL_URL",
         "CROP_DEPLETION_FRACTION",
         "CROP_KC",
         "CROP_PARAMS",
+        "PROVISIONAL_FORECAST_WEIGHTS",
         "SOILGRIDS_CLASSIFICATION_URL",
         "SOIL_PARAMS",
         "WRB_TO_SOIL_CLASS",
@@ -71,12 +73,20 @@ def test_weather_package_exports_exact_t6_public_api() -> None:
         "ChirpsProvider",
         "CropGrowthParams",
         "CropStage",
+        "DailyRainProb",
+        "DroughtMethod",
+        "DroughtResult",
+        "DroughtSeverity",
         "ForecastProvider",
         "GDDResult",
+        "HurstResult",
         "Location",
+        "MarkovResult",
         "OnsetResult",
         "OpenMeteoProvider",
+        "RainProbResult",
         "RainfallRegime",
+        "SPIResult",
         "SoilClass",
         "SoilGridsProvider",
         "SoilParameters",
@@ -91,19 +101,25 @@ def test_weather_package_exports_exact_t6_public_api() -> None:
         "cessation",
         "crop_coefficient",
         "crop_depletion_fraction",
+        "drought_severity",
         "et0_hargreaves",
         "et0_penman_monteith",
         "fetch_merged_history",
         "growing_degree_days",
+        "hurst_exponent",
+        "markov_transitions",
         "merge_precipitation_series",
         "onset",
+        "rain_probability",
         "runoff",
         "soil_parameters",
+        "spi",
         "validate_weather_series",
         "water_balance",
         "water_balance_report",
     ]
     assert kadi.weather.__all__ == expected
+    assert len(kadi.weather.__all__) == 58
     for name in expected:
         assert hasattr(kadi.weather, name)
     assert CHIRPS_DEFAULT_AVAILABILITY_LAG_DAYS == 21
@@ -112,6 +128,8 @@ def test_weather_package_exports_exact_t6_public_api() -> None:
     assert callable(fetch_merged_history)
     with pytest.raises(TypeError):
         WRB_TO_SOIL_CLASS["CustomSoil"] = "loamy"  # type: ignore[index]
+    with pytest.raises(TypeError):
+        PROVISIONAL_FORECAST_WEIGHTS[1] = 0.5  # type: ignore[index]
 
 
 @pytest.mark.unit
