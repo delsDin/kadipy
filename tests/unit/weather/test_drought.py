@@ -800,8 +800,40 @@ def test_rain_probability_event_aligned_opt_in_and_strict_rejections() -> None:
         )
     assert exc4.value.argument == "provenance"
 
-    # Rejection 5: Open-Meteo max-hourly provenance forbidden in aligned mode
-    for bad_source in ("open-meteo", "open-meteo-forecast"):
+    # All recognized daily-sum forecast sources (including case/whitespace normalization
+    # and combination with historical CHIRPS provenance) are accepted.
+    for recognized in (
+        "  Open-Meteo-Ensemble-Daily  ",
+        "ecmwf-ens-daily",
+        "noaa-gefs-daily",
+        "meteo-benin-daily-calibrated",
+    ):
+        combo_prov = (
+            ProvenanceEntry(
+                source="chirps",
+                simulated=False,
+                fetched_at_utc=datetime(2026, 6, 1, 0, 0, tzinfo=UTC),
+            ),
+            ProvenanceEntry(
+                source=recognized,
+                simulated=False,
+                fetched_at_utc=datetime(2026, 6, 1, 0, 0, tzinfo=UTC),
+            ),
+        )
+        res_ok = rain_probability(
+            fc_aligned,
+            hist,
+            days=1,
+            min_mm=2.5,
+            daily_prob_threshold_mm=2.5,
+            event_aligned=True,
+            provenance=combo_prov,
+        )
+        assert res_ok.event_aligned is True
+        assert res_ok.forecast_event == "daily_sum_ge_2.5mm"
+
+    # Rejection 5: Open-Meteo max-hourly sources forbidden (even if mixed with recognized daily)
+    for bad_source in ("open-meteo", "open-meteo-forecast", "open-meteo-v1-forecast"):
         bad_prov = (
             ProvenanceEntry(
                 source=bad_source,
@@ -820,6 +852,54 @@ def test_rain_probability_event_aligned_opt_in_and_strict_rejections() -> None:
                 provenance=bad_prov,
             )
         assert exc5.value.argument == "provenance"
+
+        mixed_bad = (
+            bad_prov[0],
+            ProvenanceEntry(
+                source="open-meteo-ensemble-daily",
+                simulated=False,
+                fetched_at_utc=datetime(2026, 6, 1, 0, 0, tzinfo=UTC),
+            ),
+        )
+        with pytest.raises(ValidationError) as exc5_mixed:
+            rain_probability(
+                fc_aligned,
+                hist,
+                days=1,
+                min_mm=2.5,
+                daily_prob_threshold_mm=2.5,
+                event_aligned=True,
+                provenance=mixed_bad,
+            )
+        assert exc5_mixed.value.argument == "provenance"
+
+    # Rejection 6: Fail-closed allow-list rejects undocumented, arbitrary, or historical-only sources
+    for unrecognized in (
+        "foo",
+        "custom-model",
+        "open-meteo-v1",
+        "chirps",
+        "soilgrids",
+        "kadi-synthetic-weather",
+    ):
+        unrecognized_prov = (
+            ProvenanceEntry(
+                source=unrecognized,
+                simulated=False,
+                fetched_at_utc=datetime(2026, 6, 1, 0, 0, tzinfo=UTC),
+            ),
+        )
+        with pytest.raises(ValidationError) as exc6:
+            rain_probability(
+                fc_aligned,
+                hist,
+                days=1,
+                min_mm=2.5,
+                daily_prob_threshold_mm=2.5,
+                event_aligned=True,
+                provenance=unrecognized_prov,
+            )
+        assert exc6.value.argument == "provenance"
 
 
 @pytest.mark.unit

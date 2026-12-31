@@ -118,7 +118,15 @@ _HURST_MAX_BOUND: float = 0.99
 _MIN_RAIN_PROB_DAYS: int = 1
 _MAX_RAIN_PROB_DAYS: int = 7
 _MAX_HOURLY_FORECAST_SOURCES: frozenset[str] = frozenset(
-    {"open-meteo", "open-meteo-forecast"}
+    {"open-meteo", "open-meteo-forecast", "open-meteo-v1-forecast"}
+)
+_RECOGNIZED_DAILY_SUM_FORECAST_SOURCES: frozenset[str] = frozenset(
+    {
+        "open-meteo-ensemble-daily",
+        "ecmwf-ens-daily",
+        "noaa-gefs-daily",
+        "meteo-benin-daily-calibrated",
+    }
 )
 _EXPERIMENTAL_RAIN_PROB_METHOD: str = "experimental_open_meteo_max_hourly_markov_score"
 _ALIGNED_RAIN_PROB_METHOD: str = "experimental_event_aligned_daily_markov_score"
@@ -1107,6 +1115,36 @@ def _validate_forecast_weights(
     return validated
 
 
+def _validate_aligned_daily_provenance(
+    provenance: tuple[ProvenanceEntry, ...],
+) -> None:
+    """Enforce fail-closed daily-sum forecast provenance for ``event_aligned=True``."""
+    if not provenance:
+        raise ValidationError(
+            "provenance must be non-empty and identify a recognized daily-sum "
+            "forecast source when event_aligned=True",
+            argument="provenance",
+        )
+    has_recognized_daily = False
+    for entry in provenance:
+        normalized = entry.source.strip().lower()
+        if normalized in _MAX_HOURLY_FORECAST_SOURCES:
+            raise ValidationError(
+                f"provenance source {entry.source!r} is an Open-Meteo max-hourly "
+                "forecast and cannot be used with event_aligned=True",
+                argument="provenance",
+            )
+        if normalized in _RECOGNIZED_DAILY_SUM_FORECAST_SOURCES:
+            has_recognized_daily = True
+    if not has_recognized_daily:
+        accepted = ", ".join(sorted(_RECOGNIZED_DAILY_SUM_FORECAST_SOURCES))
+        raise ValidationError(
+            "provenance must include a recognized daily-sum forecast source "
+            f"when event_aligned=True (accepted: {accepted})",
+            argument="provenance",
+        )
+
+
 def _validate_rain_prob_event_mode(
     forecast: pd.DataFrame,
     *,
@@ -1151,19 +1189,7 @@ def _validate_rain_prob_event_mode(
             "forecast must contain column 'daily_precip_prob_pct' when event_aligned=True",
             argument="forecast",
         )
-    if not provenance:
-        raise ValidationError(
-            "provenance must be non-empty and identify a daily-sum forecast source "
-            "when event_aligned=True",
-            argument="provenance",
-        )
-    for entry in provenance:
-        if entry.source.strip().lower() in _MAX_HOURLY_FORECAST_SOURCES:
-            raise ValidationError(
-                f"provenance source {entry.source!r} is an Open-Meteo max-hourly "
-                "forecast and cannot be used with event_aligned=True",
-                argument="provenance",
-            )
+    _validate_aligned_daily_provenance(provenance)
     event_label = f"daily_sum_ge_{threshold}mm"
     return "daily_precip_prob_pct", event_label, _ALIGNED_RAIN_PROB_METHOD
 
@@ -1331,7 +1357,10 @@ def rain_probability(
       experimental score (``experimental=True``, ``calibrated=False``,
       ``event_aligned=False``).
     - Opt-in ``event_aligned=True`` requires column ``daily_precip_prob_pct``,
-      explicit ``daily_prob_threshold_mm == min_mm``, and non-empty provenance
+      explicit ``daily_prob_threshold_mm == min_mm``, and fail-closed
+      provenance containing at least one recognized daily-sum forecast source
+      (``"open-meteo-ensemble-daily"``, ``"ecmwf-ens-daily"``,
+      ``"noaa-gefs-daily"``, or ``"meteo-benin-daily-calibrated"``) while
       excluding Open-Meteo ``v1/forecast`` max-hourly sources.
 
     Args:
