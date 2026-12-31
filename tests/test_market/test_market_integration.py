@@ -748,7 +748,7 @@ class TestWeatherMarketIntegration:
         assert resultat["weather_available"] == True
         assert resultat["prob_pluie_j1"] == 0.9
         mock_weather_session_pluie_elevee.rain_probability.assert_called_once_with(
-            days_ahead=1, min_rainfall_mm=1.0
+            days=1, min_mm=1.0
         )
         assert isinstance(resultat["recommendation"], str)
         assert len(resultat["recommendation"]) > 0
@@ -756,19 +756,41 @@ class TestWeatherMarketIntegration:
 
 
     def test_climate_risk_avec_api_meteo_actuelle(self):
-        """Vérifie la signature météo actuelle et les valeurs retournées."""
+        """Vérifie la signature météo v2 et les dataclasses retournées."""
         from unittest.mock import create_autospec
 
-        from kadi.weather import Weather
+        from kadi.weather import DroughtResult, RainProbResult, SPIResult, Weather
 
         weather = create_autospec(Weather, instance=True)
-        weather.rain_prob.return_value = {"tomorrow": 0.9}
-        weather.drought.return_value = {"drought_severity": "severe"}
+        weather.rain_probability.return_value = RainProbResult(
+            tomorrow=0.9,
+            days=4,
+            simulated=False,
+            input_provenance=(),
+        )
+        weather.drought.return_value = DroughtResult(
+            method="spi",
+            spi=SPIResult(
+                spi=-1.75,
+                severity="severely_dry",
+                window_months=3,
+                reference_month=12,
+                sample_years=30,
+                zero_probability=0.0,
+                precip_total_mm=45.0,
+                simulated=False,
+                input_provenance=(),
+            ),
+            markov=None,
+            hurst=None,
+            simulated=False,
+            input_provenance=(),
+        )
         marche = Market(lat=9.337, lon=2.627, location="Parakou", weather=weather)
 
         resultat = marche.climate_risk(ahead=4)
 
-        weather.rain_prob.assert_called_once_with(days=4, min_mm=1.0)
-        weather.drought.assert_called_once_with(method="spi", window=3)
+        weather.rain_probability.assert_called_once_with(days=4, min_mm=1.0)
+        weather.drought.assert_called_once_with(method="spi", window_months=3)
         assert resultat["prob_pluie_j1"] == 0.9
-        assert resultat["drought_severity"] == "severe"
+        assert resultat["drought_severity"] == "severely_dry"

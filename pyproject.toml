@@ -244,8 +244,11 @@ module = [
     "kadi.weather.growth",
     "kadi.weather.location",
     "kadi.weather.providers",
+    "kadi.weather.report",
     "kadi.weather.season",
     "kadi.weather.series",
+    "kadi.weather.session",
+    "kadi.weather.simulation",
     "kadi.weather.water",
 ]
 strict = true
@@ -270,7 +273,6 @@ module = [
     "kadi.weather.hydrology",
     "kadi.weather.phenology",
     "kadi.weather.risk",
-    "kadi.weather.session",
 ]
 ignore_errors = true
 

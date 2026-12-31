@@ -1,101 +1,185 @@
-"""Tests de la façade Weather : orchestration des composants du module kadi.weather."""
+"""Tests historiques adaptés de la façade Weather v2 (arbitrage 4A)."""
 
-from unittest.mock import patch
+from __future__ import annotations
 
+from datetime import UTC, date, datetime, timedelta
+
+import numpy as np
 import pandas as pd
 import pytest
 
-from kadi.weather.session import Weather
+from kadi._types import ProvenanceEntry
+from kadi.weather import (
+    DroughtResult,
+    GDDResult,
+    Location,
+    OnsetResult,
+    Weather,
+    WeatherSeries,
+    build_daily_series,
+)
 
 
-@pytest.fixture
-def weather():
-    """Fixture retournant une instance de Weather initialisée pour Abomey."""
-    return Weather(lat=9.3041, lon=2.0890, name="Abomey")
+class _DeterministicProvider:
+    """Fournisseur déterministe local comptant les appels."""
+
+    source_name = "open-meteo"
+
+    def __init__(self, *, precip_mm: float = 0.0, temp_c: float = 27.0) -> None:
+        self.history_calls = 0
+        self.forecast_calls = 0
+        self._precip_mm = precip_mm
+        self._temp_c = temp_c
+
+    def fetch_history(
+        self,
+        location: Location,
+        *,
+        start: date,
+        end: date,
+        ttl_s: float = 31_536_000.0,
+    ) -> WeatherSeries:
+        self.history_calls += 1
+        dates = pd.date_range(start, end, freq="D")
+        rng = np.random.default_rng(123)
+        precip = (
+            rng.gamma(shape=1.4, scale=6.0, size=len(dates))
+            if self._precip_mm < 0
+            else np.full(len(dates), self._precip_mm, dtype=np.float64)
+        )
+        df = pd.DataFrame(
+            {
+                "date": dates,
+                "precip_mm": precip,
+                "temp_min_c": np.full(len(dates), self._temp_c - 5.0),
+                "temp_max_c": np.full(len(dates), self._temp_c + 5.0),
+            }
+        )
+        prov = (ProvenanceEntry("open-meteo", False, datetime(2026, 6, 1, tzinfo=UTC)),)
+        return build_daily_series(
+            df,
+            location,
+            start=start,
+            end=end,
+            source="open-meteo",
+            provenance=prov,
+        )
+
+    def fetch_forecast(
+        self,
+        location: Location,
+        *,
+        days: int = 7,
+        ttl_s: float = 86_400.0,
+    ) -> WeatherSeries:
+        self.forecast_calls += 1
+        start_d = date(2026, 6, 1)
+        end_d = start_d + timedelta(days=days - 1)
+        dates = pd.date_range(start_d, end_d, freq="D")
+        df = pd.DataFrame(
+            {
+                "date": dates,
+                "precip_mm": [0.0] * len(dates),
+                "temp_min_c": [22.0] * len(dates),
+                "temp_max_c": [32.0] * len(dates),
+                "precip_prob_pct": [25.0] * len(dates),
+            }
+        )
+        prov = (ProvenanceEntry("open-meteo", False, datetime(2026, 6, 1, tzinfo=UTC)),)
+        return build_daily_series(
+            df,
+            location,
+            start=start_d,
+            end=end_d,
+            source="open-meteo",
+            provenance=prov,
+        )
 
 
-@patch("kadi.weather.data.WeatherLoader.get_forecast")
-def test_forecast(mock_forecast, weather):
-    """forecast() doit utiliser loader.get_forecast() et retourner la structure attendue."""
-    mock_forecast.return_value = pd.DataFrame({"precipitation": [0] * 7})
+def test_forecast() -> None:
+    """forecast() retourne un WeatherSeries immuable pour l'horizon demandé."""
+    provider = _DeterministicProvider()
+    weather = Weather(
+        lat=9.3041,
+        lon=2.0890,
+        name="Parakou-West",
+        history_provider=provider,
+        forecast_provider=provider,
+    )
     res = weather.forecast(days=7)
-    assert "data" in res
-    assert "location" in res
-    mock_forecast.assert_called_once_with(days=7)
+    assert isinstance(res, WeatherSeries)
+    assert len(res.to_dataframe()) == 7
+    assert provider.forecast_calls == 1
 
 
-@patch("kadi.weather.data.WeatherLoader.get_historical")
-def test_historical(mock_historical, weather):
-    """historical() doit utiliser loader.get_historical() avec le nombre de mois spécifié."""
-    mock_historical.return_value = pd.DataFrame({"precipitation": [0] * 30})
-    res = weather.historical(months=1)
-    assert not res.empty
-    mock_historical.assert_called_once_with(months=1, source=None)
-
-
-@patch("kadi.weather.phenology.Phenology.onset")
-@patch("kadi.weather.data.WeatherLoader.get_historical")
-def test_onset(mock_historical, mock_onset, weather):
-    """onset() doit orchestrer phenology.onset() et retourner la date détectée."""
-    df = pd.DataFrame(
-        {
-            "precipitation": [0] * 100,
-            "temperature_min": [22] * 100,
-            "temperature_max": [32] * 100,
-        },
-        index=pd.date_range("2026-01-01", periods=100),
+def test_history() -> None:
+    """history() retourne un WeatherSeries canonique sur la plage demandée."""
+    provider = _DeterministicProvider()
+    weather = Weather(
+        lat=9.3041,
+        lon=2.0890,
+        name="Parakou-West",
+        history_provider=provider,
     )
-    mock_historical.return_value = df
-    weather.loader.historical = df
-    mock_onset.return_value = {"onset_date": "2026-05-15"}
-
-    res = weather.onset()
-    assert res["onset_date"] == "2026-05-15"
+    res = weather.history(start="2026-05-01", end="2026-05-30")
+    assert isinstance(res, WeatherSeries)
+    assert len(res.to_dataframe()) == 30
+    assert provider.history_calls == 1
 
 
-@patch("kadi.weather.phenology.Phenology.gdd")
-@patch("kadi.weather.data.WeatherLoader.get_historical")
-def test_gdd(mock_historical, mock_gdd, weather):
-    """gdd() doit orchestrer phenology.gdd()."""
-    df = pd.DataFrame(
-        {
-            "precipitation": [0] * 30,
-            "temperature_min": [22] * 30,
-            "temperature_max": [32] * 30,
-            "temperature_mean": [25] * 30,
-        },
-        index=pd.date_range("2026-05-01", periods=30),
+def test_onset() -> None:
+    """onset() délègue à kadi.weather.season.onset et retourne OnsetResult."""
+    provider = _DeterministicProvider(precip_mm=10.0)
+    weather = Weather(
+        lat=9.3041,
+        lon=2.0890,
+        name="Parakou-West",
+        history_provider=provider,
+        clock=lambda: datetime(2026, 12, 31, tzinfo=UTC),
     )
-    mock_historical.return_value = df
-    weather.loader.historical = df
-    mock_gdd.return_value = {"gdd_accumulated": 300}
+    weather.history(start="2025-01-01", end="2025-12-31")
+    res = weather.onset(year=2025)
+    assert isinstance(res, OnsetResult)
+    assert res.onset_1 == date(2025, 5, 1)
+    assert provider.history_calls == 1
 
-    res = weather.gdd(crop="maize", start="2026-05-01", end="2026-05-30")
-    assert res["gdd_accumulated"] == 300
 
-
-@patch("kadi.weather.risk.Risk.drought")
-@patch("kadi.weather.data.WeatherLoader.get_forecast")
-@patch("kadi.weather.data.WeatherLoader.get_historical")
-def test_drought(mock_historical, mock_forecast, mock_drought, weather):
-    """drought() doit orchestrer risk.drought()."""
-    df_hist = pd.DataFrame(
-        {"precipitation": [0] * 100}, index=pd.date_range("2026-01-01", periods=100)
+def test_growing_degree_days() -> None:
+    """growing_degree_days() délègue à kadi.weather.growth et retourne GDDResult."""
+    provider = _DeterministicProvider(temp_c=27.0)
+    weather = Weather(
+        lat=9.3041,
+        lon=2.0890,
+        name="Parakou-West",
+        history_provider=provider,
     )
-    df_fore = pd.DataFrame(
-        {"precipitation": [0] * 7}, index=pd.date_range("2026-06-01", periods=7)
+    res = weather.growing_degree_days(
+        crop="maize", start="2026-05-01", end="2026-05-30"
     )
-    mock_historical.return_value = df_hist
-    mock_forecast.return_value = df_fore
-    weather.loader.historical = df_hist
-    weather.loader.forecast = df_fore
-    mock_drought.return_value = {"spi_3month": -1.5}
-
-    res = weather.drought(window=3)
-    assert res["spi_3month"] == -1.5
+    assert isinstance(res, GDDResult)
+    assert res.gdd_accumulated == pytest.approx(510.0)
+    assert provider.history_calls == 1
 
 
-def test_alias_weather_session_est_retire(weather):
+def test_drought() -> None:
+    """drought() délègue à kadi.weather.drought sans appeler le fournisseur de prévision."""
+    provider = _DeterministicProvider(precip_mm=-1.0)
+    weather = Weather(
+        lat=9.3041,
+        lon=2.0890,
+        name="Parakou-West",
+        history_provider=provider,
+        forecast_provider=provider,
+        clock=lambda: datetime(2026, 12, 31, tzinfo=UTC),
+    )
+    res = weather.drought(method="spi", window_months=3)
+    assert isinstance(res, DroughtResult)
+    assert res.spi is not None
+    assert provider.history_calls == 1
+    assert provider.forecast_calls == 0
+
+
+def test_alias_weather_session_est_retire() -> None:
     """L'ancien alias WeatherSession a été retiré en Phase 4 T2 (ADR-0004)."""
     import kadi.weather.session as session_mod
 
@@ -103,47 +187,22 @@ def test_alias_weather_session_est_retire(weather):
         _ = session_mod.WeatherSession
 
 
-def test_rechargement_donnees_invalide_composants_paresseux(monkeypatch):
-    """historical() et forecast() doivent forcer la reconstruction des composants."""
-    session = Weather(lat=10.0, lon=2.0, name="Parakou")
-    dates = pd.date_range("2025-05-01", periods=2)
-
-    def make_df(temp: float, rain: float = 0.0) -> pd.DataFrame:
-        return pd.DataFrame(
-            {
-                "temperature_min": [temp, temp],
-                "temperature_max": [temp, temp],
-                "precipitation": [rain, rain],
-            },
-            index=dates,
-        )
-
-    session.loader.historical = make_df(20.0)
-    session.loader.forecast = make_df(20.0, rain=0.0)
-    assert session.gdd("maize", dates[0], dates[-1])["gdd_accumulated"] == 20.0
-    _ = session.rain_prob(days=1)
-    assert session.phenology is not None
-    assert session.risk is not None
-
-    # Rechargement historique : Phenology et Risk doivent être recréés
-    def reload_hist(**kwargs):
-        session.loader.historical = make_df(30.0)
-        return session.loader.historical
-
-    monkeypatch.setattr(session.loader, "get_historical", reload_hist)
-    session.historical(months=1)
-    assert session.phenology is None
-    assert session.risk is None
-    assert session.gdd("maize", dates[0], dates[-1])["gdd_accumulated"] == 40.0
-
-    # Initialisation de Risk puis rechargement des prévisions
-    _ = session.rain_prob(days=1)
-    assert session.risk is not None
-
-    def reload_fore(**kwargs):
-        session.loader.forecast = make_df(25.0, rain=10.0)
-        return session.loader.forecast
-
-    monkeypatch.setattr(session.loader, "get_forecast", reload_fore)
-    session.forecast(days=2)
-    assert session.risk is None
+def test_reutilisation_historique_session() -> None:
+    """Les appels consécutifs réutilisent l'historique en mémoire (FR-WE-72)."""
+    provider = _DeterministicProvider(precip_mm=-1.0, temp_c=25.0)
+    session = Weather(
+        lat=10.0,
+        lon=2.0,
+        name="Parakou",
+        history_provider=provider,
+        forecast_provider=provider,
+        clock=lambda: datetime(2026, 12, 31, tzinfo=UTC),
+    )
+    hist = session.history(start="1996-01-01", end="2025-12-31")
+    assert len(hist.to_dataframe()) > 10_000
+    _ = session.onset(year=2025)
+    _ = session.cessation(year=2025)
+    _ = session.growing_degree_days("maize", start="2025-05-01", end="2025-05-10")
+    _ = session.drought(method="spi", window_months=3)
+    assert provider.history_calls == 1
+    assert provider.forecast_calls == 0

@@ -353,37 +353,54 @@ def test_source_both_combine_chirps_et_openmeteo(
 # ---------------------------------------------------------------------------
 
 
-@patch("kadi.weather.data.WeatherLoader._to_cache")
-@patch("kadi.weather.data.WeatherLoader._from_cache")
-def test_session_historical_propage_source(
-    mock_cache, mock_save, location_parakou, df_openmeteo_30j
-):
-    """
-    WeatherSession.historical(source='openmeteo') doit propager le paramètre
-    source à WeatherLoader.get_historical().
-    """
-    from kadi.weather.session import Weather
+def test_session_historical_propage_source(location_parakou):
+    """Weather.history(source='open-meteo') utilise uniquement le fournisseur Open-Meteo."""
+    from datetime import UTC, datetime
 
-    mock_cache.return_value = pd.DataFrame()
+    from kadi._types import ProvenanceEntry
+    from kadi.weather import Weather, WeatherSeries, build_daily_series
 
-    om_records = df_openmeteo_30j.reset_index().to_dict(orient="records")
+    class _StubOpenMeteo:
+        source_name = "open-meteo"
 
-    with patch(
-        "kadi._sources.open_meteo.fetch_historical",
-        return_value=om_records
-    ), patch(
-        "kadi._sources.chirps.fetch_historical_precipitation"
-    ) as mock_chirps:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def fetch_history(
+            self, location, *, start, end, ttl_s=31_536_000.0
+        ) -> WeatherSeries:
+            self.calls += 1
+            dates = pd.date_range(start, end, freq="D")
+            df = pd.DataFrame(
+                {
+                    "date": dates,
+                    "precip_mm": [2.0] * len(dates),
+                    "temp_min_c": [22.0] * len(dates),
+                    "temp_max_c": [32.0] * len(dates),
+                }
+            )
+            prov = (
+                ProvenanceEntry("open-meteo", False, datetime(2026, 1, 1, tzinfo=UTC)),
+            )
+            return build_daily_series(
+                df, location, start=start, end=end, source="open-meteo", provenance=prov
+            )
+
+    provider = _StubOpenMeteo()
+    with patch("kadi.weather.providers.ChirpsProvider.fetch_history") as mock_chirps:
         session = Weather(
             lat=location_parakou.lat,
             lon=location_parakou.lon,
             name=location_parakou.name,
+            history_provider=provider,
         )
-        result = session.historical(months=1, source="openmeteo")
+        result = session.history(
+            start="2025-05-01", end="2025-05-30", source="open-meteo"
+        )
 
-    # CHIRPS ne doit pas avoir été appelé
     mock_chirps.assert_not_called()
-    assert not result.empty
+    assert provider.calls == 1
+    assert not result.to_dataframe().empty
 
 
 # ---------------------------------------------------------------------------

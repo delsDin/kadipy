@@ -95,14 +95,20 @@ def _rain_prob(weather) -> float:
     try:
         # Horizon de prévision météo configuré pour la logistique
         days_ahead = _LOGISTICS_CONFIG.get("days_ahead_weather", 1)
-        rain_prob = getattr(weather, "rain_prob", None)
-        if callable(rain_prob):
-            resultat = rain_prob(days=days_ahead)
+        rain_probability = getattr(weather, "rain_probability", None)
+        if callable(rain_probability):
+            try:
+                resultat = rain_probability(days=days_ahead)
+            except TypeError:
+                resultat = rain_probability(days_ahead=days_ahead)
         else:
-            resultat = weather.rain_probability(days_ahead=days_ahead)
+            resultat = weather.rain_prob(days=days_ahead)
 
-        # La clé 'tomorrow' correspond au J+1 (premier jour de la prévision)
-        prob = float(resultat.get("tomorrow", 0.0))
+        # RainProbabilityResult.tomorrow (v2) ou clé dict 'tomorrow' (mocks Phase 5)
+        if hasattr(resultat, "tomorrow"):
+            prob = float(resultat.tomorrow)
+        else:
+            prob = float(resultat.get("tomorrow", 0.0))
         return max(0.0, min(1.0, prob))
 
     except Exception as e:

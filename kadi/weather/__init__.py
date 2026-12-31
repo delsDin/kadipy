@@ -2,9 +2,11 @@
 
 Importing ``kadi.weather`` performs zero filesystem, environment, or network I/O
 and loads neither legacy modules nor optional ``geo`` dependencies (``CC-07``).
-Unmigrated v1.2.2 domain classes remain lazily resolvable via static local
-imports until their scheduled Phase 4 lots (T3 to T8); ``WeatherSession`` has
-been removed per ``ADR-0004``.
+Isolated synthetic simulation lives exclusively in :mod:`kadi.weather.simulation`
+and is intentionally excluded from ``kadi.weather.__all__`` (``CR-0006`` /
+``QU-4-B``). Legacy v1.2.2 domain classes remain lazily resolvable via static
+local imports until their coordinated removal in Phase 4 T9; ``WeatherSession``
+has been removed per ``ADR-0004``.
 """
 
 from __future__ import annotations
@@ -48,6 +50,11 @@ from kadi.weather.providers import (
     WeatherProvider,
     WeatherSourceName,
     fetch_merged_history,
+)
+from kadi.weather.report import (
+    LocalityReport,
+    export_locality_report,
+    locality_report,
 )
 from kadi.weather.season import (
     CessationResult,
@@ -102,6 +109,7 @@ __all__ = [
     "ForecastProvider",
     "GDDResult",
     "HurstResult",
+    "LocalityReport",
     "Location",
     "MarkovResult",
     "OnsetResult",
@@ -126,9 +134,11 @@ __all__ = [
     "drought_severity",
     "et0_hargreaves",
     "et0_penman_monteith",
+    "export_locality_report",
     "fetch_merged_history",
     "growing_degree_days",
     "hurst_exponent",
+    "locality_report",
     "markov_transitions",
     "merge_precipitation_series",
     "onset",

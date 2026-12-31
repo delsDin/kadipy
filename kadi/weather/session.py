@@ -1,23 +1,51 @@
-"""Weather facade for KadiPy 2.0.0.
+"""Agroclimatic weather facade for KadiPy 2.0.0.
 
 Provides the :class:`Weather` entrypoint with zero-I/O initialization
-(``FR-WE-70``, ``CC-07``) and explicit dependency injection for settings, cache,
-HTTP client, weather/forecast/soil providers, and clock. Operational domain
-methods remain transitional until their scheduled Phase 4 migration lots
-(T3 to T8) and lazily load legacy components only when invoked.
+(``FR-WE-70``, ``CC-07``), explicit dependency injection for settings, cache,
+HTTP client, weather/forecast/soil providers, and clock, in-memory session
+history reuse (``FR-WE-72``), structural :class:`kadi._types.RainForecast`
+conformance (``FR-MA-39``), and pure v2 delegation across ``location``,
+``providers``, ``series``, ``season``, ``growth``, ``water``, ``drought``,
+and ``report`` (zero legacy imports, zero v1.x shims per ``ADR-0004``).
+
+Production :class:`Weather` exposes no ``simulated`` argument; isolated
+offline simulation lives exclusively in :mod:`kadi.weather.simulation`
+(``CR-0006`` / ``DC-WE-04``, ``QU-4-B``).
 """
 
 from __future__ import annotations
 
-import warnings
-from collections.abc import Callable, Sequence
+import math
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta, timezone
 from typing import TYPE_CHECKING
 
+import pandas as pd
+
 from kadi._types import DateInput, ProvenanceEntry
-from kadi.errors import ValidationError
+from kadi.errors import DataError, SourceUnavailableError, ValidationError
+from kadi.weather.drought import (
+    DroughtMethod,
+    DroughtResult,
+    RainProbResult,
+    _validate_forecast_weights,
+    hurst_exponent,
+    markov_transitions,
+)
+from kadi.weather.drought import rain_probability as _compute_rain_probability
+from kadi.weather.drought import spi as _compute_spi
+from kadi.weather.growth import (
+    GDDResult,
+    _resolve_crop_params,
+    _validate_t_upper,
+)
+from kadi.weather.growth import growing_degree_days as _compute_gdd
 from kadi.weather.location import Location
 from kadi.weather.providers import (
+    DEFAULT_FORECAST_TTL_S,
+    DEFAULT_HISTORY_TTL_S,
+    MAX_FORECAST_DAYS,
+    MIN_FORECAST_DAYS,
     ForecastProvider,
     OpenMeteoProvider,
     SoilClass,
@@ -26,7 +54,16 @@ from kadi.weather.providers import (
     WeatherSourceName,
     fetch_merged_history,
 )
-from kadi.weather.series import WeatherSeries
+from kadi.weather.report import (
+    LocalityReport,
+    _deduplicate_provenance,
+    _validate_crops,
+)
+from kadi.weather.report import locality_report as _build_locality_report
+from kadi.weather.season import CessationResult, OnsetResult
+from kadi.weather.season import cessation as _compute_cessation
+from kadi.weather.season import onset as _compute_onset
+from kadi.weather.series import WeatherSeries, build_daily_series
 from kadi.weather.water import (
     CropStage,
     SoilParameters,
@@ -45,22 +82,99 @@ from kadi.weather.water import water_balance as _compute_water_balance
 from kadi.weather.water import water_balance_report as _compute_water_balance_report
 
 if TYPE_CHECKING:
-    import pandas as pd
-
     from kadi._http import HttpClient
     from kadi.cache import CacheStore
     from kadi.config import Settings
-    from kadi.weather.data import WeatherLoader
-    from kadi.weather.phenology import Phenology
-    from kadi.weather.risk import Risk
 
 __all__ = ["Weather"]
 
 _DEFAULT_SOURCE: WeatherSourceName = "open-meteo"
 _VALID_SOURCES: tuple[WeatherSourceName, ...] = ("open-meteo", "chirps", "merged")
+_VALID_DROUGHT_METHODS: tuple[DroughtMethod, ...] = ("spi", "markov", "hurst")
 _BENIN_TZ = timezone(timedelta(hours=1))
-_DEFAULT_FORECAST_DAYS = 7
-_MAX_FORECAST_DAYS = 16
+_DEFAULT_HISTORY_YEARS = 30
+_MIN_RAIN_PROB_DAYS = 1
+_MAX_RAIN_PROB_DAYS = 7
+_MIN_SPI_WINDOW_MONTHS = 1
+_MAX_SPI_WINDOW_MONTHS = 24
+
+
+def _validate_positive_float(value: float, *, argument: str) -> float:
+    """Validate that ``value`` is a finite strictly positive float."""
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(float(value))
+        or float(value) <= 0.0
+    ):
+        raise ValidationError(
+            f"{argument} must be a finite positive number, got {value!r}",
+            argument=argument,
+        )
+    return float(value)
+
+
+def _validate_int_range(
+    value: int,
+    *,
+    minimum: int,
+    maximum: int | None,
+    argument: str,
+) -> int:
+    """Validate strict integer bounds (rejecting booleans)."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+        bound_msg = (
+            f"between {minimum} and {maximum}"
+            if maximum is not None
+            else f">= {minimum}"
+        )
+        raise ValidationError(
+            f"{argument} must be an integer {bound_msg}, got {value!r}",
+            argument=argument,
+        )
+    if maximum is not None and value > maximum:
+        raise ValidationError(
+            f"{argument} must be an integer between {minimum} and {maximum}, "
+            f"got {value!r}",
+            argument=argument,
+        )
+    return value
+
+
+def _slice_weather_series(
+    series: WeatherSeries,
+    *,
+    start_date: date,
+    end_date: date,
+) -> WeatherSeries:
+    """Slice a cached :class:`WeatherSeries` onto ``[start_date, end_date]``."""
+    if series.start_date == start_date and series.end_date == end_date:
+        return series
+    frame = series.to_dataframe()
+    mask = (frame.index >= pd.Timestamp(start_date)) & (
+        frame.index <= pd.Timestamp(end_date)
+    )
+    sliced = frame.loc[mask].copy(deep=True)
+    unpublished = tuple(
+        d for d in series.unpublished_dates if start_date <= d <= end_date
+    )
+    return build_daily_series(
+        sliced,
+        series.location,
+        start=start_date,
+        end=end_date,
+        source=series.source,
+        provenance=series.input_provenance,
+        simulated=series.simulated,
+        unpublished_dates=unpublished,
+    )
+
+
+def _default_window_start(end_date: date, years: int) -> date:
+    """Compute start date guaranteeing ``years`` complete calendar years up to ``end_date``."""
+    is_year_end = end_date.month == 12 and end_date.day == 31
+    start_year = end_date.year - years + (1 if is_year_end else 0)
+    return date(max(1, start_year), 1, 1)
 
 
 class Weather:
@@ -70,7 +184,15 @@ class Weather:
     national ADM0 boundary via :class:`Location` and stores injected
     dependencies without performing any filesystem, SQLite, environment, or
     network I/O (``FR-WE-70``, ``CC-07``). No simulation flag is exposed on
-    the production constructor (``QU-4-B``).
+    the production constructor (``CR-0006`` / ``QU-4-B``); use
+    :func:`kadi.weather.simulation.simulated_weather` for offline workshops and
+    demonstrations.
+
+    Example:
+        >>> from kadi.weather import Weather
+        >>> w = Weather(lat=9.3372, lon=2.6303, name="Parakou")
+        >>> (w.location.zone, w.location.regime, w.default_source)
+        ('north', 'unimodal', 'open-meteo')
     """
 
     def __init__(
@@ -118,12 +240,6 @@ class Weather:
         ] = {}
         self._detected_soil: tuple[SoilClass, ProvenanceEntry] | None = None
 
-        # Transitional lazy state for unmigrated Phase 4 lots (T7 to T8).
-        # Never instantiated during __init__ (FR-WE-70).
-        self._loader: WeatherLoader | None = None
-        self.phenology: Phenology | None = None
-        self.risk: Risk | None = None
-
     @property
     def location(self) -> Location:
         """Return the validated immutable locality for this weather facade."""
@@ -169,8 +285,6 @@ class Weather:
     def _resolve_history_provider(self) -> WeatherProvider:
         """Return injected historical provider or lazily build ``OpenMeteoProvider``."""
         if self._history_provider is None:
-            from kadi.weather.providers import OpenMeteoProvider
-
             self._history_provider = OpenMeteoProvider(
                 http_client=self._resolve_http_client(),
                 cache=self._resolve_cache(),
@@ -185,8 +299,6 @@ class Weather:
             if isinstance(self._history_provider, ForecastProvider):
                 self._forecast_provider = self._history_provider
             else:
-                from kadi.weather.providers import OpenMeteoProvider
-
                 self._forecast_provider = OpenMeteoProvider(
                     http_client=self._resolve_http_client(),
                     cache=self._resolve_cache(),
@@ -220,339 +332,6 @@ class Weather:
                 clock=self._clock,
             )
         return self._soil_provider
-
-    @property
-    def loader(self) -> WeatherLoader:
-        """Lazily initialize the legacy ``WeatherLoader`` for unmigrated methods."""
-        if self._loader is None:
-            from kadi.weather.data import WeatherLoader
-
-            self._loader = WeatherLoader(self._location)
-        return self._loader
-
-    @loader.setter
-    def loader(self, value: WeatherLoader) -> None:
-        """Allow legacy tests to inject a transitional ``WeatherLoader``."""
-        self._loader = value
-
-    def _load_data(
-        self,
-        forecast: bool = False,
-        historical: bool = False,
-    ) -> None:
-        """S'assure que les données nécessaires sont chargées en mémoire.
-
-        Args:
-            forecast (bool): Si True, charge les prévisions si absentes.
-            historical (bool): Si True, charge l'historique si absent.
-        """
-        if forecast and self.loader.forecast is None:
-            self.loader.get_forecast()
-
-        if historical and self.loader.historical is None:
-            self.loader.get_historical()
-
-    def _ensure_data(
-        self,
-        require_forecast: bool = False,
-        require_historical: bool = False,
-    ) -> None:
-        """Ancien nom de ``_load_data``. Déprécié depuis v1.2.0.
-
-        Args:
-            require_forecast (bool): Ancien nom de forecast.
-            require_historical (bool): Ancien nom de historical.
-        """
-        warnings.warn(
-            "Weather._ensure_data est obsolète et sera supprimé dans "
-            "KadiPy v2.0. Utilisez Weather._load_data à la place.",
-            category=DeprecationWarning,
-            stacklevel=2,
-        )
-        self._load_data(forecast=require_forecast, historical=require_historical)
-
-    def _init_component(self, component: str) -> None:
-        """S'assure que le composant demandé est initialisé.
-
-        Args:
-            component (str): Identifiant du composant parmi 'phenology',
-                'hydrology' ou 'risk'.
-        """
-        if component == "phenology" and self.phenology is None:
-            from kadi.weather.phenology import Phenology
-
-            self._load_data(historical=True)
-            hist = self.loader.historical
-            self.phenology = Phenology(
-                self.location,
-                hist["precipitation"],
-                hist[["temperature_min", "temperature_max"]],
-            )
-
-        elif component == "risk" and self.risk is None:
-            from kadi.weather.risk import Risk
-
-            self._load_data(forecast=True, historical=True)
-            self.risk = Risk(
-                self.location,
-                self.loader.historical["precipitation"],
-                self.loader.forecast,
-            )
-
-    def _ensure_components(self, component: str) -> None:
-        """Ancien nom de ``_init_component``. Déprécié depuis v1.2.0.
-
-        Args:
-            component (str): Identifiant du composant.
-        """
-        warnings.warn(
-            "Weather._ensure_components est obsolète et sera supprimé dans "
-            "KadiPy v2.0. Utilisez Weather._init_component à la place.",
-            category=DeprecationWarning,
-            stacklevel=2,
-        )
-        self._init_component(component)
-
-    def forecast(self, days: int = None) -> dict:
-        """Récupère la prévision météorologique court-terme.
-
-        Args:
-            days (int): Nombre de jours de prévision (défaut depuis CONFIG).
-
-        Returns:
-            dict: Dictionnaire des prévisions avec la localisation, les données
-                brutes, la source et l'horodatage de mise à jour.
-        """
-        import pandas as pd
-
-        if days is None:
-            days = _DEFAULT_FORECAST_DAYS
-
-        # Cap at the maximum horizon supported by Open-Meteo (FR-WE-11)
-        if days > _MAX_FORECAST_DAYS:
-            days = _MAX_FORECAST_DAYS
-
-        df = self.loader.get_forecast(days=days)
-        # Invalider le composant de risque pour relire les nouvelles prévisions
-        self.risk = None
-
-        return {
-            "location": {
-                "name": self.location.name,
-                "lat": self.location.lat,
-                "lon": self.location.lon,
-            },
-            "data": df.reset_index().to_dict(orient="records"),
-            "source": self.loader.source,
-            "last_updated": pd.Timestamp.now().isoformat(),
-        }
-
-    def historical(
-        self,
-        metric: str = "all",
-        months: int = 120,
-        source: str = None,
-        months_back: int | None = None,
-    ) -> pd.DataFrame:
-        """Retourne les séries historiques météorologiques.
-
-        Args:
-            metric (str): Filtre de colonne : 'temperature', 'precipitation',
-                'humidity' ou 'all' (défaut, toutes les colonnes).
-            months (int): Nombre de mois d'historique à récupérer.
-            source (str): Source des données de précipitation. Valeurs acceptées :
-                'chirps', 'openmeteo', 'both'. Si None, utilise la valeur de CONFIG.
-            months_back (int, optionnel): Ancien nom du paramètre ``months``.
-
-        Returns:
-            pd.DataFrame: DataFrame historique avec DatetimeIndex.
-        """
-        if months_back is not None:
-            warnings.warn(
-                "Le paramètre 'months_back' est obsolète et sera supprimé dans "
-                "KadiPy v2.0. Utilisez 'months' à la place.",
-                category=DeprecationWarning,
-                stacklevel=2,
-            )
-            months = months_back
-
-        df = self.loader.get_historical(months=months, source=source)
-        # Invalider les composants dépendant de l'historique précédent
-        self.phenology = None
-        self.risk = None
-
-        # Filtre optionnel sur les colonnes
-        if metric != "all":
-            cols = [c for c in df.columns if metric in c]
-            if cols:
-                return df[cols]
-
-        return df
-
-    def gdd(
-        self,
-        crop: str,
-        start: str | pd.Timestamp,
-        end: str | pd.Timestamp = None,
-    ) -> dict:
-        """Calcule l'accumulation des degrés-jours de croissance (GDD).
-
-        Args:
-            crop (str): Nom de la culture ('maize', 'rice', etc.).
-            start (str ou pd.Timestamp): Date de semis (YYYY-MM-DD).
-            end (str ou pd.Timestamp): Date de fin (optionnel).
-
-        Returns:
-            dict: Résultat du cumul GDD.
-        """
-        self._init_component("phenology")
-        return self.phenology.gdd(crop, start, end)
-
-    def growing_degree_days(
-        self,
-        crop: str,
-        start_date: str,
-        end_date: str = None,
-    ) -> dict:
-        """Ancienne méthode publique. Dépréciée depuis v1.2.0.
-
-        Utilisez ``gdd(crop, start, end)`` à la place.
-
-        Args:
-            crop (str): Nom de la culture.
-            start_date (str): Ancien nom de start.
-            end_date (str): Ancien nom de end.
-
-        Returns:
-            dict: Résultat du cumul GDD.
-        """
-        warnings.warn(
-            "Weather.growing_degree_days() est obsolète et sera supprimé dans "
-            "KadiPy v2.0. Utilisez gdd() à la place.",
-            category=DeprecationWarning,
-            stacklevel=2,
-        )
-        return self.gdd(crop, start_date, end_date)
-
-    def onset(self) -> dict:
-        """Détecte la date de démarrage de la saison agricole.
-
-        Returns:
-            dict: Résultat de l'onset.
-        """
-        self._init_component("phenology")
-        return self.phenology.onset()
-
-    def cessation(self) -> dict:
-        """Détermine la date de fin des pluies utiles.
-
-        Returns:
-            dict: Résultat de la cessation.
-        """
-        self._init_component("phenology")
-        return self.phenology.cessation()
-
-    def drought(
-        self,
-        method: str = "spi",
-        window: int = 3,
-        window_months: int | None = None,
-    ) -> dict:
-        """Calcule l'indice de sécheresse.
-
-        Args:
-            method (str): 'spi', 'markov', 'hurst', 'combined'. Par défaut 'spi'.
-            window (int): Fenêtre temporelle en mois. Par défaut 3.
-            window_months (int, optionnel): Ancien nom du paramètre window.
-
-        Returns:
-            dict: Indicateurs de sécheresse.
-        """
-        self._init_component("risk")
-        return self.risk.drought(
-            method=method, window=window, window_months=window_months
-        )
-
-    def drought_index(self, method: str = "spi", window_months: int = 3) -> dict:
-        """Ancienne méthode publique. Dépréciée depuis v1.2.0.
-
-        Utilisez ``drought(method, window)`` à la place.
-
-        Args:
-            method (str): Méthode de calcul.
-            window_months (int): Ancien nom du paramètre window.
-
-        Returns:
-            dict: Indicateurs de sécheresse.
-        """
-        warnings.warn(
-            "Weather.drought_index() est obsolète et sera supprimé dans "
-            "KadiPy v2.0. Utilisez drought() à la place.",
-            category=DeprecationWarning,
-            stacklevel=2,
-        )
-        return self.drought(method=method, window=window_months)
-
-    def rain_prob(
-        self,
-        days: int = 1,
-        min_mm: float = 1.0,
-        days_ahead: int | None = None,
-        min_rainfall_mm: float | None = None,
-    ) -> dict:
-        """Prévoit la probabilité de pluie.
-
-        Args:
-            days (int): Nombre de jours futurs.
-            min_mm (float): Seuil minimum en mm.
-            days_ahead (int, optionnel): Ancien nom du paramètre days.
-            min_rainfall_mm (float, optionnel): Ancien nom du paramètre min_mm.
-
-        Returns:
-            dict: Probabilité et recommandations agronomiques.
-        """
-        if days_ahead is not None:
-            warnings.warn(
-                "Le paramètre 'days_ahead' est obsolète et sera supprimé dans "
-                "KadiPy v2.0. Utilisez 'days' à la place.",
-                category=DeprecationWarning,
-                stacklevel=2,
-            )
-            days = days_ahead
-
-        if min_rainfall_mm is not None:
-            warnings.warn(
-                "Le paramètre 'min_rainfall_mm' est obsolète et sera supprimé dans "
-                "KadiPy v2.0. Utilisez 'min_mm' à la place.",
-                category=DeprecationWarning,
-                stacklevel=2,
-            )
-            min_mm = min_rainfall_mm
-
-        self._init_component("risk")
-        return self.risk.rain_prob(days=days, min_mm=min_mm)
-
-    def rain_probability(
-        self, days_ahead: int = 1, min_rainfall_mm: float = 1.0
-    ) -> dict:
-        """Ancienne méthode publique. Dépréciée depuis v1.2.0.
-
-        Utilisez ``rain_prob(days, min_mm)`` à la place.
-
-        Args:
-            days_ahead (int): Ancien nom de days.
-            min_rainfall_mm (float): Ancien nom de min_mm.
-
-        Returns:
-            dict: Probabilité et recommandations agronomiques.
-        """
-        warnings.warn(
-            "Weather.rain_probability() est obsolète et sera supprimé dans "
-            "KadiPy v2.0. Utilisez rain_prob() à la place.",
-            category=DeprecationWarning,
-            stacklevel=2,
-        )
-        return self.rain_prob(days=days_ahead, min_mm=min_rainfall_mm)
 
     def _validate_source(self, source: WeatherSourceName) -> WeatherSourceName:
         """Validate that ``source`` is an accepted ``WeatherSourceName``."""
@@ -622,6 +401,76 @@ class Weather:
                 return series
         return None
 
+    def _lookup_any_cached_history(
+        self,
+        source: WeatherSourceName,
+        *,
+        target_year: int | None = None,
+    ) -> WeatherSeries | None:
+        """Return widest cached session series for ``source`` (optionally covering ``target_year``)."""
+        candidates: list[WeatherSeries] = []
+        for (
+            c_source,
+            c_start,
+            c_end,
+            _c_penman,
+        ), series in self._history_cache.items():
+            if c_source != source:
+                continue
+            if target_year is not None and not (
+                c_start.year <= target_year <= c_end.year
+            ):
+                continue
+            candidates.append(series)
+        if not candidates:
+            return None
+        return max(
+            candidates,
+            key=lambda s: ((s.end_date - s.start_date).days, s.end_date),
+        )
+
+    def _fetch_provider_history(
+        self,
+        *,
+        start_date: date,
+        end_date: date,
+        source: WeatherSourceName,
+        include_penman_vars: bool,
+        ttl_s: float,
+    ) -> WeatherSeries:
+        """Dispatch historical retrieval to the configured provider for ``source``."""
+        if source == "open-meteo":
+            provider = self._resolve_history_provider()
+            if include_penman_vars and isinstance(provider, OpenMeteoProvider):
+                return provider.fetch_history(
+                    self._location,
+                    start=start_date,
+                    end=end_date,
+                    ttl_s=ttl_s,
+                    include_penman_vars=True,
+                )
+            return provider.fetch_history(
+                self._location,
+                start=start_date,
+                end=end_date,
+                ttl_s=ttl_s,
+            )
+        if source == "chirps":
+            return self._resolve_chirps_provider().fetch_history(
+                self._location,
+                start=start_date,
+                end=end_date,
+                ttl_s=ttl_s,
+            )
+        return fetch_merged_history(
+            self._location,
+            start=start_date,
+            end=end_date,
+            primary_provider=self._resolve_chirps_provider(),
+            secondary_provider=self._resolve_history_provider(),
+            ttl_s=ttl_s,
+        )
+
     def _get_v2_history(
         self,
         *,
@@ -629,8 +478,9 @@ class Weather:
         end_date: date,
         source: WeatherSourceName,
         include_penman_vars: bool,
+        ttl_s: float = DEFAULT_HISTORY_TTL_S,
     ) -> WeatherSeries:
-        """Fetch or reuse an in-memory v2 ``WeatherSeries`` (``FR-WE-72``)."""
+        """Fetch or reuse an in-memory v2 :class:`WeatherSeries` (``FR-WE-72``)."""
         cached = self._lookup_cached_history(
             source,
             start_date,
@@ -640,40 +490,44 @@ class Weather:
         if cached is not None:
             return cached
 
-        if source == "open-meteo":
-            provider = self._resolve_history_provider()
-            if include_penman_vars and isinstance(provider, OpenMeteoProvider):
-                series = provider.fetch_history(
-                    self._location,
-                    start=start_date,
-                    end=end_date,
-                    include_penman_vars=True,
-                )
-            else:
-                series = provider.fetch_history(
-                    self._location,
-                    start=start_date,
-                    end=end_date,
-                )
-        elif source == "chirps":
-            series = self._resolve_chirps_provider().fetch_history(
-                self._location,
-                start=start_date,
-                end=end_date,
-            )
-        else:
-            series = fetch_merged_history(
-                self._location,
-                start=start_date,
-                end=end_date,
-                primary_provider=self._resolve_chirps_provider(),
-                secondary_provider=self._resolve_history_provider(),
-            )
-
+        series = self._fetch_provider_history(
+            start_date=start_date,
+            end_date=end_date,
+            source=source,
+            include_penman_vars=include_penman_vars,
+            ttl_s=ttl_s,
+        )
         self._history_cache[(source, start_date, end_date, include_penman_vars)] = (
             series
         )
         return series
+
+    def _get_default_history(
+        self,
+        *,
+        source: WeatherSourceName,
+        target_year: int | None = None,
+    ) -> WeatherSeries:
+        """Reuse loaded session history or fetch a 30-year climatological window."""
+        cached = self._lookup_any_cached_history(source, target_year=target_year)
+        if cached is not None:
+            return cached
+
+        yesterday = self._current_benin_date() - timedelta(days=1)
+        if target_year is None:
+            end_date = yesterday
+        else:
+            year_end = date(target_year, 12, 31)
+            end_date = (
+                min(year_end, yesterday) if target_year <= yesterday.year else year_end
+            )
+        start_date = _default_window_start(end_date, _DEFAULT_HISTORY_YEARS)
+        return self._get_v2_history(
+            start_date=start_date,
+            end_date=end_date,
+            source=source,
+            include_penman_vars=False,
+        )
 
     def _resolve_soil_for_water(
         self,
@@ -688,6 +542,394 @@ class Weather:
             )
         detected_class, soil_prov = self._detected_soil
         return _resolve_soil(detected_class), (soil_prov,)
+
+    def forecast(
+        self,
+        days: int = 7,
+        *,
+        ttl_s: float = DEFAULT_FORECAST_TTL_S,
+    ) -> WeatherSeries:
+        """Fetch short-term daily weather forecasts as an immutable :class:`WeatherSeries`.
+
+        Args:
+            days: Forecast horizon in days, strictly within ``[1, 16]``
+                (``FR-WE-11``). Defaults to ``7``.
+            ttl_s: Cache time-to-live in seconds (default 24 hours).
+
+        Returns:
+            Immutable :class:`WeatherSeries` with canonical daily columns and
+            UTC provenance.
+
+        Raises:
+            ValidationError: If ``days`` is outside ``[1, 16]`` or ``ttl_s`` is
+                invalid.
+            SourceUnavailableError: If the forecast provider fails or returns a
+                malformed response (``CC-01``, ``FR-WE-16``).
+        """
+        horizon = _validate_int_range(
+            days,
+            minimum=MIN_FORECAST_DAYS,
+            maximum=MAX_FORECAST_DAYS,
+            argument="days",
+        )
+        validated_ttl = _validate_positive_float(ttl_s, argument="ttl_s")
+        return self._resolve_forecast_provider().fetch_forecast(
+            self._location,
+            days=horizon,
+            ttl_s=validated_ttl,
+        )
+
+    def history(
+        self,
+        *,
+        start: DateInput | None = None,
+        end: DateInput | None = None,
+        years: int = _DEFAULT_HISTORY_YEARS,
+        source: WeatherSourceName = "open-meteo",
+        ttl_s: float = DEFAULT_HISTORY_TTL_S,
+    ) -> WeatherSeries:
+        """Fetch or reuse daily historical weather data for this locality (``FR-WE-72``).
+
+        Args:
+            start: Optional inclusive start date. Defaults to a window covering
+                ``years`` complete calendar years ending at ``end``.
+            end: Optional inclusive end date. Defaults to yesterday in Benin
+                local time (``Africa/Porto-Novo``).
+            years: Number of complete calendar years when ``start is None``.
+                Defaults to ``30``.
+            source: Historical weather source (``"open-meteo"``, ``"chirps"``,
+                or ``"merged"``). Defaults to ``"open-meteo"``.
+            ttl_s: Cache time-to-live in seconds (default 365 days).
+
+        Returns:
+            Immutable :class:`WeatherSeries` covering ``[start, end]`` inclusive.
+
+        Raises:
+            ValidationError: If ``source``, ``years``, ``ttl_s``, or date
+                bounds are invalid.
+            ConfigurationError: If ``source`` requires the missing ``geo`` extra.
+            SourceUnavailableError: If the underlying weather source fails.
+        """
+        validated_source = self._validate_source(source)
+        validated_years = _validate_int_range(
+            years, minimum=1, maximum=None, argument="years"
+        )
+        validated_ttl = _validate_positive_float(ttl_s, argument="ttl_s")
+
+        end_date = (
+            self._current_benin_date() - timedelta(days=1)
+            if end is None
+            else _parse_date_input(end, argument="end")
+        )
+        start_date = (
+            _default_window_start(end_date, validated_years)
+            if start is None
+            else _parse_date_input(start, argument="start")
+        )
+        if start_date > end_date:
+            raise ValidationError(
+                f"start ({start_date.isoformat()}) must be <= end ({end_date.isoformat()}).",
+                argument="start",
+            )
+
+        series = self._get_v2_history(
+            start_date=start_date,
+            end_date=end_date,
+            source=validated_source,
+            include_penman_vars=False,
+            ttl_s=validated_ttl,
+        )
+        return _slice_weather_series(series, start_date=start_date, end_date=end_date)
+
+    def onset(
+        self,
+        *,
+        year: int | None = None,
+        source: WeatherSourceName = "open-meteo",
+    ) -> OnsetResult:
+        """Detect seasonal rainy-season onset for this locality (``FR-WE-30``..``36``).
+
+        Reuses already-loaded session history without extra provider calls
+        (``FR-WE-72``).
+
+        Args:
+            year: Optional target calendar year (defaults to the latest year
+                present in the session history).
+            source: Historical weather source (``"open-meteo"``, ``"chirps"``,
+                or ``"merged"``).
+
+        Returns:
+            Immutable :class:`OnsetResult` with algorithm, zone, regime,
+            climatological reliability, and provenance.
+        """
+        validated_source = self._validate_source(source)
+        target_year = (
+            None
+            if year is None
+            else _validate_int_range(year, minimum=1, maximum=9999, argument="year")
+        )
+        series = self._get_default_history(
+            source=validated_source, target_year=target_year
+        )
+        frame = series.to_dataframe()
+        return _compute_onset(
+            frame["precip_mm"],
+            self._location,
+            year=target_year,
+            provenance=series.input_provenance,
+            simulated=series.simulated,
+        )
+
+    def cessation(
+        self,
+        *,
+        year: int | None = None,
+        source: WeatherSourceName = "open-meteo",
+    ) -> CessationResult:
+        """Detect seasonal rainy-season cessation for this locality (``FR-WE-34``..``36``).
+
+        Reuses already-loaded session history without extra provider calls
+        (``FR-WE-72``).
+
+        Args:
+            year: Optional target calendar year (defaults to the latest year
+                present in the session history).
+            source: Historical weather source (``"open-meteo"``, ``"chirps"``,
+                or ``"merged"``).
+
+        Returns:
+            Immutable :class:`CessationResult` enforcing ``cessation >= onset``.
+        """
+        validated_source = self._validate_source(source)
+        target_year = (
+            None
+            if year is None
+            else _validate_int_range(year, minimum=1, maximum=9999, argument="year")
+        )
+        series = self._get_default_history(
+            source=validated_source, target_year=target_year
+        )
+        frame = series.to_dataframe()
+        return _compute_cessation(
+            frame["precip_mm"],
+            self._location,
+            year=target_year,
+            provenance=series.input_provenance,
+            simulated=series.simulated,
+        )
+
+    def growing_degree_days(
+        self,
+        crop: str,
+        *,
+        start: DateInput,
+        end: DateInput,
+        t_upper: float | None = None,
+        source: WeatherSourceName = "open-meteo",
+    ) -> GDDResult:
+        """Compute cumulative growing degree days (GDD) for a crop (``FR-WE-40``..``44``).
+
+        Reuses in-memory session history covering ``[start, end]`` whenever
+        available (``FR-WE-72``).
+
+        Args:
+            crop: Canonical English crop name from :data:`kadi.weather.CROP_PARAMS`.
+            start: Inclusive start date (for example sowing date).
+            end: Inclusive end date.
+            t_upper: Optional upper temperature threshold in degrees Celsius.
+            source: Historical weather source (``"open-meteo"``, ``"chirps"``,
+                or ``"merged"``).
+
+        Returns:
+            Immutable :class:`GDDResult` with accumulated degree-days, cycle
+            completion percentage, growth stage, and provenance.
+        """
+        validated_source = self._validate_source(source)
+        params = _resolve_crop_params(crop)
+        start_date = _parse_date_input(start, argument="start")
+        end_date = _parse_date_input(end, argument="end")
+        if start_date > end_date:
+            raise ValidationError(
+                f"start ({start_date.isoformat()}) must be <= end ({end_date.isoformat()}).",
+                argument="start",
+            )
+        _ = _validate_t_upper(
+            t_upper if t_upper is not None else params.t_upper_c,
+            t_base_c=params.t_base_c,
+        )
+
+        series = self._get_v2_history(
+            start_date=start_date,
+            end_date=end_date,
+            source=validated_source,
+            include_penman_vars=False,
+        )
+        frame = series.to_dataframe()
+        return _compute_gdd(
+            frame["temp_min_c"],
+            frame["temp_max_c"],
+            crop,
+            start=start_date,
+            end=end_date,
+            t_upper=t_upper,
+            provenance=series.input_provenance,
+            simulated=series.simulated,
+        )
+
+    def drought(
+        self,
+        *,
+        method: DroughtMethod = "spi",
+        window_months: int = 3,
+        min_mm: float = 1.0,
+        source: WeatherSourceName = "open-meteo",
+    ) -> DroughtResult:
+        """Compute a historical meteorological drought diagnostic (``FR-WE-60``..``65``).
+
+        Never invokes the forecast provider; reuses in-memory historical
+        series whenever available (``FR-WE-72``).
+
+        Args:
+            method: Diagnostic method: ``"spi"``, ``"markov"``, or ``"hurst"``.
+            window_months: SPI aggregation timescale in months (``1..24``).
+            min_mm: Wet-day precipitation threshold (``mm``) for ``"markov"``.
+            source: Historical weather source (``"open-meteo"``, ``"chirps"``,
+                or ``"merged"``).
+
+        Returns:
+            Immutable :class:`DroughtResult` with the requested component populated.
+
+        Raises:
+            ValidationError: If ``method``, ``window_months``, ``min_mm``, or
+                ``source`` is invalid.
+            DataError: If historical data is insufficient for the chosen metric.
+        """
+        validated_source = self._validate_source(source)
+        if not isinstance(method, str) or method not in _VALID_DROUGHT_METHODS:
+            accepted = ", ".join(_VALID_DROUGHT_METHODS)
+            raise ValidationError(
+                f"Unsupported drought method {method!r}. Accepted methods: {accepted}.",
+                argument="method",
+            )
+        win = _validate_int_range(
+            window_months,
+            minimum=_MIN_SPI_WINDOW_MONTHS,
+            maximum=_MAX_SPI_WINDOW_MONTHS,
+            argument="window_months",
+        )
+        threshold = _validate_positive_float(min_mm, argument="min_mm")
+
+        series = self._get_default_history(source=validated_source)
+        precip = series.to_dataframe()["precip_mm"]
+
+        if method == "spi":
+            spi_res = _compute_spi(
+                precip,
+                window_months=win,
+                provenance=series.input_provenance,
+                simulated=series.simulated,
+            )
+            return DroughtResult(
+                method="spi",
+                spi=spi_res,
+                markov=None,
+                hurst=None,
+                simulated=spi_res.simulated,
+                input_provenance=spi_res.input_provenance,
+            )
+        if method == "markov":
+            mk_res = markov_transitions(
+                precip,
+                min_mm=threshold,
+                provenance=series.input_provenance,
+                simulated=series.simulated,
+            )
+            return DroughtResult(
+                method="markov",
+                spi=None,
+                markov=mk_res,
+                hurst=None,
+                simulated=mk_res.simulated,
+                input_provenance=mk_res.input_provenance,
+            )
+        hurst_res = hurst_exponent(
+            precip,
+            provenance=series.input_provenance,
+            simulated=series.simulated,
+        )
+        return DroughtResult(
+            method="hurst",
+            spi=None,
+            markov=None,
+            hurst=hurst_res,
+            simulated=hurst_res.simulated,
+            input_provenance=hurst_res.input_provenance,
+        )
+
+    def rain_probability(
+        self,
+        days: int = 1,
+        *,
+        min_mm: float = 1.0,
+        forecast_weights: Mapping[int, float] | None = None,
+        source: WeatherSourceName = "open-meteo",
+    ) -> RainProbResult:
+        """Compute experimental ``J+1..J+days`` rain-risk scores (``DE-6-A``, ``FR-MA-39``).
+
+        Satisfies the :class:`kadi._types.RainForecast` protocol structurally
+        (``isinstance(weather, RainForecast) is True``) without importing
+        ``kadi.market``. Validates strictly its four exposed parameters and
+        always returns ``event_aligned=False``, ``experimental=True``, and
+        ``calibrated=False``.
+
+        Args:
+            days: Number of future horizons ``J+1..J+days`` (``1..7``).
+            min_mm: Positive daily precipitation threshold (``mm``) for Markov
+                wet-day states. Defaults to ``1.0``.
+            forecast_weights: Optional per-horizon weights in ``[0.0, 1.0]``
+                covering ``1..days``.
+            source: Historical weather source (``"open-meteo"``, ``"chirps"``,
+                or ``"merged"``) used to fit Markov transitions.
+
+        Returns:
+            Immutable :class:`RainProbResult` subclassing
+            :class:`kadi._types.RainProbabilityResult`.
+        """
+        n_days = _validate_int_range(
+            days,
+            minimum=_MIN_RAIN_PROB_DAYS,
+            maximum=_MAX_RAIN_PROB_DAYS,
+            argument="days",
+        )
+        threshold = _validate_positive_float(min_mm, argument="min_mm")
+        validated_weights = _validate_forecast_weights(forecast_weights, days=n_days)
+        validated_source = self._validate_source(source)
+
+        # Fetch J+0..J+days (n_days + 1 calendar days) so J+1..J+days are covered.
+        fc_series = self.forecast(days=n_days + 1)
+        hist_series = self._get_default_history(source=validated_source)
+
+        combined_prov = _deduplicate_provenance(
+            hist_series.input_provenance, fc_series.input_provenance
+        )
+        combined_sim = hist_series.simulated or fc_series.simulated
+        issued_at = (
+            fc_series.input_provenance[0].fetched_at_utc
+            if fc_series.input_provenance
+            else None
+        )
+        return _compute_rain_probability(
+            fc_series.to_dataframe(),
+            hist_series.to_dataframe()["precip_mm"],
+            days=n_days,
+            min_mm=threshold,
+            event_aligned=False,
+            forecast_weights=validated_weights,
+            issue_date=fc_series.start_date,
+            issued_at_utc=issued_at,
+            provenance=combined_prov,
+            simulated=combined_sim,
+        )
 
     def water_balance(
         self,
@@ -714,15 +956,9 @@ class Weather:
         Applies FAO-56 Chapter 8 (``RAW``, post-infiltration realized ``Ks``,
         ``ETa == Ks * ETc``, ``unmet_etc_mm``, ``deep_percolation_mm``,
         ``stress_index = 1 - Ks``, and exact daily mass closure; ``CR-0004`` /
-        ``DC-WE-06``). When ``prior_precip_mm is None``, automatically uses up
-        to 5 contiguous finite precipitation days preceding ``start`` if already
-        present in the cached session series to seed SCS-CN 5-day AMC (days with
-        fewer than 5 known preceding days default to neutral AMC II). By
-        default, ``initial_deficit_mm = 0.0`` assumes the root zone starts at
-        field capacity (``reserve_mm = taw_mm``, 100 % available water). Missing
-        daily precipitation or weather observations raise :class:`DataError`
-        identifying affected ISO dates before any reservoir update
-        (``FR-WE-58``).
+        ``DC-WE-06``). Missing daily precipitation or weather observations
+        raise :class:`DataError` identifying affected ISO dates before any
+        reservoir update (``FR-WE-58``).
 
         Args:
             crop: Canonical English crop name from :data:`kadi.weather.CROP_KC`.
@@ -737,8 +973,7 @@ class Weather:
                 Defaults to ``0.0`` (field capacity, ``reserve_mm = taw_mm``).
             stress_threshold: Stress index threshold in ``[0.0, 1.0]``.
             depletion_fraction: Optional override for the baseline FAO-56 Table
-                22 depletion fraction strictly within ``(0.0, 1.0)`` (before
-                daily Footnote 2 climatic adjustment).
+                22 depletion fraction strictly within ``(0.0, 1.0)``.
             prior_precip_mm: Optional sequence of up to 5 chronological daily
                 precipitation totals (``>= 0.0 mm``) immediately preceding
                 ``start`` for SCS-CN 5-day AMC seeding.
@@ -748,11 +983,6 @@ class Weather:
         Returns:
             WaterBalanceResult: Immutable water balance result with provenance
                 and deep-copy daily table access via ``.to_dataframe()``.
-
-        Raises:
-            ValidationError: If any argument is invalid.
-            DataError: If meteorological data is incomplete or missing.
-            SourceUnavailableError: If a required weather or soil provider fails.
         """
         validated_source = self._validate_source(source)
         _ = crop_coefficient(crop, stage)
@@ -797,13 +1027,11 @@ class Weather:
             if explicit_prior is None
             else explicit_prior
         )
-        import pandas as pd
-
         sliced = frame.loc[
             (frame.index >= pd.Timestamp(start_date))
             & (frame.index <= pd.Timestamp(end_date))
         ]
-        combined_prov = series.input_provenance + soil_prov
+        combined_prov = _deduplicate_provenance(series.input_provenance, soil_prov)
         combined_sim = series.simulated or any(p.simulated for p in soil_prov)
         return _compute_water_balance(
             sliced,
@@ -839,10 +1067,6 @@ class Weather:
 
         Fetches historical weather at most once across all requested crops
         (``FR-WE-72``) and calls :class:`SoilGridsProvider` only if ``soil is None``.
-        Inherits :meth:`water_balance` FAO-56 Chapter 8 equations, SCS-CN
-        antecedent rainfall seeding, atomic missing-data rejection
-        (``FR-WE-58``), and initial field-capacity default
-        (``initial_deficit_mm = 0.0``, ``reserve_mm = taw_mm``).
 
         Args:
             crops: Non-empty sequence of unique canonical English crop names.
@@ -910,7 +1134,7 @@ class Weather:
             source=validated_source,
             include_penman_vars=elevation_m is not None,
         )
-        combined_prov = series.input_provenance + soil_prov
+        combined_prov = _deduplicate_provenance(series.input_provenance, soil_prov)
         combined_sim = series.simulated or any(p.simulated for p in soil_prov)
         return _compute_water_balance_report(
             series.to_dataframe(),
@@ -929,20 +1153,86 @@ class Weather:
             simulated=combined_sim,
         )
 
-    def _setup(self) -> None:
-        """Initialise les classes composantes legacy restantes de la façade météo."""
-        self._init_component("phenology")
-        self._init_component("risk")
+    def locality_report(
+        self,
+        *,
+        crops: Sequence[str] = ("maize",),
+        sowing_date: DateInput | None = None,
+        reference_date: DateInput | None = None,
+        spi_window_months: int = 3,
+        forecast_days: int = 7,
+        source: WeatherSourceName = "open-meteo",
+    ) -> LocalityReport:
+        """Build an aggregated agroclimatic :class:`LocalityReport` (``UC-6``, ``FR-X-01``).
 
-    def _init_all_components(self) -> None:
-        """Ancien nom de ``_setup``. Déprécié depuis v1.2.0."""
-        warnings.warn(
-            "Weather._init_all_components est obsolète et sera supprimé dans "
-            "KadiPy v2.0. Utilisez Weather._setup à la place.",
-            category=DeprecationWarning,
-            stacklevel=2,
+        Reuses already-loaded session history (``FR-WE-72``). If the forecast
+        provider fails while historical data is available, ``rain_probability``
+        is set to ``None`` and explicitly recorded in
+        ``report.unavailable_indicators`` without silent fallback numbers
+        (``UC-E6-a``, ``CC-01``).
+
+        Args:
+            crops: Non-empty sequence of unique canonical English crop names.
+            sowing_date: Optional sowing date for GDD calculation (defaults to
+                detected ``onset_1`` when omitted).
+            reference_date: Optional evaluation date for GDD and target season
+                year (defaults to the end of the session history).
+            spi_window_months: SPI timescale in months (``1..24``, default ``3``).
+            forecast_days: Rain-probability horizon in days (``1..7``, default ``7``).
+            source: Historical weather source (``"open-meteo"``, ``"chirps"``,
+                or ``"merged"``).
+
+        Returns:
+            Immutable :class:`LocalityReport` exportable to CSV or JSON via
+            :func:`kadi.weather.export_locality_report`.
+        """
+        validated_source = self._validate_source(source)
+        validated_crops = _validate_crops(crops)
+        spi_win = _validate_int_range(
+            spi_window_months,
+            minimum=_MIN_SPI_WINDOW_MONTHS,
+            maximum=_MAX_SPI_WINDOW_MONTHS,
+            argument="spi_window_months",
         )
-        self._setup()
+        fc_days = _validate_int_range(
+            forecast_days,
+            minimum=_MIN_RAIN_PROB_DAYS,
+            maximum=_MAX_RAIN_PROB_DAYS,
+            argument="forecast_days",
+        )
+        parsed_sowing = (
+            None
+            if sowing_date is None
+            else _parse_date_input(sowing_date, argument="sowing_date")
+        )
+        parsed_ref = (
+            None
+            if reference_date is None
+            else _parse_date_input(reference_date, argument="reference_date")
+        )
 
+        hist_series = self._get_default_history(
+            source=validated_source,
+            target_year=None if parsed_ref is None else parsed_ref.year,
+        )
 
-# WeatherSession alias removed in Phase 4 T2 per ADR-0004.
+        unavailable: dict[str, str] = {}
+        fc_series: WeatherSeries | None
+        try:
+            fc_series = self.forecast(days=fc_days + 1)
+        except (SourceUnavailableError, DataError) as exc:
+            fc_series = None
+            unavailable["rain_probability"] = f"{type(exc).__name__}: {exc}"
+
+        return _build_locality_report(
+            self._location,
+            history=hist_series,
+            forecast=fc_series,
+            crops=validated_crops,
+            sowing_date=parsed_sowing,
+            reference_date=parsed_ref,
+            spi_window_months=spi_win,
+            forecast_days=fc_days,
+            unavailable_indicators=unavailable,
+            clock=self._clock,
+        )
