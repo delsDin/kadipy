@@ -1,5 +1,7 @@
 # Hydrologie (`kadi.weather.hydrology`)
 
+> **Avis d'archive historique (v1.2.2) :** `kadi.weather.hydrology.Hydrology` a été retirée dans KadiPy `v2.0.0` (Phase 4 T9, `ADR-0004`) et remplacée par `kadi.weather.water` (`et0_hargreaves`, `et0_penman_monteith`, `runoff`, `water_balance`, `water_balance_report`). Consulter [docs/migration.md](../../migration.md) (section 5).
+
 La classe `Hydrology` modélise le bilan hydrique du sol pour une parcelle
 agricole. Elle calcule l'évapotranspiration de référence (ET0), le
 ruissellement journalier (SCS-CN) et le bilan hydrique complet selon
@@ -338,4 +340,4 @@ print(f"ETc = ET0 x Kc = {et0:.2f} x {kc} = {et0 * kc:.2f} mm/jour")
 
 ---
 
-::: kadi.weather.hydrology.Hydrology
+*(Référence API archivée : `kadi.weather.hydrology.Hydrology` a été retirée dans KadiPy `v2.0.0`. Utiliser `kadi.weather.water`.)*

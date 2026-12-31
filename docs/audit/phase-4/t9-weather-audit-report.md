@@ -3,14 +3,14 @@
 | Champ | Valeur |
 |---|---|
 | Projet | KadiPy 2.0.0 (`delsDin/kadipy`) |
-| Phase / Lot | Phase 4 - Weather, lot T9 (PR 1 : audit `T9.0` à `T9.6` sans suppression physique) |
+| Phase / Lot | Phase 4 - Weather, lot T9 (PR 1 fusionnée `#373` à `da4b204` ; PR 2 retrait legacy et vérifications locales `T9.6`/`T9.7`) |
 | Branche cible | `refactor/v2.0.0` |
-| SHA audité (`refactor/v2.0.0`) | `1106f696790ec5a8196ceb2dd659d4af04361101` (PR #372 fusionnée le `2026-12-31T15:50:28Z`, tête revue `b6ed2317ad93a5718b3e2901187ad30624cf32ef`) |
-| Branche de travail PR 1 | `docs/phase4-t9-audit-and-legacy-inventory` |
+| SHA audité (`refactor/v2.0.0`) | PR 1 : `1106f696790ec5a8196ceb2dd659d4af04361101` (PR `#372`) ; PR 2 basée sur `da4b204afbb8181bde1b6186f23d90aeccd8a61a` (PR `#373` fusionnée le `2026-12-31T16:18:25Z`) |
+| Branches de travail | PR 1 : `docs/phase4-t9-audit-and-legacy-inventory` (`#373`, fusionnée) ; PR 2 : `refactor/phase4-t9-legacy-retirement` |
 | Date d'audit | `2026-12-31` |
-| Environnement d'audit | `.kadi_venv` (Python `3.14.4`, `uv.lock` `93` paquets) |
-| Arbitrages mainteneur appliqués | `1A + 1C-1` (3 PR séquentielles + 3 livrables consolidés), `2A` (retrait ciblé des 4 fichiers legacy en PR 2, composants Phase 5 protégés), `3B` (ajout `mutmut` + `interrogate` en PR 2 pour T9.7), `4A` (documentation et `CR-0002` en PR 2), `5A` (cible Clôture technique avec réserves + `quality_validated` en PR 3 si T9.7 vert) |
-| Statut registre `kadi.weather` | `not_started` (conservé intact dans cette PR 1 jusqu'à décision T9.9 en PR 3) |
+| Environnement d'audit | `.kadi_venv` (Python `3.14.4`, `uv.lock` `93` paquets en PR 1, `103` paquets en PR 2 après ajout de `interrogate==1.7.0` et `mutmut==3.10.0`) |
+| Arbitrages mainteneur appliqués | `1A + 1C-1` (3 PR séquentielles + 3 livrables consolidés), `2A` (retrait ciblé des 4 fichiers legacy en PR 2, composants Phase 5 protégés, tests `kadi._sources` déplacés dans `tests/test_sources/`), `3B` (ajout `mutmut` + `interrogate` en PR 2 pour T9.7), `4A` (documentation et `CR-0002` en PR 2), `5A` (cible Clôture technique avec réserves + `quality_validated` en PR 3 si T9.7 vert) |
+| Statut registre `kadi.weather` | `not_started` (conservé intact dans PR 1 et PR 2 jusqu'à la décision T9.9 en PR 3) |
 
 ## 1. Contrôle d'entrée et gel du périmètre (`T9.0`)
 
@@ -109,9 +109,11 @@ Vérifications exécutées sur `1106f69` (`tests/unit/weather/test_simulation.py
 
 **Écart documentaire relevé (`ANOM-T9-03`) :** les exemples de `kadi/weather/README.md` et des pages `docs/{en,fr}/weather/` décrivent encore les anciennes classes v1.2.2 (`WeatherLoader`, `historical()`, `gdd()`, `rain_prob()`), contrairement aux docstrings exécutables v2 (`29` doctests passés). Correction planifiée en PR 2 (`4A`).
 
-## 7. Synthèse qualité logicielle baseline sur `1106f69` (`T9.7` avant PR 2)
+## 7. Synthèse qualité logicielle (`T9.7`)
 
-Toutes les vérifications ci-dessous ont été exécutées directement par l'auditeur sur le SHA `1106f696790ec5a8196ceb2dd659d4af04361101` dans `.kadi_venv` (Python `3.14.4`). Les résultats CI finaux et les mesures `mutmut` / `interrogate` (`3B`) seront exécutés et archivés en PR 2 après retrait physique des 4 fichiers legacy.
+### 7.1 Baseline PR 1 sur `1106f69` (avant retrait legacy en PR 2)
+
+Toutes les vérifications ci-dessous ont été exécutées directement par l'auditeur sur le SHA `1106f696790ec5a8196ceb2dd659d4af04361101` dans `.kadi_venv` (Python `3.14.4`) avant le retrait physique des 4 fichiers legacy.
 
 | Contrôle exécuté sur `1106f69` | Résultat observé par l'auditeur | Statut |
 |---|---|---|
@@ -131,14 +133,38 @@ Toutes les vérifications ci-dessous ont été exécutées directement par l'aud
 | Résolution à sec `mutmut` + `interrogate` (`3B`) | `mutmut==3.10.0` et `interrogate==1.7.0` résolus sans conflit pour Python `3.12` et `3.14` (`24` paquets) | Pré-vérifié (intégration et exécution PR 2) |
 | CI GitHub Actions (`Python 3.12`/`3.13`/`3.14`, `tests-no-geo`, `tests-xls`, `quality-gate`, `Gitleaks`, `CodeQL`) | Dernière exécution verte sur PR #371 (`6a83044`, `18/18` checks verts) et PR #372 (`b6ed231`, `15/15` exécutés `success` + `3` ciblés `skipped`) ; validation finale T9.7 attendue sur le SHA candidat de PR 2 | En attente PR 2 |
 
+### 7.2 Vérification finale locale T9.7 sur PR 2 (`refactor/phase4-t9-legacy-retirement`, après retrait legacy)
+
+Toutes les vérifications ci-dessous ont été exécutées localement dans `.kadi_venv` (Python `3.14.4`, `uv.lock` `103` paquets) après suppression physique de `kadi/weather/{data,phenology,hydrology,risk}.py`, retrait du bloc `__getattr__` legacy dans `kadi/weather/__init__.py`, migration des tests v2 et déplacement des 51 tests `kadi._sources.{soilgrids,chirps}` dans `tests/test_sources/`, verrouillage des 4 chemins dans `retired_paths` et correction de `ANOM-T9-01`, `ANOM-T9-03` et `ANOM-T9-05` :
+
+| Contrôle exécuté sur PR 2 | Résultat observé par l'auditeur | Statut |
+|---|---|---|
+| `uv lock --check` | `Resolved 103 packages in 20ms` (`interrogate==1.7.0`, `mutmut==3.10.0` verrouillés) | Vert local |
+| `ruff check` et `ruff format --check` (`12` modules v2 `kadi/weather/`, `scripts/ci_detect_quality_scope.py`, `tests/test_ci_quality_scope.py`, `5` dossiers `tests/*/weather/`, plus cibles `quality.yml` `kadi.core`/`kadi.io`/`kadi.processing`) | `All checks passed!` ; `50 files already formatted` + `16 files already formatted` | Vert local |
+| `ruff check --select C901 <= 10` (`12` modules v2 `kadi/weather/`) | `All checks passed!` (`0` fonction `> 10`) | Vert local |
+| `mypy` (`kadi/weather` + `scripts/ci_detect_quality_scope.py`, cibles `quality.yml` et `mypy kadi`) | `Success: no issues found in 13 source files` ; `16 source files` ; `50 source files` | Vert local |
+| `lint-imports` | `Analyzed 48 files, 120 dependencies. Contracts: 5 kept, 0 broken.` | Vert local |
+| `interrogate -v kadi/weather/` (`3B`, seuil `100 %`) | **`TOTAL: 87/87 (100.0 %) PASSED (minimum: 100.0%)`** (`12/12` fichiers à `100 %`) | Vert local |
+| `mutmut run` (`3B`, seuil `>= 70 %` sur les 4 modules de formules scientifiques) | **`water.py` : `1 824/2 191` tués (`83,25 %`, `367` survivants)** ; **`season.py` : `782/949` tués (`82,40 %`, `167` survivants)** ; **`drought.py` : `1 256/1 549` tués (`81,08 %`, `293` survivants)** ; **`growth.py` : `284/372` tués (`76,34 %`, `88` survivants)** ; **total : `4 146/5 061` tués (`81,92 %`, `0` timeout, `0` sans test)** | Vert local (`4/4 >= 70 %`) |
+| Doctests (`pytest --doctest-modules kadi/weather/ -q`) | `29 passed in 4.83s` | Vert local |
+| Tests v2 `kadi.weather` par catégorie | `unit` : `326 passed` (`7.12 s`) ; `property` : `21 passed` (`6.20 s`) ; `security` : `14 passed` (`5.95 s`, inclut vérification `ModuleNotFoundError` / `find_spec is None` sur les 4 modules retirés) ; `performance` : `4 passed` (`1.20 s`) ; `integration` : `18 passed` (`3.05 s`) ; total **`383 passed`** | Vert local |
+| Tests connecteurs protégés (`tests/test_sources/`) et détecteur CI (`tests/test_ci_quality_scope.py`) | `tests/test_sources/` : **`51 passed in 0.79s`** ; `tests/test_ci_quality_scope.py` : **`21 passed in 8.15s`** | Vert local |
+| Suite complète hors ligne (`coverage run --branch -m pytest tests/ -q`) | **`1 439 passed, 1 skipped` (`xlrd`), `6 deselected` (`integration`)** en `64.75 s` | Vert local |
+| Suite `offline-integration` (`tests/integration/io_processing/` + `tests/integration/processing/`, `-m "not network"`) | **`24 passed in 8.62s`** | Vert local |
+| Couverture combinée lignes + branches (`12` modules v2 `kadi/weather/`) | **`99 %`** (`3 191` stmts, `26` miss, `1 100` branches, `28` partielles ; `__init__.py` **`100 %`**, `_benin_boundary.py` `100 %`, `location.py` `100 %`, `drought.py` `99 %`, `growth.py` `99 %`, `report.py` `99 %`, `series.py` `99 %`, `session.py` `99 %`, `water.py` `99 %`, `providers.py` `98 %`, `season.py` `98 %`, `simulation.py` `97 %`) | Vert (`>= 90 %`) |
+| Couverture combinée globale `kadi/` | **`93 %`** (`9 712` stmts, `601` miss, `3 482` branches, `260` partielles) | Vert (`>= 85 %`) |
+| Environnement vierge temporaire **sans** `--extra geo` (commande exacte CI `tests-no-geo`) | **`Base install OK: 0 geo packages installed.` ; `378 passed, 10 skipped in 20.23s`** (`0` échec) | Vert local |
+| Packaging wheel (`uv build --wheel`) | `kadipy-2.0.0.dev0-py3-none-any.whl` contient exactement les `12` fichiers v2 `kadi/weather/*.py` et `0` fichier legacy (`data.py`, `phenology.py`, `hydrology.py`, `risk.py` absents) | Vert local |
+| CI GitHub Actions sur le SHA candidat de PR 2 | À vérifier sur PR 2 (`Python 3.12`/`3.13`/`3.14`, `tests-no-geo`, `tests-xls`, `offline-integration`, `quality-gate`, `Gitleaks`, `CodeQL`) avant décision finale T9.9 en PR 3 | En attente CI PR 2 |
+
 ## 8. Registre des anomalies détectées (`10-plan-t9-qualite-audit-cloture.md` §11)
 
 Aucun défaut bloquant **P1** ou **P2** n'a été détecté dans `kadi.weather` sur le SHA `1106f69`. Cinq anomalies **P3** (mineures, documentaires ou hors `kadi.weather`) sont enregistrées :
 
 | ID | Sévérité | Fichier / symbole / exigence | SHA observé | Description reproductible et preuve | Impact | Correction proposée et échéance | Décision / responsable |
 |---|---|---|---|---|---|---|---|
-| `ANOM-T9-01` | `P3` | `docs/changes/CR-0002-dc-we-02-agroclimatic-zoning-transitional.md`, `docs/changes/README.md` (`DC-WE-02`) | `1106f69` | La fiche `CR-0002` et sa ligne dans `docs/changes/README.md` affichent encore `Approved (season T5 en attente)` alors que `Location` (T2 PR #355 `34a5960`) et `season` (T5 PR #362 `f5aa204`) sont implémentés et marqués `implemented` ailleurs. | Incohérence documentaire mineure | Passer `CR-0002` au statut `Implemented` dans les 2 fichiers en PR 2 (`4A`) | Approuvé (`4A`), PR 2 |
-| `ANOM-T9-02` | `P3` | `kadi/market/__init__.py::Market.climate_risk` (`L692`, hors `kadi.weather`) | `1106f69` | La condition `if severity in ("moderate", "severe"):` teste les anciens libellés v1.2.2 alors que `Weather.drought(method="spi")` v2 (`CR-0005`) retourne les 7 classes McKee (`"moderately_dry"`, `"severely_dry"`, `"extremely_dry"`). | Le message textuel `recommendation` de `Market.climate_risk` n'ajoute pas le suffixe sécheresse sur les libellés v2 (`drought_severity` reste néanmoins exact) | Différé à la Phase 5 lors de la migration de `kadi.market` pour ne pas étendre T9 à `kadi.market` | Ratifié (`1A`), Phase 5 |
-| `ANOM-T9-03` | `P3` | `kadi/weather/README.md`, `docs/migration.md`, `docs/{en,fr}/weather/*.md` (`ADR-0004`, `ADR-0006`) | `1106f69` | `kadi/weather/README.md` et `docs/{en,fr}/weather/` documentent encore l'API v1.2.2 (`WeatherLoader`, `Phenology`, `Hydrology`, `Risk`) avec `8` directives `::: kadi.weather.{data,phenology,hydrology,risk}.*` ; `docs/migration.md` n'a pas encore de section `kadi.weather`. Par ailleurs, `mkdocs build --strict` échoue en amont sur l'archive Phase 3 `docs/fr/kidas/cleaner.md` (hors Phase 4). | Rupture `mkdocstrings` sur les pages `weather` après retrait des 4 fichiers legacy ; absence du guide de migration météo | En PR 2 (`4A`) : ajouter la section `kadi.weather` à `docs/migration.md`, réécrire `kadi/weather/README.md` en anglais v2, retirer les `8` directives `mkdocstrings` legacy de `docs/{en,fr}/weather/` avec bandeaux d'archive v1.2.2 (sans refonte du site vitrine) | Approuvé (`4A`), PR 2 |
+| `ANOM-T9-01` | `P3` | `docs/changes/CR-0002-dc-we-02-agroclimatic-zoning-transitional.md`, `docs/changes/README.md` (`DC-WE-02`) | `1106f69` | La fiche `CR-0002` et sa ligne dans `docs/changes/README.md` affichent encore `Approved (season T5 en attente)` alors que `Location` (T2 PR #355 `34a5960`) et `season` (T5 PR #362 `f5aa204`) sont implémentés et marqués `implemented` ailleurs. | Incohérence documentaire mineure | Passer `CR-0002` au statut `Implemented` dans les 2 fichiers en PR 2 (`4A`) | **Résolu en PR 2 (`4A`)** |
+| `ANOM-T9-02` | `P3` | `kadi/market/__init__.py::Market.climate_risk` (`L692`, hors `kadi.weather`) | `1106f69` | La condition `if severity in ("moderate", "severe"):` teste les anciens libellés v1.2.2 alors que `Weather.drought(method="spi")` v2 (`CR-0005`) retourne les 7 classes McKee (`"moderately_dry"`, `"severely_dry"`, `"extremely_dry"`). | Le message textuel `recommendation` de `Market.climate_risk` n'ajoute pas le suffixe sécheresse sur les libellés v2 (`drought_severity` reste néanmoins exact) | Différé à la Phase 5 lors de la migration de `kadi.market` pour ne pas étendre T9 à `kadi.market` | Ratifié (`1A`), différé Phase 5 |
+| `ANOM-T9-03` | `P3` | `kadi/weather/README.md`, `docs/migration.md`, `docs/{en,fr}/weather/*.md` (`ADR-0004`, `ADR-0006`) | `1106f69` | `kadi/weather/README.md` et `docs/{en,fr}/weather/` documentent encore l'API v1.2.2 (`WeatherLoader`, `Phenology`, `Hydrology`, `Risk`) avec `8` directives `::: kadi.weather.{data,phenology,hydrology,risk}.*` ; `docs/migration.md` n'a pas encore de section `kadi.weather`. Par ailleurs, `mkdocs build --strict` échoue en amont sur l'archive Phase 3 `docs/fr/kidas/cleaner.md` (hors Phase 4). | Rupture `mkdocstrings` sur les pages `weather` après retrait des 4 fichiers legacy ; absence du guide de migration météo | En PR 2 (`4A`) : ajouter la section `kadi.weather` à `docs/migration.md`, réécrire `kadi/weather/README.md` en anglais v2, retirer les `8` directives `mkdocstrings` legacy de `docs/{en,fr}/weather/` avec bandeaux d'archive v1.2.2 (sans refonte du site vitrine) | **Résolu côté `kadi.weather` en PR 2 (`4A`)** (refonte MkDocs globale hors Phase 4) |
 | `ANOM-T9-04` | `P3` | `scripts/setup_offline_data.py` (`L53-54`) | `1106f69` | Le script hors CI importe `from kadi.config import CONFIG` (symbole déplacé dans `kadi._legacy.config` en Phase 2) et `kadi._sources.chirps` (protégé jusqu'en Phase 5). | Script utilitaire v1.2.2 cassé ; aucun impact sur le package `kadi/` ni sur la CI bloquante | Consigné dans l'inventaire ; traitement différé au retrait coordonné de `kadi._sources` et `kadi._legacy` en Phase 5 | Mainteneur (Phase 5) |
-| `ANOM-T9-05` | `P3` | `pyproject.toml`, `uv.lock` (`00-phase-4-kadi-weather-plan.md` §5 T9) | `1106f69` | `mutmut` et `interrogate` ne sont pas encore déclarés dans `[dependency-groups].dev` ni installés dans `.kadi_venv` (`interrogate` est configuré dans `[tool.interrogate]`). | Contrôles `mutmut >= 70 %` et `interrogate 100 %` non exécutés sur `1106f69` (docstrings `87/87` déjà vérifiées par Ruff `D` + AST) | En PR 2 (`3B`) : ajouter `mutmut>=3.10` et `interrogate>=1.7` aux dépendances de développement (`pyproject.toml` + `uv.lock`) et exécuter `interrogate` (`100 %`) + `mutmut` (`>= 70 %`) sur `water`, `drought`, `season` et `growth` | Approuvé (`3B`), PR 2 |
+| `ANOM-T9-05` | `P3` | `pyproject.toml`, `uv.lock` (`00-phase-4-kadi-weather-plan.md` §5 T9) | `1106f69` | `mutmut` et `interrogate` ne sont pas encore déclarés dans `[dependency-groups].dev` ni installés dans `.kadi_venv` (`interrogate` est configuré dans `[tool.interrogate]`). | Contrôles `mutmut >= 70 %` et `interrogate 100 %` non exécutés sur `1106f69` (docstrings `87/87` déjà vérifiées par Ruff `D` + AST) | En PR 2 (`3B`) : ajouter `mutmut>=3.10` et `interrogate>=1.7` aux dépendances de développement (`pyproject.toml` + `uv.lock`) et exécuter `interrogate` (`100 %`) + `mutmut` (`>= 70 %`) sur `water`, `drought`, `season` et `growth` | **Résolu en PR 2 (`3B`)** (`interrogate` `100 %`, `mutmut` `76,34 %` à `83,25 %`) |

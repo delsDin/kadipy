@@ -73,6 +73,8 @@ dev = [
     "mypy>=2.4",
     "types-requests>=2.32",
     "import-linter>=2.0",
+    "interrogate>=1.7",
+    "mutmut>=3.10",
     "pre-commit>=4.0",
     "pytest>=7.0",
     "pytest-cov>=4.0",
@@ -111,6 +113,8 @@ dev = [
     "mypy>=2.4",
     "types-requests>=2.32",
     "import-linter>=2.0",
+    "interrogate>=1.7",
+    "mutmut>=3.10",
     "pre-commit>=4.0",
 ]
 
@@ -269,10 +273,6 @@ module = [
     "kadi._utils.*",
     "kadi.market",
     "kadi.market.*",
-    "kadi.weather.data",
-    "kadi.weather.hydrology",
-    "kadi.weather.phenology",
-    "kadi.weather.risk",
 ]
 ignore_errors = true
 
@@ -361,3 +361,21 @@ ignore-private = true
 ignore-semiprivate = true
 fail-under = 100
 exclude = ["tests", "docs", "tools", "benchmarks", "scripts", "examples"]
+
+[tool.mutmut]
+source_paths = ["kadi/"]
+only_mutate = [
+    "kadi/weather/growth.py",
+    "kadi/weather/season.py",
+    "kadi/weather/water.py",
+    "kadi/weather/drought.py",
+]
+pytest_add_cli_args_test_selection = [
+    "tests/unit/weather/test_growth.py",
+    "tests/unit/weather/test_season.py",
+    "tests/unit/weather/test_water.py",
+    "tests/unit/weather/test_drought.py",
+    "tests/integration/weather/test_uc2_phenology_oracles.py",
+    "tests/integration/weather/test_uc3_water_oracles.py",
+    "tests/integration/weather/test_uc2_drought_oracles.py",
+]

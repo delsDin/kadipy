@@ -42,3 +42,4 @@ _tmp_*
 .coverage.*
 coverage.xml
 htmlcov/
+mutants/

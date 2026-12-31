@@ -1,6 +1,6 @@
 # CR-0002 (`DC-WE-02`) - Introduire le régime agroclimatique `transitional` pour la zone `centre`
 
-- **Statut :** Approved *(normatif appliqué dans `EXIGENCE.md`, `USE-CASE.md` et `traceability-matrix.csv` ; implémentation code prévue en T2 et T5)*
+- **Statut :** Implemented *(normatif appliqué dans `EXIGENCE.md`, `USE-CASE.md` et `traceability-matrix.csv` via PR #354 `e201b04` ; `Location` implémentée en T2 PR #355 `34a5960` ; `season` implémentée en T5 PR #362 `f5aa204`, `17/17` contrôles CI bloquants verts sur `18aca98` ; suivi agronome/climatologue externe maintenu `pending`)*
 - **Date de création :** 2026-12-27
 - **Auteur :** Mainteneur (`@delsDin`) avec assistance agent de développement
 - **Décideur :** Mainteneur (`@delsDin`)
@@ -75,9 +75,9 @@
 - [x] `git diff --check`
 - [x] `uv lock --check` (aucune dépendance modifiée)
 - [x] `uv run --locked lint-imports`
-- [ ] `uv run --locked ruff check <cibles>` et `ruff format --check <cibles>` (vérifiés localement en T2 pour `location.py` ; T5 `season.py` en attente)
-- [ ] `uv run --locked mypy <cibles>` (vérifié localement en T2 pour `location.py` ; T5 `season.py` en attente)
-- [ ] `uv run --locked python -m pytest <tests_concernés>` (`OR-WE-02` vérifié localement en T2 ; `OR-WE-04` T5 en attente)
+- [x] `uv run --locked ruff check <cibles>` et `ruff format --check <cibles>` (vérifiés en CI pour `location.py` PR #355 `34a5960` et `season.py` PR #362 `f5aa204`)
+- [x] `uv run --locked mypy <cibles>` (vérifiés en CI strict pour `location.py` PR #355 `34a5960` et `season.py` PR #362 `f5aa204`)
+- [x] `uv run --locked python -m pytest <tests_concernés>` (`OR-WE-02` vérifié en CI T2 PR #355 `34a5960` ; `OR-WE-04` vérifié en CI T5 PR #362 `f5aa204`)
 - [x] Mise à jour des documents normatifs (`EXIGENCE.md`, `USE-CASE.md`) et de la matrice de traçabilité (`traceability-matrix.csv`)
 
 ## 7. Décision du mainteneur
@@ -85,4 +85,4 @@
 - **Décision :** Approuvé
 - **Date :** 2026-12-27
 - **Conditions ou commentaires :** Orientation `DE-2A-2` validée en T1 puis approuvée formellement le `2026-12-27` pour application normative avant démarrage du code T2. La validation externe agronome / climatologue reste explicitement en attente et suivie avant T5 et T7.
-- **PR / Commit d'implémentation :** Application normative sur branche `docs/phase4-t2-gates-dc-we-01-02` (implémentation code prévue en PR T2 `feat/phase4-t2-location-config` pour `Location`, puis en PR T5 pour `season`).
+- **PR / Commit d'implémentation :** Application normative PR #354 (`e201b04`), `Location` implémentée en T2 PR #355 (`34a5960`, tête `442d65b`), `season` implémentée en T5 PR #362 (`f5aa204`, tête `18aca98`).

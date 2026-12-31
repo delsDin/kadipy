@@ -521,3 +521,118 @@ def test_weather_history_and_onset_raise_data_error_when_target_year_missing() -
     weather.history(start="2025-01-01", end="2025-01-10")
     with pytest.raises(DataError):
         weather.drought(method="spi", window_months=3)
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-WE-71")
+@pytest.mark.requirement("FR-WE-72")
+@pytest.mark.requirement("FR-WE-53")
+def test_explicit_soil_does_not_overwrite_cached_detected_soil() -> None:
+    """Explicit soil override never replaces cached SoilGrids detection or adds calls."""
+
+    class _StaticSoilProvider:
+        source_name = "soilgrids"
+
+        def __init__(self, soil_class: str) -> None:
+            self._soil_class = soil_class
+            self.calls = 0
+
+        def fetch_soil_class(
+            self,
+            location: Location,
+            *,
+            ttl_s: float = 31_536_000.0,
+        ) -> tuple[str, ProvenanceEntry]:
+            self.calls += 1
+            return (
+                self._soil_class,
+                ProvenanceEntry("soilgrids", False, datetime(2026, 1, 10, tzinfo=UTC)),
+            )
+
+    history_provider = _CountingProvider()
+    soil_provider = _StaticSoilProvider("ferrallitic")
+    weather = Weather(
+        lat=9.0,
+        lon=2.0,
+        history_provider=history_provider,
+        soil_provider=soil_provider,  # type: ignore[arg-type]
+    )
+
+    detected = weather.water_balance(
+        crop="maize",
+        start="2026-01-01",
+        end="2026-01-05",
+    )
+    assert detected.soil.soil_class == "ferrallitic"
+    assert soil_provider.calls == 1
+    assert len(history_provider.history_calls) == 1
+
+    explicit = weather.water_balance(
+        crop="maize",
+        soil="sandy",
+        start="2026-01-01",
+        end="2026-01-05",
+    )
+    assert explicit.soil.soil_class == "sandy"
+    assert not explicit.to_dataframe().equals(detected.to_dataframe())
+    assert soil_provider.calls == 1
+    assert len(history_provider.history_calls) == 1
+
+    detected_again = weather.water_balance(
+        crop="maize",
+        start="2026-01-01",
+        end="2026-01-05",
+    )
+    assert detected_again == detected
+    assert soil_provider.calls == 1
+    assert len(history_provider.history_calls) == 1
+
+
+@pytest.mark.unit
+@pytest.mark.requirement("FR-WE-71")
+@pytest.mark.requirement("FR-WE-72")
+@pytest.mark.requirement("FR-WE-12")
+def test_weather_open_meteo_history_never_invokes_chirps_and_reuses_30y_session() -> (
+    None
+):
+    """Open-Meteo history avoids CHIRPS, computes exact GDD/onset, and reuses 30y cache."""
+    from unittest.mock import patch
+
+    provider = _CountingProvider()
+
+    def _clock() -> datetime:
+        return datetime(2026, 12, 31, tzinfo=UTC)
+
+    with patch("kadi.weather.providers.ChirpsProvider.fetch_history") as mock_chirps:
+        weather = Weather(
+            lat=9.337,
+            lon=2.630,
+            name="Parakou",
+            history_provider=provider,
+            forecast_provider=provider,
+            clock=_clock,
+        )
+        hist = weather.history(
+            start="1996-01-01", end="2025-12-31", source="open-meteo"
+        )
+        assert len(hist.to_dataframe()) > 10_000
+        onset_res = weather.onset(year=2025)
+        cess_res = weather.cessation(year=2025)
+        gdd_res = weather.growing_degree_days(
+            crop="maize", start="2025-05-01", end="2025-05-30"
+        )
+        drought_res = weather.drought(method="spi", window_months=3)
+        fc_res = weather.forecast(days=7)
+
+    mock_chirps.assert_not_called()
+    assert isinstance(onset_res, OnsetResult)
+    assert isinstance(cess_res, CessationResult)
+    assert isinstance(gdd_res, GDDResult)
+    assert gdd_res.gdd_accumulated == pytest.approx(510.0)
+    assert isinstance(drought_res, DroughtResult)
+    assert drought_res.spi is not None
+    assert isinstance(fc_res, WeatherSeries)
+    assert len(fc_res.to_dataframe()) == 7
+    assert len(provider.history_calls) == 1
+    assert len(provider.forecast_calls) == 1
+    assert provider.forecast_calls[0][0] == 7

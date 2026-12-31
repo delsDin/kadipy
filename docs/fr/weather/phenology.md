@@ -1,5 +1,7 @@
 # Phénologie (`kadi.weather.phenology`)
 
+> **Avis d'archive historique (v1.2.2) :** `kadi.weather.phenology.Phenology` a été retirée dans KadiPy `v2.0.0` (Phase 4 T9, `ADR-0004`) et remplacée par les fonctions pures de `kadi.weather.season` (`onset`, `cessation`) et `kadi.weather.growth` (`growing_degree_days`, `CROP_PARAMS`). Consulter [docs/migration.md](../../migration.md) (section 5).
+
 La classe `Phenology` gère l'analyse phénologique pour une localisation.
 Elle détecte le début (`onset`) et la fin (`cessation`) de la saison agricole,
 et calcule les degrés-jours de croissance (GDD) pour les principales cultures
@@ -239,4 +241,4 @@ print(f"Avancement : {gdd['pct_cycle']} % - {gdd['phenology_stage']}")
 
 ---
 
-::: kadi.weather.phenology.Phenology
+*(Référence API archivée : `kadi.weather.phenology.Phenology` a été retirée dans KadiPy `v2.0.0`. Utiliser `kadi.weather.season` et `kadi.weather.growth`.)*
