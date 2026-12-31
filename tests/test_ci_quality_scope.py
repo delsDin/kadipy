@@ -348,10 +348,12 @@ def test_run_mypy_for_files_checks_scope_script() -> None:
     assert rc == 0
 
 
-def test_incremental_strict_weather_submodules_are_detected_for_mypy_and_ruff() -> None:
-    """Migrated strict submodules inside not_started kadi.weather trigger blocking mypy and ruff."""
+def test_quality_validated_weather_package_enforces_mypy_ruff_and_retired_paths() -> (
+    None
+):
+    """Promoted quality_validated kadi.weather triggers package-wide mypy/ruff and blocks retired files."""
     reg = load_registry(DEFAULT_REGISTRY_PATH)
-    assert reg.modules["kadi.weather"].status == "not_started"
+    assert reg.modules["kadi.weather"].status == "quality_validated"
 
     changes = [
         FileChange(status="A", path="kadi/weather/series.py"),
@@ -362,12 +364,9 @@ def test_incremental_strict_weather_submodules_are_detected_for_mypy_and_ruff() 
     assert result.detected_modules == ("kadi.weather",)
     assert result.run_mypy is True
     assert result.run_ruff is True
-    assert "kadi/weather/series.py" in result.mypy_targets
-    assert "kadi/weather/providers.py" in result.mypy_targets
-    assert "kadi.weather.series" in result.mypy_modules
-    assert "kadi.weather.providers" in result.mypy_modules
-    assert "kadi/weather/series.py" in result.ruff_targets
-    assert "kadi/weather/providers.py" in result.ruff_targets
+    assert "kadi/weather" in result.mypy_targets
+    assert "kadi.weather" in result.mypy_modules
+    assert "kadi/weather" in result.ruff_targets
 
     # Retired legacy weather files are blocked from modification or reintroduction,
     # while deleting them routes to v2 weather replacement tests.
@@ -386,19 +385,51 @@ def test_incremental_strict_weather_submodules_are_detected_for_mypy_and_ruff() 
         assert "tests/unit/weather" in deleted_result.test_targets
         assert retired_weather not in deleted_result.mypy_targets
 
-    # Config changes (such as pyproject.toml) also include strict weather submodules.
+    # Config changes (such as pyproject.toml) include quality_validated kadi/weather.
     cfg_result = compute_scope([FileChange(status="M", path="pyproject.toml")], reg)
-    assert "kadi/weather/series.py" in cfg_result.mypy_targets
-    assert "kadi/weather/providers.py" in cfg_result.mypy_targets
-    assert "kadi/weather/location.py" in cfg_result.mypy_targets
-    assert "kadi/weather/__init__.py" in cfg_result.mypy_targets
+    assert "kadi/weather" in cfg_result.mypy_targets
+    assert "kadi/weather" in cfg_result.ruff_targets
 
-    # Shared kadi.core consumer changes also trigger strict weather submodules.
+    # Shared kadi.core consumer changes also trigger kadi/weather without retired paths.
     core_result = compute_scope([FileChange(status="M", path="kadi/errors.py")], reg)
     assert "kadi.weather" in core_result.impacted_modules
-    assert "kadi/weather/series.py" in core_result.mypy_targets
-    assert "kadi/weather/providers.py" in core_result.mypy_targets
+    assert "kadi/weather" in core_result.mypy_targets
     assert "kadi/weather/data.py" not in core_result.mypy_targets
+
+
+def test_incremental_strict_submodules_inside_not_started_package(
+    tmp_path: Path,
+) -> None:
+    """Explicit strict submodules inside a not_started package trigger targeted mypy and ruff."""
+    reg = load_registry(DEFAULT_REGISTRY_PATH)
+    assert reg.modules["kadi.market"].status == "not_started"
+
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text(
+        '[[tool.mypy.overrides]]\nmodule = ["kadi.market.pricing"]\nstrict = true\n',
+        encoding="utf-8",
+    )
+
+    result = compute_scope(
+        [FileChange(status="M", path="kadi/market/pricing.py")],
+        reg,
+        pyproject_path=pyproject,
+    )
+    assert result.detected_modules == ("kadi.market",)
+    assert result.run_mypy is True
+    assert result.run_ruff is True
+    assert result.mypy_targets == ("kadi/market/pricing.py",)
+    assert result.mypy_modules == ("kadi.market.pricing",)
+    assert result.ruff_targets == ("kadi/market/pricing.py",)
+
+    # Unmigrated sibling inside the same not_started package stays non-blocking.
+    sibling = compute_scope(
+        [FileChange(status="M", path="kadi/market/logistics.py")],
+        reg,
+        pyproject_path=pyproject,
+    )
+    assert sibling.run_mypy is False
+    assert sibling.run_ruff is False
 
 
 def test_run_mypy_for_files_checks_strict_weather_submodules() -> None:
