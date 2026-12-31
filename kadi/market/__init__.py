@@ -15,7 +15,7 @@ from typing import Any
 import warnings
 from .pricing import Pricing
 from .forecasting import Forecasting
-from .logistics import Logistics
+from .logistics import Logistics, _select_matching_kwargs
 from .decision_support import Advisor
 
 # Nouveaux clients API réels (remplacement du stub data_ingestion)
@@ -625,12 +625,15 @@ class Market:
         try:
             rain_probability = getattr(self.weather, "rain_probability", None)
             if callable(rain_probability):
-                try:
-                    prob_pluie = rain_probability(days=ahead, min_mm=1.0)
-                except TypeError:
-                    prob_pluie = rain_probability(
-                        days_ahead=ahead, min_rainfall_mm=1.0
-                    )
+                rain_kwargs = _select_matching_kwargs(
+                    rain_probability,
+                    (
+                        {"days": ahead, "min_mm": 1.0},
+                        {"days": ahead},
+                        {"days_ahead": ahead, "min_rainfall_mm": 1.0},
+                    ),
+                )
+                prob_pluie = rain_probability(**rain_kwargs)
             else:
                 prob_pluie = self.weather.rain_prob(days=ahead, min_mm=1.0)
             if hasattr(prob_pluie, "tomorrow"):
@@ -645,10 +648,14 @@ class Market:
         try:
             drought_method = getattr(self.weather, "drought", None)
             if callable(drought_method):
-                try:
-                    drought = drought_method(method="spi", window_months=3)
-                except TypeError:
-                    drought = drought_method(method="spi", window=3)
+                drought_kwargs = _select_matching_kwargs(
+                    drought_method,
+                    (
+                        {"method": "spi", "window_months": 3},
+                        {"method": "spi", "window": 3},
+                    ),
+                )
+                drought = drought_method(**drought_kwargs)
             else:
                 drought = self.weather.drought_index(
                     method="spi", window_months=3

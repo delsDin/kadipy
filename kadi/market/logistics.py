@@ -10,6 +10,7 @@ Si aucune session weather n'est fourni, le module fonctionne exactement
 comme avant (comportement V1 inchangé).
 """
 
+import inspect
 import os
 import json
 import time
@@ -75,6 +76,28 @@ def _respect_nominatim_rate_limit():
     _derniere_requete_nominatim = time.time()
 
 
+def _select_matching_kwargs(
+    fn: Callable[..., object],
+    candidates: Tuple[dict, ...],
+) -> dict:
+    """Return the first candidate keyword-argument mapping accepted by ``fn``.
+
+    Inspects ``fn``'s signature before invocation so an internal ``TypeError``
+    raised inside ``fn`` is never misclassified as a signature mismatch.
+    """
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return candidates[0]
+    for kwargs in candidates:
+        try:
+            sig.bind(**kwargs)
+        except TypeError:
+            continue
+        return kwargs
+    return candidates[0]
+
+
 def _rain_prob(weather) -> float:
     """
     Interroge le module météo pour obtenir la probabilité de pluie demain.
@@ -97,10 +120,11 @@ def _rain_prob(weather) -> float:
         days_ahead = _LOGISTICS_CONFIG.get("days_ahead_weather", 1)
         rain_probability = getattr(weather, "rain_probability", None)
         if callable(rain_probability):
-            try:
-                resultat = rain_probability(days=days_ahead)
-            except TypeError:
-                resultat = rain_probability(days_ahead=days_ahead)
+            kwargs = _select_matching_kwargs(
+                rain_probability,
+                ({"days": days_ahead}, {"days_ahead": days_ahead}),
+            )
+            resultat = rain_probability(**kwargs)
         else:
             resultat = weather.rain_prob(days=days_ahead)
 

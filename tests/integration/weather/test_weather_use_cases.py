@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from datetime import UTC, date, datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import numpy as np
 import pandas as pd
@@ -84,7 +85,8 @@ class _FrozenOpenMeteoTransport:
         timeout_s: float = 30.0,
         allow_redirects: bool = False,
     ) -> HttpResponse:
-        if "archive-api.open-meteo.com" in url:
+        parsed = urlsplit(url)
+        if parsed.scheme == "https" and parsed.hostname == "archive-api.open-meteo.com":
             self.archive_calls += 1
             if self._fail_archive or self._archive_bytes is None:
                 raise SourceUnavailableError("Archive unavailable", source="open-meteo")

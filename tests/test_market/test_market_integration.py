@@ -794,3 +794,63 @@ class TestWeatherMarketIntegration:
         weather.drought.assert_called_once_with(method="spi", window_months=3)
         assert resultat["prob_pluie_j1"] == 0.9
         assert resultat["drought_severity"] == "severely_dry"
+
+    def test_climate_risk_type_error_interne_ne_reessaie_pas_et_signature_legacy_ok(self):
+        """Vérifie le dispatch par signature sans masquage ni double appel sur TypeError interne."""
+        from kadi._types import RainProbabilityResult
+
+        rain_calls = []
+        drought_calls = []
+
+        class _BrokenV2Weather:
+            def rain_probability(self, days: int = 1, *, min_mm: float = 1.0):
+                rain_calls.append((days, min_mm))
+                raise TypeError("internal rain bug")
+
+            def drought(self, *, method: str = "spi", window_months: int = 3):
+                drought_calls.append((method, window_months))
+                raise TypeError("internal drought bug")
+
+        marche_err = Market(
+            lat=9.337, lon=2.627, location="Parakou", weather=_BrokenV2Weather()
+        )
+        res_err = marche_err.climate_risk(ahead=2)
+        assert rain_calls == [(2, 1.0)]
+        assert drought_calls == [("spi", 3)]
+        assert res_err["prob_pluie_j1"] == 0.0
+        assert res_err["drought_severity"] == "unknown"
+
+        legacy_rain_calls = []
+        legacy_drought_calls = []
+
+        class _ExplicitLegacyWeather:
+            def rain_probability(
+                self, days_ahead: int = 1, min_rainfall_mm: float = 1.0
+            ):
+                legacy_rain_calls.append((days_ahead, min_rainfall_mm))
+                return {"tomorrow": 0.45}
+
+            def drought(self, method: str = "spi", window: int = 3):
+                legacy_drought_calls.append((method, window))
+                return {"drought_severity": "moderate"}
+
+        marche_legacy = Market(
+            lat=9.337, lon=2.627, location="Parakou", weather=_ExplicitLegacyWeather()
+        )
+        res_legacy = marche_legacy.climate_risk(ahead=3)
+        assert legacy_rain_calls == [(3, 1.0)]
+        assert legacy_drought_calls == [("spi", 3)]
+        assert res_legacy["prob_pluie_j1"] == 0.45
+        assert res_legacy["drought_severity"] == "moderate"
+
+        class _MinimalRainForecast:
+            def rain_probability(self, days: int = 1) -> RainProbabilityResult:
+                return RainProbabilityResult(
+                    tomorrow=0.35, days=days, simulated=False, input_provenance=()
+                )
+
+        marche_rf = Market(
+            lat=9.337, lon=2.627, location="Parakou", weather=_MinimalRainForecast()
+        )
+        res_rf = marche_rf.climate_risk(ahead=2)
+        assert res_rf["prob_pluie_j1"] == 0.35
