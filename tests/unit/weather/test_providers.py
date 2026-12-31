@@ -56,8 +56,8 @@ class _DummyTransport:
 @pytest.mark.unit
 @pytest.mark.requirement("CC-07")
 @pytest.mark.requirement("CC-11")
-def test_weather_package_exports_exact_t7_public_api() -> None:
-    """kadi.weather exposes the exact approved T2+T3+T4+T5+T6+T7 public English symbols."""
+def test_weather_package_exports_exact_t8_public_api() -> None:
+    """kadi.weather exposes the exact approved T2-T8 public English symbols (excluding simulation)."""
     expected = [
         "CHIRPS_DEFAULT_AVAILABILITY_LAG_DAYS",
         "CHIRPS_V3_DAILY_RNL_URL",
@@ -80,6 +80,7 @@ def test_weather_package_exports_exact_t7_public_api() -> None:
         "ForecastProvider",
         "GDDResult",
         "HurstResult",
+        "LocalityReport",
         "Location",
         "MarkovResult",
         "OnsetResult",
@@ -104,9 +105,11 @@ def test_weather_package_exports_exact_t7_public_api() -> None:
         "drought_severity",
         "et0_hargreaves",
         "et0_penman_monteith",
+        "export_locality_report",
         "fetch_merged_history",
         "growing_degree_days",
         "hurst_exponent",
+        "locality_report",
         "markov_transitions",
         "merge_precipitation_series",
         "onset",
@@ -119,7 +122,11 @@ def test_weather_package_exports_exact_t7_public_api() -> None:
         "water_balance_report",
     ]
     assert kadi.weather.__all__ == expected
-    assert len(kadi.weather.__all__) == 58
+    assert len(kadi.weather.__all__) == 61
+    assert "simulated_weather" not in kadi.weather.__all__
+    assert "SyntheticWeatherProvider" not in kadi.weather.__all__
+    assert not hasattr(kadi.weather, "simulated_weather")
+    assert not hasattr(kadi.weather, "SyntheticWeatherProvider")
     for name in expected:
         assert hasattr(kadi.weather, name)
     assert CHIRPS_DEFAULT_AVAILABILITY_LAG_DAYS == 21

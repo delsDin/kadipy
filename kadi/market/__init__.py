@@ -15,7 +15,7 @@ from typing import Any
 import warnings
 from .pricing import Pricing
 from .forecasting import Forecasting
-from .logistics import Logistics
+from .logistics import Logistics, _select_matching_kwargs
 from .decision_support import Advisor
 
 # Nouveaux clients API réels (remplacement du stub data_ingestion)
@@ -623,14 +623,23 @@ class Market:
 
         # Récupération de la probabilité de pluie sur l'horizon demandé
         try:
-            rain_prob = getattr(self.weather, "rain_prob", None)
-            if callable(rain_prob):
-                prob_pluie = rain_prob(days=ahead, min_mm=1.0)
-            else:
-                prob_pluie = self.weather.rain_probability(
-                    days_ahead=ahead, min_rainfall_mm=1.0
+            rain_probability = getattr(self.weather, "rain_probability", None)
+            if callable(rain_probability):
+                rain_kwargs = _select_matching_kwargs(
+                    rain_probability,
+                    (
+                        {"days": ahead, "min_mm": 1.0},
+                        {"days": ahead},
+                        {"days_ahead": ahead, "min_rainfall_mm": 1.0},
+                    ),
                 )
-            prob_j1 = float(prob_pluie.get("tomorrow", 0.0))
+                prob_pluie = rain_probability(**rain_kwargs)
+            else:
+                prob_pluie = self.weather.rain_prob(days=ahead, min_mm=1.0)
+            if hasattr(prob_pluie, "tomorrow"):
+                prob_j1 = float(prob_pluie.tomorrow)
+            else:
+                prob_j1 = float(prob_pluie.get("tomorrow", 0.0))
         except Exception:
             prob_pluie = {"message": "Données de prévision indisponibles."}
             prob_j1 = 0.0
@@ -639,12 +648,25 @@ class Market:
         try:
             drought_method = getattr(self.weather, "drought", None)
             if callable(drought_method):
-                drought = drought_method(method="spi", window=3)
+                drought_kwargs = _select_matching_kwargs(
+                    drought_method,
+                    (
+                        {"method": "spi", "window_months": 3},
+                        {"method": "spi", "window": 3},
+                    ),
+                )
+                drought = drought_method(**drought_kwargs)
             else:
                 drought = self.weather.drought_index(
                     method="spi", window_months=3
                 )
-            severity = drought.get("drought_severity", "unknown")
+            spi_res = getattr(drought, "spi", None)
+            if spi_res is not None and hasattr(spi_res, "severity"):
+                severity = str(spi_res.severity)
+            elif isinstance(drought, dict):
+                severity = drought.get("drought_severity", "unknown")
+            else:
+                severity = "unknown"
         except Exception:
             drought = {}
             severity = "unknown"
