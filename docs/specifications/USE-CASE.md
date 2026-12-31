@@ -106,7 +106,7 @@
 **Scénarios alternatifs**
 - **A1 - Régime bimodal ou transitionnel** : `onset` retourne les dates de saison 1 et saison 2 (`onset_2=None` autorisé) et l'algorithme `walter_anyadike` (`CR-0002` / `DC-WE-02`).
 - **A2 — Série sans déclencheur** : `onset` retourne `None` pour la saison concernée, sans date hors fenêtre (FR-WE-32).
-- **A3 — Mode simulation** : `Weather(..., simulated=True)` produit une série déterministe ; chaque résultat porte `simulated=True` (FR-WE-73, CC-05). Voir UC-8.
+- **A3 - Mode simulation isolé (`CR-0006` / `DC-WE-04`)** : `kadi.weather.simulation.simulated_weather(lat, lon, name, seed=...)` produit une instance `Weather` hors réseau et hors cache persistant alimentée par une série synthétique déterministe (le constructeur de production `Weather(...)` n'expose aucun paramètre `simulated`) ; chaque résultat porte `simulated=True` et la provenance `kadi-synthetic-weather` (`FR-WE-73`, `CC-05`). Voir UC-8.
 - **A4 — Historique réutilisé** : les appels 2 à 5 réutilisent l'historique déjà chargé pour la session (FR-WE-72).
 
 **Cas d'erreur**
@@ -284,16 +284,16 @@
 | Exigences couvertes | FR-WE-73, FR-MA-05, FR-MA-63, CC-05, CC-06, FR-X-06, FR-WE-74, FR-MA-64 |
 
 **Scénario principal**
-1. Le formateur crée `Market(lat, lon, location, simulated=True)` et `Weather(lat, lon, name, simulated=True)`.
-2. Il exécute les méthodes de prix, de saison et de décision.
-3. Le système retourne des résultats déterministes : deux exécutions identiques donnent les mêmes valeurs.
-4. Chaque résultat porte `simulated=True`. La documentation rappelle que ces valeurs ne servent pas à une décision réelle.
+1. Le formateur crée `kadi.weather.simulation.simulated_weather(lat, lon, name, seed=...)` côté météo (point d'entrée isolé hors de `kadi.weather.__all__`, sans paramètre `simulated` sur le constructeur de production `Weather(...)`, `CR-0006` / `DC-WE-04`, `QU-4-B`) et `Market(lat, lon, location, simulated=True)` côté marché (Phase 5).
+2. Il exécute les méthodes de prix, de saison et de décision (zéro appel réseau et zéro lecture/écriture sur le cache persistant côté météo).
+3. Le système retourne des résultats déterministes : deux exécutions identiques avec la même graine entière `seed` donnent les mêmes valeurs bit à bit.
+4. Chaque résultat et export porte `simulated=True` ainsi que la provenance `kadi-synthetic-weather` côté météo. La documentation rappelle explicitement que ces valeurs synthétiques servent uniquement à la formation et à la démonstration et ne doivent jamais fonder une décision réelle.
 
 **Scénarios alternatifs**
-- **A1 — Mélange réel et simulé** : une partie des entrées est réelle, l'autre simulée ; le résultat porte `simulated=True` (CC-05).
+- **A1 - Mélange réel et simulé** : une partie des entrées est réelle, l'autre simulée ; le résultat combiné porte `simulated=True` (`CC-05`).
 
 **Cas d'erreur**
-- **UC-E8-a — Simulation non demandée** : sans `simulated=True`, l'appel en échec lève `SourceUnavailableError` ; le mode simulation n'est jamais activé implicitement (CC-01).
+- **UC-E8-a - Simulation non demandée (`CR-0006` / `DC-WE-04`)** : avec le constructeur de production `Weather(...)` (ou sans `simulated=True` côté marché), un appel en échec lève `SourceUnavailableError` ; le mode simulation n'est jamais activé implicitement (`CC-01`).
 
 ---
 
