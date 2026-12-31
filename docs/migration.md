@@ -2,7 +2,7 @@
 
 This guide documents breaking changes and step-by-step migration patterns from KadiPy `v1.2.2` to KadiPy `v2.0.0` (see `ADR-0004` and `ADR-0006`).
 
-> **Scope note:** KadiPy `v2.0.0` is being delivered incrementally across refactor phases. This document currently covers core infrastructure (Phase 2), the completed `kadi.io` module (Phase 3, lots T2 through T6), the functional `kadi.processing` submodules (`clean`, `validate`, `normalize`, `pipeline`; Phase 3, lots T7 through T10; built-in crop/market reference tables remain gated by `G4` / `DE-3`), the complete removal of legacy `kadi.kidas` (Phase 3, lot T11), and the completed `kadi.weather` module (Phase 4, lots T0 through T9, including the retirement of legacy `kadi/weather/{data,phenology,hydrology,risk}.py`). The section for `kadi.market` will be added in Phase 5.
+> **Scope note:** KadiPy `v2.0.0` is being delivered incrementally across refactor phases. This document currently covers core infrastructure (Phase 2), the completed `kadi.io` module (Phase 3, lots T2 through T6), the functional `kadi.processing` submodules (`clean`, `validate`, `normalize`, `pipeline`; Phase 3, lots T7 through T10; built-in crop/market reference tables remain gated by `G4` / `DE-3`), the complete removal of legacy `kadi.kidas` (Phase 3, lot T11), and the `kadi.weather` v2.0.0 implementation (Phase 4, lots T0 through T8) together with the retirement of legacy `kadi/weather/{data,phenology,hydrology,risk}.py` (final T9 closure and `quality_validated` registry promotion remain pending the T9.9 closure audit). The section for `kadi.market` will be added in Phase 5.
 
 ## 1. Core Principles of KadiPy 2.0.0
 

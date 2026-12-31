@@ -4,7 +4,7 @@ The `kadi.weather` package provides agroclimatic data access, validated daily we
 
 ## Architecture
 
-All public APIs are English-only (`ADR-0006`), strictly typed (`mypy --strict`), immutable (`@dataclass(frozen=True, slots=True)`), and perform zero network, filesystem, or cache I/O on import (`CC-07`) or facade construction (`FR-WE-70`).
+All public APIs are English-only (`ADR-0006`), strictly typed (`mypy --strict`), and perform zero network, filesystem, or cache I/O on import (`CC-07`) or `Weather` facade construction (`FR-WE-70`). All 16 public value and result records are immutable dataclasses (`@dataclass(frozen=True, slots=True)`) returning defensive copies via `.to_dataframe()` for tabular payloads, whereas the `Weather` facade itself is stateful and lazily initializes and caches its providers, HTTP client, `CacheStore`, and in-memory session state on demand.
 
 ```text
 kadi/weather/
