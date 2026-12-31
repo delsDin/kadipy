@@ -9,10 +9,10 @@
 | Lot | T8 |
 | Intitulé | Façade `Weather`, fiche de localité, simulation isolée et cas d'utilisation |
 | Branche cible | `refactor/v2.0.0` |
-| Branches de travail | `docs/phase4-t8-cr-0006-dc-we-04-simulation` (porte normative préalable) puis `feat/phase4-t8-facade-simulation` (code et tests après fusion) |
+| Branches de travail | `docs/phase4-t8-cr-0006-dc-we-04-simulation` (PR #370 `4b7a2e0`, fusionnée), `feat/phase4-t8-facade-simulation` (PR #371 `055b7b1`, tête revue `6a83044`, fusionnée), `docs/phase4-t8-closure-sync` (clôture) |
 | Lots précédents | T0 à T7 fusionnés et clôturés dans `refactor/v2.0.0` (PR #369 `267e2a5`) |
-| Dépendance préalable | `CR-0006` (`DC-WE-04`) approuvée et appliquée le `2026-12-31` ; fusion de la PR normative requise avant démarrage du code T8 |
-| Statut actuel | Porte normative `CR-0006` (`DC-WE-04`) approuvée et appliquée ; implémentation code T8 en attente de fusion de la PR normative |
+| Dépendance préalable | `CR-0006` (`DC-WE-04`) approuvée, appliquée et fusionnée via PR #370 (`4b7a2e081f9c850a39c659d47cf03097d2c0d8a4`) avant démarrage de `feat/phase4-t8-facade-simulation` |
+| Statut actuel | Clôturé (`2026-12-31`) : PR normative #370 (`4b7a2e0`) et PR code/tests #371 (`055b7b1`, tête revue `6a83044`, `17/17` contrôles CI bloquants verts + job réseau non bloquant terminé avec succès, `18/18` checks verts) fusionnées dans `refactor/v2.0.0` ; synchronisation de clôture sur `docs/phase4-t8-closure-sync` |
 | Périmètre | Façade publique `kadi.weather.session` (`Weather`), fiche de localité `kadi.weather.report` (`LocalityReport`, `locality_report`, `export_locality_report`, `UC-6` / `QU-1-A`), simulation isolée `kadi.weather.simulation` (`simulated_weather`, `SyntheticWeatherProvider` hors `__all__`, `UC-8` / `QU-4-B`), adaptation minimale des ponts legacy `kadi.market` (`4A`), et cas d'utilisation `UC-2`, `UC-3`, `UC-5` (`RainForecast`), `UC-6` et `UC-8` |
 
 ## 2. Objectif
@@ -44,7 +44,7 @@ Aucun développement de code T8 (`feat/phase4-t8-facade-simulation`) ne doit com
 - [x] Décision appliquée dans les documents normatifs (`EXIGENCE.md` `SHA-256 ff0564f9...`, `USE-CASE.md` `SHA-256 91754e21...`, `weather-contracts.md`, `decision-register.md`, `t1-decisions-and-contracts-review.md`, `00-phase-4-kadi-weather-plan.md`, `09-plan-t8-weather-facade-simulation-use-cases.md`).
 - [x] Exigences et matrices de traçabilité mises à jour (`traceability-matrix.csv`, `weather-requirements-tests-matrix.csv` avec `t0_status` préservé intact).
 - [x] Traçabilité entre `DC-WE-04`, `CR-0006` et T8 vérifiée (`docs/changes/README.md`).
-- [ ] PR normative `docs/phase4-t8-cr-0006-dc-we-04-simulation` fusionnée dans `refactor/v2.0.0` avant création de `feat/phase4-t8-facade-simulation`.
+- [x] PR normative `docs/phase4-t8-cr-0006-dc-we-04-simulation` fusionnée dans `refactor/v2.0.0` avant création de `feat/phase4-t8-facade-simulation` (PR #370 `4b7a2e081f9c850a39c659d47cf03097d2c0d8a4`).
 
 **Règle :** une décision discutée ou proposée ne constitue pas une décision approuvée. La fusion de la PR normative `CR-0006` dans `refactor/v2.0.0` reste le verrou d'entrée strict avant tout code T8 (`1A`).
 
@@ -137,7 +137,7 @@ Objectif : établir les conditions permettant de commencer le code T8.
 - [x] Identifier les exigences impactées (`FR-WE-70`..`74`, `FR-X-01`, `FR-X-05`, `FR-X-06`, `FR-MA-39`, `CC-01`, `CC-05`, `CC-06`, `CC-07`, `CC-14`).
 - [x] Identifier les fichiers et modules concernés (`session.py`, `report.py`, `simulation.py`, `__init__.py`, `pyproject.toml`, ponts legacy `market`).
 - [x] Synchroniser la matrice de traçabilité et le présent plan T8.
-- [ ] Fusionner la PR normative `docs/phase4-t8-cr-0006-dc-we-04-simulation` dans `refactor/v2.0.0`.
+- [x] Fusionner la PR normative `docs/phase4-t8-cr-0006-dc-we-04-simulation` dans `refactor/v2.0.0` (PR #370 `4b7a2e0`).
 
 Livrable : `CR-0006` (`DC-WE-04`) approuvée, appliquée et fusionnée.
 
@@ -149,10 +149,10 @@ Objectif : vérifier l'alignement exact des signatures, délégations, validatio
 
 Travaux :
 
-- [ ] Vérifier toutes les signatures et types de retour de `Weather` (`weather-contracts.md` §2.2), `LocalityReport` / `locality_report` / `export_locality_report` (§11.1) et `simulated_weather` / `SyntheticWeatherProvider` (§13).
-- [ ] Définir la politique de cache session en mémoire (`FR-WE-72`) pour l'historique `(source, start, end, include_penman_vars)` et le sol détecté, avec isolation stricte contre toute mutation par l'appelant.
-- [ ] Vérifier les règles d'importation (`import-linter`), l'absence de dépendance circulaire avec `kadi.market` et le passage en `mypy --strict` de `kadi.weather.{session,report,simulation}`.
-- [ ] Valider le contrat exact des ponts transitoires `kadi/market/logistics.py::_rain_prob` et `kadi/market/__init__.py::assess_climate_risk` (`4A`).
+- [x] Vérifier toutes les signatures et types de retour de `Weather` (`weather-contracts.md` §2.2), `LocalityReport` / `locality_report` / `export_locality_report` (§11.1) et `simulated_weather` / `SyntheticWeatherProvider` (§13).
+- [x] Définir la politique de cache session en mémoire (`FR-WE-72`) pour l'historique `(source, start, end, include_penman_vars)` et le sol détecté, avec isolation stricte contre toute mutation par l'appelant.
+- [x] Vérifier les règles d'importation (`import-linter`), l'absence de dépendance circulaire avec `kadi.market` et le passage en `mypy --strict` de `kadi.weather.{session,report,simulation}`.
+- [x] Valider le contrat exact des ponts transitoires `kadi/market/logistics.py::_rain_prob` et `kadi/market/__init__.py::assess_climate_risk` (`4A`, durcis par `_select_matching_kwargs` dans `6a83044`).
 
 Critères de sortie :
 
@@ -165,17 +165,17 @@ Objectif : finaliser la façade v2 pure sans aucun import legacy (`5A`) ni shim 
 
 Travaux :
 
-- [ ] Implémenter et connecter l'ensemble des méthodes approuvées : `location`, `forecast`, `history`, `onset`, `cessation`, `growing_degree_days`, `drought`, `rain_probability`, `water_balance`, `water_balance_report`, `locality_report`.
-- [ ] Supprimer 100 % des imports legacy dans `kadi/weather/session.py`.
-- [ ] Appliquer la validation stricte des paramètres et préserver les exceptions `kadi.errors` sans repli silencieux.
-- [ ] Garantir l'invariant `event_aligned=False` sur `Weather.rain_probability(...)` et la conformité structurelle `isinstance(weather, RainForecast)`.
-- [ ] Garantir l'absence d'I/O et d'appels réseau à l'import et à l'initialisation (`CC-07`, `FR-WE-70`) ainsi que la réutilisation de l'historique par session (`FR-WE-72`).
-- [ ] Adapter de façon minimale les ponts legacy `kadi/market/logistics.py::_rain_prob` et `kadi/market/__init__.py::assess_climate_risk` (`4A`).
-- [ ] Activer `mypy --strict` sur `kadi.weather.session`, `kadi.weather.report` et `kadi.weather.simulation` dans `pyproject.toml`.
+- [x] Implémenter et connecter l'ensemble des méthodes approuvées : `location`, `forecast`, `history`, `onset`, `cessation`, `growing_degree_days`, `drought`, `rain_probability`, `water_balance`, `water_balance_report`, `locality_report`.
+- [x] Supprimer 100 % des imports legacy dans `kadi/weather/session.py`.
+- [x] Appliquer la validation stricte des paramètres et préserver les exceptions `kadi.errors` sans repli silencieux.
+- [x] Garantir l'invariant `event_aligned=False` sur `Weather.rain_probability(...)` et la conformité structurelle `isinstance(weather, RainForecast)`.
+- [x] Garantir l'absence d'I/O et d'appels réseau à l'import et à l'initialisation (`CC-07`, `FR-WE-70`) ainsi que la réutilisation de l'historique par session (`FR-WE-72`).
+- [x] Adapter de façon minimale les ponts legacy `kadi/market/logistics.py::_rain_prob` et `kadi/market/__init__.py::assess_climate_risk` (`4A`, durcis par inspection de signature `_select_matching_kwargs` dans `6a83044`).
+- [x] Activer `mypy --strict` sur `kadi.weather.session`, `kadi.weather.report` et `kadi.weather.simulation` dans `pyproject.toml`.
 
 Tests :
 
-- tests unitaires des méthodes, délégations, caches session, validations et erreurs ;
+- tests unitaires des méthodes, délégations, caches session, validations et erreurs (`tests/unit/weather/test_weather_facade.py`) ;
 - tests de conformité `RainForecast` avec faux consommateur Market (sans importer `kadi.market`) ;
 - tests de sécurité (zéro I/O à l'import et au constructeur, zéro import legacy dans `session.py`, zéro `geo`) ;
 - tests d'API publique (`61` symboles triés dans `kadi.weather.__all__`) et doctests.
@@ -188,12 +188,12 @@ Objectif : implémenter la simulation isolée conformément à `CR-0006` (`DC-WE
 
 Travaux :
 
-- [ ] Implémenter `SyntheticWeatherProvider` (satisfaisant `WeatherProvider`, `ForecastProvider`, `SoilProvider`) et `simulated_weather(lat, lon, name=None, *, seed=None, clock=None) -> Weather`.
-- [ ] Garantir zéro appel `HttpClient`, zéro `CacheStore`, `default_rng` local sans mutation globale, reproductibilité bit à bit à `seed` entier et exposition de `provider.seed` lorsque `seed is None`.
-- [ ] Garantir le respect des bornes physiques `FR-WE-22`, de la saisonnalité par zone (`south`/`centre`/`north`) et des variables Penman optionnelles.
-- [ ] Propager `ProvenanceEntry(source="kadi-synthetic-weather", simulated=True, fetched_at_utc=...)` et `simulated=True` sur toutes les méthodes et exports, y compris en cas de mélange réel + simulé (`CC-05`).
-- [ ] Vérifier l'absence de `simulated_weather` et `SyntheticWeatherProvider` dans `kadi.weather.__all__` et l'absence de paramètre `simulated` sur `Weather(...)`.
-- [ ] Documenter les limites d'utilisation des données synthétiques dans les docstrings en anglais (`ADR-0006`).
+- [x] Implémenter `SyntheticWeatherProvider` (satisfaisant `WeatherProvider`, `ForecastProvider`, `SoilProvider`) et `simulated_weather(lat, lon, name=None, *, seed=None, clock=None) -> Weather`.
+- [x] Garantir zéro appel `HttpClient`, zéro `CacheStore`, `default_rng` local sans mutation globale, reproductibilité bit à bit à `seed` entier et exposition de `provider.seed` lorsque `seed is None`.
+- [x] Garantir le respect des bornes physiques `FR-WE-22`, de la saisonnalité par zone (`south`/`centre`/`north`) et des variables Penman optionnelles.
+- [x] Propager `ProvenanceEntry(source="kadi-synthetic-weather", simulated=True, fetched_at_utc=...)` et `simulated=True` sur toutes les méthodes et exports, y compris en cas de mélange réel + simulé (`CC-05`).
+- [x] Vérifier l'absence de `simulated_weather` et `SyntheticWeatherProvider` dans `kadi.weather.__all__` et l'absence de paramètre `simulated` sur `Weather(...)`.
+- [x] Documenter les limites d'utilisation des données synthétiques dans les docstrings en anglais (`ADR-0006`).
 
 Tests :
 
@@ -209,9 +209,9 @@ Objectif : vérifier le scénario `UC-2` de bout en bout via `Weather` sur le je
 
 Travaux :
 
-- [ ] Vérifier le scénario nominal (`Weather` -> `Location` ADM0 + zone/régime -> `onset` -> `cessation` -> `growing_degree_days("maize", ...)` -> `drought(method="spi", window_months=3)` -> objets nommés immuables `FR-WE-74`).
-- [ ] Vérifier les scénarios alternatifs (`A1` bimodal/transitionnel, `A2` série sèche retournant `None`, `A3` simulation isolée `simulated_weather`, `A4` réutilisation en mémoire de l'historique `FR-WE-72` avec compteur fournisseur `== 1`).
-- [ ] Vérifier les cas d'erreur (`UC-E2-a` hors Bénin `ValidationError`, `UC-E2-b` fournisseur indisponible `SourceUnavailableError`, `UC-E2-c` historique SPI insuffisant `DataError`, `UC-E2-d` culture inconnue `ValidationError`, `UC-E2-e` températures manquantes `DataError`).
+- [x] Vérifier le scénario nominal (`Weather` -> `Location` ADM0 + zone/régime -> `onset` -> `cessation` -> `growing_degree_days("maize", ...)` -> `drought(method="spi", window_months=3)` -> objets nommés immuables `FR-WE-74`).
+- [x] Vérifier les scénarios alternatifs (`A1` bimodal/transitionnel, `A2` série sèche retournant `None`, `A3` simulation isolée `simulated_weather`, `A4` réutilisation en mémoire de l'historique `FR-WE-72` avec compteur fournisseur `== 1`).
+- [x] Vérifier les cas d'erreur (`UC-E2-a` hors Bénin `ValidationError`, `UC-E2-b` fournisseur indisponible `SourceUnavailableError`, `UC-E2-c` historique SPI insuffisant `DataError`, `UC-E2-d` culture inconnue `ValidationError`, `UC-E2-e` températures manquantes `DataError`).
 
 Critère de sortie : `UC-2` est couvert de bout en bout par des tests d'intégration hors ligne exécutables et déterministes.
 
@@ -221,9 +221,9 @@ Objectif : vérifier le scénario `UC-3` de bout en bout via `Weather` sur les j
 
 Travaux :
 
-- [ ] Vérifier le scénario nominal (`w.water_balance(crop="maize", soil="loamy")`, FAO-56 Ch. 8 `RAW`/`Ks`/`ETa`/`unmet_etc`/`DP`, conservation massique exacte).
-- [ ] Vérifier les scénarios alternatifs (`A1` Penman-Monteith, `A2` `w.water_balance_report(...)` multi-cultures `FR-X-02`, `A3` `SoilParameters` explicite sans appel SoilGrids, `A4` `depletion_fraction` explicite, réutilisation de l'historique `FR-WE-72`).
-- [ ] Vérifier les cas d'erreur (`UC-E3-a` sol inconnu, `UC-E3-b` culture inconnue, `UC-E3-c` humidité hors `[0 ; 100] %`, `UC-E3-d` données manquantes ou `NaN` -> `DataError` atomique avec dates ISO).
+- [x] Vérifier le scénario nominal (`w.water_balance(crop="maize", soil="loamy")`, FAO-56 Ch. 8 `RAW`/`Ks`/`ETa`/`unmet_etc`/`DP`, conservation massique exacte).
+- [x] Vérifier les scénarios alternatifs (`A1` Penman-Monteith, `A2` `w.water_balance_report(...)` multi-cultures `FR-X-02`, `A3` `SoilParameters` explicite sans appel SoilGrids, `A4` `depletion_fraction` explicite, réutilisation de l'historique `FR-WE-72`).
+- [x] Vérifier les cas d'erreur (`UC-E3-a` sol inconnu, `UC-E3-b` culture inconnue, `UC-E3-c` humidité hors `[0 ; 100] %`, `UC-E3-d` données manquantes ou `NaN` -> `DataError` atomique avec dates ISO).
 
 Critère de sortie : `UC-3` est couvert de bout en bout par des tests d'intégration hors ligne exécutables et déterministes.
 
@@ -233,11 +233,11 @@ Objectif : livrer la fiche de localité (`QU-1-A`) et vérifier `UC-6` de bout e
 
 Travaux :
 
-- [ ] Implémenter `LocalityReport`, `locality_report` et `export_locality_report` dans `kadi/weather/report.py`, et connecter `Weather.locality_report(...)`.
-- [ ] Exporter ces `3` symboles dans `kadi.weather.__all__` (`58 -> 61` symboles triés, arbitrage `3A`).
-- [ ] Implémenter l'export CSV et JSON uniquement via `kadi.io.write` (`QU-1-A`, rejet des formats non supportés par `ValidationError`), incluant `simulated` et `input_provenance` (`FR-X-05`, `CC-05`, `CC-06`), ainsi que `to_dict()` et `to_dataframe()` avec copies défensives.
-- [ ] Implémenter la sémantique de dégradation partielle explicite (`UC-E6-a` prévision indisponible, `UC-E6-b` historique insuffisant pour SPI -> indicateur `None` + cause enregistrée dans `unavailable_indicators`, zéro valeur de repli `CC-01`).
-- [ ] Vérifier la reproductibilité (`A2`, `CC-14`, `FR-X-06` : sorties JSON et CSV identiques à horloge contrôlée ou hors horodatage `generated_at_utc`) et les erreurs d'export (`UC-E6-c`).
+- [x] Implémenter `LocalityReport`, `locality_report` et `export_locality_report` dans `kadi/weather/report.py`, et connecter `Weather.locality_report(...)`.
+- [x] Exporter ces `3` symboles dans `kadi.weather.__all__` (`58 -> 61` symboles triés, arbitrage `3A`).
+- [x] Implémenter l'export CSV et JSON uniquement via `kadi.io.write` (`QU-1-A`, rejet des formats non supportés par `ValidationError`), incluant `simulated` et `input_provenance` (`FR-X-05`, `CC-05`, `CC-06`), ainsi que `to_dict()` et `to_dataframe()` avec copies défensives.
+- [x] Implémenter la sémantique de dégradation partielle explicite (`UC-E6-a` prévision indisponible, `UC-E6-b` historique insuffisant pour SPI -> indicateur `None` + cause enregistrée dans `unavailable_indicators`, zéro valeur de repli `CC-01`).
+- [x] Vérifier la reproductibilité (`A2`, `CC-14`, `FR-X-06` : sorties JSON et CSV identiques à horloge contrôlée ou hors horodatage `generated_at_utc`) et les erreurs d'export (`UC-E6-c`).
 
 Critère de sortie : `UC-6` et `kadi.weather.report` sont implémentés et couverts de bout en bout par des tests unitaires, sécurité et d'intégration hors ligne.
 
@@ -247,10 +247,10 @@ Objectif : vérifier le scénario `UC-8` côté météo via `kadi.weather.simula
 
 Travaux :
 
-- [ ] Vérifier le scénario nominal (`simulated_weather(lat, lon, name, seed=...)` exécutant `history`, `forecast`, `onset`, `cessation`, `growing_degree_days`, `drought`, `rain_probability`, `water_balance`, `water_balance_report`, `locality_report` et `export_locality_report` hors réseau et hors cache).
-- [ ] Vérifier le déterminisme bit à bit à `seed` entier identique et la propagation virale `simulated=True` + provenance `kadi-synthetic-weather` (`A1` mélange réel + simulé -> `simulated=True`, `CC-05`).
-- [ ] Vérifier `UC-E8-a` : sur `Weather(...)` de production sans réseau/cache, `SourceUnavailableError` est levée sans jamais activer la simulation (`CC-01`).
-- [ ] Rappeler explicitement que la partie `Market(..., simulated=True)` de `UC-8` (`FR-MA-05`, `FR-MA-63`) relève de la Phase 5.
+- [x] Vérifier le scénario nominal (`simulated_weather(lat, lon, name, seed=...)` exécutant `history`, `forecast`, `onset`, `cessation`, `growing_degree_days`, `drought`, `rain_probability`, `water_balance`, `water_balance_report`, `locality_report` et `export_locality_report` hors réseau et hors cache).
+- [x] Vérifier le déterminisme bit à bit à `seed` entier identique et la propagation virale `simulated=True` + provenance `kadi-synthetic-weather` (`A1` mélange réel + simulé -> `simulated=True`, `CC-05`).
+- [x] Vérifier `UC-E8-a` : sur `Weather(...)` de production sans réseau/cache, `SourceUnavailableError` est levée sans jamais activer la simulation (`CC-01`).
+- [x] Rappeler explicitement que la partie `Market(..., simulated=True)` de `UC-8` (`FR-MA-05`, `FR-MA-63`) relève de la Phase 5.
 
 Critère de sortie : la partie météo de `UC-8` est couverte de bout en bout par des tests exécutables, isolés du réseau et du cache.
 
@@ -258,10 +258,10 @@ Critère de sortie : la partie météo de `UC-8` est couverte de bout en bout pa
 
 Objectif : vérifier la cohérence globale, les frontières d'architecture et la non-régression.
 
-- [ ] Vérifier les interactions entre toutes les méthodes de `Weather`, la réutilisation d'historique (`FR-WE-72`) et l'isolation contre les mutations d'appelant.
-- [ ] Vérifier la non-régression complète des lots T2 à T7, de `kadi.io`, de `kadi.processing`, du socle et de `kadi.market` (ponts `4A` et suites existantes).
-- [ ] Vérifier les suites historiques adaptées (`tests/test_market/test_logistics_weather_api.py`, `tests/test_market/test_market_integration.py`, `tests/weather/test_session.py`, `tests/weather/test_chirps.py`, `tests/integrations/test_weather_integration.py`).
-- [ ] Vérifier `import-linter`, l'absence d'I/O à l'import/constructeur et l'exécution dans un environnement sans extra `geo` (`tests-no-geo`).
+- [x] Vérifier les interactions entre toutes les méthodes de `Weather`, la réutilisation d'historique (`FR-WE-72`) et l'isolation contre les mutations d'appelant.
+- [x] Vérifier la non-régression complète des lots T2 à T7, de `kadi.io`, de `kadi.processing`, du socle et de `kadi.market` (ponts `4A` et suites existantes).
+- [x] Vérifier les suites historiques adaptées (`tests/test_market/test_logistics_weather_api.py`, `tests/test_market/test_market_integration.py`, `tests/weather/test_session.py`, `tests/weather/test_chirps.py`, `tests/integrations/test_weather_integration.py`).
+- [x] Vérifier `import-linter`, l'absence d'I/O à l'import/constructeur et l'exécution dans un environnement sans extra `geo` (`tests-no-geo`).
 
 Critère de sortie : tous les contrôles statiques, unitaires, propriétés, sécurité, intégration hors ligne, doctests et `tests-no-geo` passent sans régression.
 
@@ -269,10 +269,10 @@ Critère de sortie : tous les contrôles statiques, unitaires, propriétés, sé
 
 Objectif : rendre l'intégration vérifiable et maintenir la traçabilité documentaire exacte.
 
-- [ ] Vérifier les docstrings Google en anglais (`ADR-0006`) et doctests exécutables sur `session.py`, `report.py` et `simulation.py`.
-- [ ] Documenter les limites scientifiques de la simulation dans `simulation.py` et le rapport T8.
-- [ ] Produire le rapport de validation `docs/audit/phase-4/t8-facade-simulation-validation.md`.
-- [ ] Après fusion de la PR code T8, synchroniser les matrices de traçabilité (`traceability-matrix.csv`, `weather-requirements-tests-matrix.csv` en préservant `t0_status`), `CR-0006` (`Implemented`), `00-phase-4-kadi-weather-plan.md` et le présent plan T8 dans une PR de clôture dédiée.
+- [x] Vérifier les docstrings Google en anglais (`ADR-0006`) et doctests exécutables sur `session.py`, `report.py` et `simulation.py`.
+- [x] Documenter les limites scientifiques de la simulation dans `simulation.py` et le rapport T8.
+- [x] Produire le rapport de validation `docs/audit/phase-4/t8-facade-simulation-validation.md`.
+- [x] Après fusion de la PR code T8 (PR #371 `055b7b1`), synchroniser les matrices de traçabilité (`traceability-matrix.csv`, `weather-requirements-tests-matrix.csv` en préservant `t0_status`), `CR-0006` (`Implemented`), `00-phase-4-kadi-weather-plan.md` et le présent plan T8 dans la PR de clôture `docs/phase4-t8-closure-sync`.
 
 Critère de sortie : les documents reflètent exactement le comportement implémenté, le SHA revu et les preuves CI réelles.
 
@@ -280,11 +280,11 @@ Critère de sortie : les documents reflètent exactement le comportement implém
 
 | Cas | Contrat source | Opérations et modules concernés | Tests requis | Statut |
 |---|---|---|---|---|
-| `UC-2` | `USE-CASE.md` (`UC-2`), `EXIGENCE.md` (`FR-WE-01`..`03`, `10`, `12`, `14`, `20`..`24`, `30`..`36`, `40`..`42`, `60`..`62`, `70`..`74`, `CC-01`, `02`, `05`, `06`), `weather-contracts.md` §§2-10 | `Weather` (`location`, `history`, `onset`, `cessation`, `growing_degree_days`, `drought`), `season`, `growth`, `drought` | Nominal sur jeu gelé Abomey 30 ans, `A1` bimodal/transitionnel, `A2` `None`, `A3` simulation isolée, `A4` réutilisation historique `FR-WE-72`, erreurs `UC-E2-a` à `UC-E2-e` | À implémenter (code T8) |
-| `UC-3` | `USE-CASE.md` (`UC-3`), `EXIGENCE.md` (`FR-WE-50`..`58`, `FR-X-02`, `CC-01`, `02`, `06`), `weather-contracts.md` §10 | `Weather.water_balance`, `Weather.water_balance_report`, `kadi.weather.water` | Nominal FAO-56 Ch. 8 sur Abomey gelé, `A1` Penman-Monteith, `A2` rapport multi-cultures, `A3` `SoilParameters`, `A4` `depletion_fraction`, erreurs `UC-E3-a` à `UC-E3-d` | Partiel T6 (PR #364), intégration complète façade en T8 |
-| `UC-5` (contrat météo) | `USE-CASE.md` (`UC-5` préconditions), `EXIGENCE.md` (`FR-MA-39`, `FR-WE-66`, `67`, `CC-05`), `weather-contracts.md` §12 | `Weather.rain_probability` conforme `kadi._types.RainForecast`, `RainProbResult`, pont `kadi/market/logistics.py::_rain_prob` (`4A`) | Conformité structurelle `isinstance(w, RainForecast)`, `event_aligned=False`, faux consommateur Market sans import `kadi.market`, non-régression pont `logistics` | Contrat `drought` vérifié T7, façade et pont en T8 |
-| `UC-6` | `USE-CASE.md` (`UC-6`), `EXIGENCE.md` (`FR-X-01`, `FR-X-05`, `FR-X-06`, `FR-WE-10`, `11`, `30`, `34`, `40`, `60`, `66`, `FR-IO-08`, `CC-01`, `05`, `06`, `14`), `weather-contracts.md` §11.1 (`QU-1-A`) | `Weather.locality_report`, `kadi.weather.report` (`LocalityReport`, `locality_report`, `export_locality_report`), `kadi.io.write` | Nominal complet, export CSV/JSON (`simulated`, `input_provenance`), `A1` JSON sans perte, `A2` reproductibilité, erreurs `UC-E6-a` (prévision absente), `UC-E6-b` (historique court), `UC-E6-c` (chemin invalide) | À implémenter (code T8) |
-| `UC-8` (côté météo) | `USE-CASE.md` (`UC-8`, `CR-0006`), `EXIGENCE.md` (`FR-WE-73`, `FR-WE-74`, `FR-X-06`, `CC-01`, `05`, `06`), `weather-contracts.md` §13 (`QU-4-B`) | `kadi.weather.simulation` (`simulated_weather`, `SyntheticWeatherProvider` hors `__all__`) + `Weather` + `report` | Nominal complet hors réseau/cache, reproductibilité `seed` bit à bit, `A1` mélange réel + simulé (`simulated=True`), `UC-E8-a` zéro bascule implicite sur `Weather(...)` ; `Market(..., simulated=True)` différé Phase 5 | Porte normative `CR-0006` appliquée ; code et tests en T8 |
+| `UC-2` | `USE-CASE.md` (`UC-2`), `EXIGENCE.md` (`FR-WE-01`..`03`, `10`, `12`, `14`, `20`..`24`, `30`..`36`, `40`..`42`, `60`..`62`, `70`..`74`, `CC-01`, `02`, `05`, `06`), `weather-contracts.md` §§2-10 | `Weather` (`location`, `history`, `onset`, `cessation`, `growing_degree_days`, `drought`), `season`, `growth`, `drought` | Nominal sur jeu gelé Abomey 30 ans, `A1` bimodal/transitionnel, `A2` `None`, `A3` simulation isolée, `A4` réutilisation historique `FR-WE-72`, erreurs `UC-E2-a` à `UC-E2-e` | Vérifié CI T8 (PR #371 `055b7b1`, `18/18` CI verte sur `6a83044`) |
+| `UC-3` | `USE-CASE.md` (`UC-3`), `EXIGENCE.md` (`FR-WE-50`..`58`, `FR-X-02`, `CC-01`, `02`, `06`), `weather-contracts.md` §10 | `Weather.water_balance`, `Weather.water_balance_report`, `kadi.weather.water` | Nominal FAO-56 Ch. 8 sur Abomey gelé, `A1` Penman-Monteith, `A2` rapport multi-cultures, `A3` `SoilParameters`, `A4` `depletion_fraction`, erreurs `UC-E3-a` à `UC-E3-d` | Vérifié CI T8 (PR #371 `055b7b1`, `18/18` CI verte sur `6a83044`) |
+| `UC-5` (contrat météo) | `USE-CASE.md` (`UC-5` préconditions), `EXIGENCE.md` (`FR-MA-39`, `FR-WE-66`, `67`, `CC-05`), `weather-contracts.md` §12 | `Weather.rain_probability` conforme `kadi._types.RainForecast`, `RainProbResult`, pont `kadi/market/logistics.py::_rain_prob` (`4A`) | Conformité structurelle `isinstance(w, RainForecast)`, `event_aligned=False`, faux consommateur Market sans import `kadi.market`, non-régression pont `logistics` | Vérifié CI T8 côté météo et pont transitoire (PR #371 `055b7b1`, `18/18` CI verte sur `6a83044` ; `logistics.cost` Phase 5) |
+| `UC-6` | `USE-CASE.md` (`UC-6`), `EXIGENCE.md` (`FR-X-01`, `FR-X-05`, `FR-X-06`, `FR-WE-10`, `11`, `30`, `34`, `40`, `60`, `66`, `FR-IO-08`, `CC-01`, `05`, `06`, `14`), `weather-contracts.md` §11.1 (`QU-1-A`) | `Weather.locality_report`, `kadi.weather.report` (`LocalityReport`, `locality_report`, `export_locality_report`), `kadi.io.write` | Nominal complet, export CSV/JSON (`simulated`, `input_provenance`), `A1` JSON sans perte, `A2` reproductibilité, erreurs `UC-E6-a` (prévision absente), `UC-E6-b` (historique court), `UC-E6-c` (chemin invalide) | Vérifié CI T8 (PR #371 `055b7b1`, `18/18` CI verte sur `6a83044`) |
+| `UC-8` (côté météo) | `USE-CASE.md` (`UC-8`, `CR-0006`), `EXIGENCE.md` (`FR-WE-73`, `FR-WE-74`, `FR-X-06`, `CC-01`, `05`, `06`), `weather-contracts.md` §13 (`QU-4-B`) | `kadi.weather.simulation` (`simulated_weather`, `SyntheticWeatherProvider` hors `__all__`) + `Weather` + `report` | Nominal complet hors réseau/cache, reproductibilité `seed` bit à bit, `A1` mélange réel + simulé (`simulated=True`), `UC-E8-a` zéro bascule implicite sur `Weather(...)` ; `Market(..., simulated=True)` différé Phase 5 | Vérifié CI T8 côté météo (PR #370 `4b7a2e0` + PR #371 `055b7b1`, `18/18` CI verte sur `6a83044` ; `Market` Phase 5) |
 
 Pour chaque cas d'utilisation, la traçabilité relie le scénario fonctionnel, les exigences (`@pytest.mark.requirement(...)`), les méthodes de la façade, les modules spécialisés, les données d'entrée, les résultats attendus, les tests exécutés et les preuves CI sur le SHA exact. Aucun scénario n'est déclaré couvert sur la seule base de tests unitaires isolés.
 
@@ -296,7 +296,7 @@ Respecter l'organisation v2 existante dans le dépôt sans supprimer prématuré
 tests/
 ├── unit/
 │   └── weather/
-│       ├── test_session.py          # façade Weather : délégations, validations, cache session FR-WE-72, RainForecast
+│       ├── test_weather_facade.py   # façade Weather : délégations, validations, cache session FR-WE-72, RainForecast (nom distinct de tests/weather/test_session.py)
 │       ├── test_report.py           # LocalityReport, locality_report, export_locality_report (CSV/JSON, dégradation partielle)
 │       └── test_simulation.py       # simulated_weather, SyntheticWeatherProvider, déterminisme, provenance, hors __all__
 ├── property/
@@ -325,24 +325,24 @@ Règles :
 
 ### Code
 
-- [ ] Respect strict de PEP 8 et formatage `ruff format --check`.
-- [ ] `ruff check` sans erreur et complexité cyclomatique `C901 <= 10` sur chaque fonction/méthode de `session.py`, `report.py` et `simulation.py`.
-- [ ] `mypy --strict` sans erreur sur `kadi/weather/session.py`, `kadi/weather/report.py` et `kadi/weather/simulation.py` (déplacés dans le bloc `strict = true` de `pyproject.toml`).
-- [ ] `pytest` et doctests (`pytest --doctest-modules`) réussis.
-- [ ] Respect des contrats d'importation (`import-linter`, `5/5` contrats maintenus).
-- [ ] Absence de dépendances circulaires (`kadi.weather` n'importe jamais `kadi.market`).
-- [ ] Absence de `pickle`, d'I/O cachée et de fallback silencieux (`CC-01`, `CC-07`, `FR-WE-70`).
-- [ ] Conformité stricte `ADR-0006` : code, identifiants, commentaires, docstrings (style Google), messages d'erreur et documentation technique en anglais (documents de gouvernance, d'audit et de spécification interne en français).
-- [ ] Absence de tout import legacy dans `kadi/weather/session.py` (`5A`) et absence de tout shim v1.x sur `Weather` (`4A`, `ADR-0004`).
+- [x] Respect strict de PEP 8 et formatage `ruff format --check`.
+- [x] `ruff check` sans erreur et complexité cyclomatique `C901 <= 10` sur chaque fonction/méthode de `session.py`, `report.py` et `simulation.py`.
+- [x] `mypy --strict` sans erreur sur `kadi/weather/session.py`, `kadi/weather/report.py` et `kadi/weather/simulation.py` (déplacés dans le bloc `strict = true` de `pyproject.toml`).
+- [x] `pytest` et doctests (`pytest --doctest-modules`) réussis.
+- [x] Respect des contrats d'importation (`import-linter`, `5/5` contrats maintenus).
+- [x] Absence de dépendances circulaires (`kadi.weather` n'importe jamais `kadi.market`).
+- [x] Absence de `pickle`, d'I/O cachée et de fallback silencieux (`CC-01`, `CC-07`, `FR-WE-70`).
+- [x] Conformité stricte `ADR-0006` : code, identifiants, commentaires, docstrings (style Google), messages d'erreur et documentation technique en anglais (documents de gouvernance, d'audit et de spécification interne en français).
+- [x] Absence de tout import legacy dans `kadi/weather/session.py` (`5A`) et absence de tout shim v1.x sur `Weather` (`4A`, `ADR-0004`).
 
 ### Tests
 
-- [ ] Tests unitaires de la façade (`session.py`), de la fiche de localité (`report.py`) et de la simulation isolée (`simulation.py`).
-- [ ] Tests basés sur les propriétés (`hypothesis`) sur la simulation (`FR-WE-22`, déterminisme).
-- [ ] Tests de sécurité (zéro réseau, zéro cache, zéro I/O à l'import/constructeur, zéro fuite dans `__all__`, zéro import legacy).
-- [ ] Tests d'intégration de bout en bout des cas d'utilisation `UC-2`, `UC-3`, `UC-5` (`RainForecast`), `UC-6` et `UC-8` (côté météo).
-- [ ] Tests de non-régression complets (`tests/` et ponts `4A` dans `kadi.market`).
-- [ ] Vérification de l'installation minimale sans extra `geo` (`tests-no-geo`).
+- [x] Tests unitaires de la façade (`session.py`), de la fiche de localité (`report.py`) et de la simulation isolée (`simulation.py`).
+- [x] Tests basés sur les propriétés (`hypothesis`) sur la simulation (`FR-WE-22`, déterminisme).
+- [x] Tests de sécurité (zéro réseau, zéro cache, zéro I/O à l'import/constructeur, zéro fuite dans `__all__`, zéro import legacy).
+- [x] Tests d'intégration de bout en bout des cas d'utilisation `UC-2`, `UC-3`, `UC-5` (`RainForecast`), `UC-6` et `UC-8` (côté météo).
+- [x] Tests de non-régression complets (`tests/` et ponts `4A` dans `kadi.market`).
+- [x] Vérification de l'installation minimale sans extra `geo` (`tests-no-geo`).
 
 ### CI
 
@@ -373,14 +373,14 @@ Exécuter et archiver les preuves des contrôles bloquants sur le SHA exact de l
 T8 peut être clôturé uniquement lorsque :
 
 - [x] `CR-0006` (`DC-WE-04`) est approuvée et appliquée dans les documents normatifs (`2026-12-31`).
-- [ ] La PR normative `CR-0006` est fusionnée dans `refactor/v2.0.0`.
-- [ ] La façade `Weather` respecte les contrats approuvés (`ADR-0004`, zéro import legacy, `FR-WE-70`..`74`, `RainForecast`, `event_aligned=False`).
-- [ ] `kadi.weather.report` (`LocalityReport`, `locality_report`, `export_locality_report` CSV/JSON `QU-1-A`) est livré et porte `kadi.weather.__all__` à `61` symboles triés.
-- [ ] La simulation isolée (`kadi.weather.simulation`) respecte `CR-0006` (`DC-WE-04`) et ses symboles restent strictement hors de `kadi.weather.__all__`.
-- [ ] Les cas d'utilisation `UC-2`, `UC-3`, `UC-5` (contrat `RainForecast`), `UC-6` et `UC-8` (côté météo) sont vérifiés de bout en bout.
-- [ ] Les tests de non-régression, doctests, contrôles qualité (`ruff`, `C901 <= 10`, `mypy --strict`, `import-linter`) et `tests-no-geo` sont tous réussis.
-- [ ] Les preuves CI sur le SHA exact et le rapport `docs/audit/phase-4/t8-facade-simulation-validation.md` sont archivés.
-- [ ] La matrice de traçabilité et les documents Phase 4 sont synchronisés post-fusion tout en conservant `t0_status` intact et les réserves non résolues ouvertes.
+- [x] La PR normative `CR-0006` est fusionnée dans `refactor/v2.0.0` (PR #370 `4b7a2e0`).
+- [x] La façade `Weather` respecte les contrats approuvés (`ADR-0004`, zéro import legacy, `FR-WE-70`..`74`, `RainForecast`, `event_aligned=False`).
+- [x] `kadi.weather.report` (`LocalityReport`, `locality_report`, `export_locality_report` CSV/JSON `QU-1-A`) est livré et porte `kadi.weather.__all__` à `61` symboles triés.
+- [x] La simulation isolée (`kadi.weather.simulation`) respecte `CR-0006` (`DC-WE-04`) et ses symboles restent strictement hors de `kadi.weather.__all__`.
+- [x] Les cas d'utilisation `UC-2`, `UC-3`, `UC-5` (contrat `RainForecast`), `UC-6` et `UC-8` (côté météo) sont vérifiés de bout en bout.
+- [x] Les tests de non-régression, doctests, contrôles qualité (`ruff`, `C901 <= 10`, `mypy --strict`, `import-linter`) et `tests-no-geo` sont tous réussis.
+- [x] Les preuves CI sur le SHA exact (`6a83044`, fusion PR #371 `055b7b1`, `18/18` checks verts dont `17/17` bloquants) et le rapport `docs/audit/phase-4/t8-facade-simulation-validation.md` sont archivés.
+- [x] La matrice de traçabilité et les documents Phase 4 sont synchronisés post-fusion tout en conservant `t0_status` intact et les réserves non résolues ouvertes (`docs/phase4-t8-closure-sync`).
 
 Aucune réserve scientifique ou décision non résolue ne doit être clôturée implicitement par T8.
 
@@ -394,7 +394,7 @@ Les points suivants restent indépendants de la réussite technique de T8 :
 - `SPEC-006` : points encore ouverts sur `CC-01`, `CC-02`, `FR-DA-30`, `FR-MA-07` ;
 - `D7` et `UC-8` côté marché (`Market(..., simulated=True)`, `FR-MA-05`, `FR-MA-63`) : Phase 5 ;
 - validations externes en attente (`pending`) par agronome, climatologue, pédologue/hydrologue, formateur (sur `QU-4`) et conseiller terrain (sur `QU-1` post-v2.0.0) ;
-- `CR-0006` (`DC-WE-04`) : approuvée et appliquée normativement le `2026-12-31` ; sa fusion dans `refactor/v2.0.0` reste requise avant démarrage de `feat/phase4-t8-facade-simulation`.
+- `CR-0006` (`DC-WE-04`) : implémentée et fusionnée en T8 (PR #370 `4b7a2e0` + PR #371 `055b7b1`, tête revue `6a83044`, `18/18` checks CI verts) ; la consultation formateur externe (`QU-4`) et la coordination côté `kadi.market` (`FR-MA-05`, `FR-MA-63`) restent ouvertes.
 
 Le statut global de `kadi.weather` dans `docs/audit/quality/module-migration-registry.json` reste conservé à `not_started` jusqu'au lot de clôture et d'audit final T9.
 

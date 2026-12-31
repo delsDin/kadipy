@@ -1,6 +1,6 @@
 # CR-0006 (`DC-WE-04`) - Isoler la simulation météorologique dans `kadi.weather.simulation` sans paramètre `simulated` sur `Weather(...)` (`FR-WE-73`, `UC-2`, `UC-8`)
 
-- **Statut :** Approved *(normatif appliqué dans `EXIGENCE.md`, `USE-CASE.md`, `weather-contracts.md`, `decision-register.md`, `t1-decisions-and-contracts-review.md`, `00-phase-4-kadi-weather-plan.md`, `09-plan-t8-weather-facade-simulation-use-cases.md` et les matrices de traçabilité ; implémentation code prévue sur `feat/phase4-t8-facade-simulation` après fusion)*
+- **Statut :** Implemented *(normatif appliqué et fusionné dans `EXIGENCE.md`, `USE-CASE.md`, `weather-contracts.md`, `decision-register.md`, `t1-decisions-and-contracts-review.md`, `00-phase-4-kadi-weather-plan.md`, `09-plan-t8-weather-facade-simulation-use-cases.md` et les matrices de traçabilité via PR #370 `4b7a2e081f9c850a39c659d47cf03097d2c0d8a4` ; implémentation code T8, durcissement post-revue et tests fusionnés via PR #371 `055b7b1a69078a00e84c06961308a7788acdfd2a`, tête revue `6a83044228c0f500b5336e9389cca9f6985216dd`, `18/18` contrôles CI verts dont `17/17` bloquants)*
 - **Date de création :** 2026-12-31
 - **Auteur :** Mainteneur (`@delsDin`) avec assistance agent de développement
 - **Décideur :** Mainteneur (`@delsDin`)
@@ -94,11 +94,11 @@
 - [x] Empreintes SHA-256 vérifiées sur `EXIGENCE.md` et `USE-CASE.md`
 - [x] Intégrité CSV (`traceability-matrix.csv`, `weather-requirements-tests-matrix.csv`, `t0_status` préservé intact)
 - [x] Mise à jour des documents normatifs, des contrats, du plan T8 et des matrices de traçabilité
-- [ ] `ruff check`, `ruff format --check`, `C901 <= 10`, `mypy --strict` (`session.py`, `report.py`, `simulation.py`), `pytest` (unitaires, propriétés, sécurité, intégration/système `UC-2`/`UC-3`/`UC-5`/`UC-6`/`UC-8`, doctests) et `tests-no-geo` (exécutés dans la PR code T8 `feat/phase4-t8-facade-simulation` après fusion de cette PR normative)
+- [x] `ruff check`, `ruff format --check`, `C901 <= 10`, `mypy --strict` (`session.py`, `report.py`, `simulation.py`), `pytest` (unitaires, propriétés, sécurité, intégration/système `UC-2`/`UC-3`/`UC-5`/`UC-6`/`UC-8`, doctests) et `tests-no-geo` (vérifiés localement et en CI sur PR #371 `055b7b1`, tête revue `6a83044`, `17/17` contrôles CI bloquants verts sur Python `3.12`/`3.13`/`3.14` + job réseau non bloquant terminé avec succès séparément, `18/18` checks verts)
 
 ## 7. Décision du mainteneur
 
 - **Décision :** Approuvé
 - **Date :** 2026-12-31
 - **Conditions ou commentaires :** Arbitrages approuvés par le mainteneur (`@delsDin`) : `1A` (PR normative dédiée préalable `CR-0006` / `DC-WE-04` avant tout code T8), `2A` (alignement de `09-plan-t8-weather-facade-simulation-use-cases.md` sur `ADR-0006` anglais pour code/commentaires/docstrings, ajout explicite de `kadi.weather.report` et clôture T0-T7), `3A` (périmètre et noms publics validés : `Weather` v2 dans `session.py`, `LocalityReport`/`locality_report`/`export_locality_report` dans `report.py` portant `kadi.weather.__all__` à `61` symboles, `simulated_weather`/`SyntheticWeatherProvider` dans `simulation.py` hors `__all__`), `4A` (zéro shim v1 dans `Weather` et adaptation minimale des ponts legacy `kadi/market/logistics.py::_rain_prob` et `kadi/market/__init__.py::assess_climate_risk` + tests associés), `5A` (coupure de 100 % des imports legacy dans `session.py` dès T8 et retrait physique des 4 fichiers legacy `data.py`/`phenology.py`/`hydrology.py`/`risk.py` différé à T9). Les réserves antérieures (`G4`/`DE-3`, `QU-5`, `SPEC-006`, `D7`, calibration `DE-6`), les consultations externes (`pending`) et le statut `not_started` de `kadi.weather` dans le registre restent inchangés.
-- **PR / Commit d'implémentation :** Application normative sur branche `docs/phase4-t8-cr-0006-dc-we-04-simulation` (implémentation code et tests prévue sur `feat/phase4-t8-facade-simulation` après fusion).
+- **PR / Commit d'implémentation :** Application normative fusionnée via PR #370 (`4b7a2e081f9c850a39c659d47cf03097d2c0d8a4`, branche `docs/phase4-t8-cr-0006-dc-we-04-simulation`) ; implémentation code T8, durcissement post-revue et tests fusionnés via PR #371 (`055b7b1a69078a00e84c06961308a7788acdfd2a`, tête revue `6a83044228c0f500b5336e9389cca9f6985216dd`, branche `feat/phase4-t8-facade-simulation`, `18/18` contrôles CI verts dont `17/17` bloquants).
