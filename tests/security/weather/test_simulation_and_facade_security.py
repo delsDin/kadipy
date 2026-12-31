@@ -268,3 +268,43 @@ def test_production_weather_never_falls_back_to_simulation_on_network_failure(
         client.close()
         if weather.cache is not None:
             weather.cache.close()
+
+
+@pytest.mark.security
+@pytest.mark.requirement("ADR-0004")
+@pytest.mark.requirement("CC-07")
+def test_retired_legacy_weather_modules_and_shims_are_removed() -> None:
+    """Retired legacy weather submodules and shims cannot be imported or resolved."""
+    import importlib
+    import importlib.util
+
+    import kadi.weather
+
+    retired_modules = (
+        "kadi.weather.data",
+        "kadi.weather.phenology",
+        "kadi.weather.hydrology",
+        "kadi.weather.risk",
+    )
+    for mod_name in retired_modules:
+        assert importlib.util.find_spec(mod_name) is None, (
+            f"Retired module {mod_name} must not exist on sys.path"
+        )
+        with pytest.raises(ModuleNotFoundError):
+            importlib.import_module(mod_name)
+
+    retired_attrs = (
+        "WeatherLoader",
+        "WeatherData",
+        "Phenology",
+        "Hydrology",
+        "Risk",
+        "RiskIndicators",
+        "WeatherSession",
+    )
+    for attr in retired_attrs:
+        assert not hasattr(kadi.weather, attr)
+        with pytest.raises(AttributeError):
+            getattr(kadi.weather, attr)
+
+    assert not hasattr(kadi.weather, "__getattr__")

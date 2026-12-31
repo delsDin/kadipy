@@ -1,5 +1,7 @@
 # Risques climatiques (`kadi.weather.risk`)
 
+> **Avis d'archive historique (v1.2.2) :** `kadi.weather.risk.Risk` a été retirée dans KadiPy `v2.0.0` (Phase 4 T9, `ADR-0004`) et remplacée par `kadi.weather.drought` (`spi`, `drought_severity`, `markov_transitions`, `hurst_exponent`, `rain_probability`). Consulter [docs/migration.md](../../migration.md) (section 5).
+
 La classe `Risk` évalue les risques climatiques d'une localisation.
 Elle calcule les indices de sécheresse (SPI, Markov, Hurst) et prédit
 la probabilité de précipitation à court terme.
@@ -278,4 +280,4 @@ print(f"Recommandation: {proba['recommendation']}")
 
 ---
 
-::: kadi.weather.risk.Risk
+*(Référence API archivée : `kadi.weather.risk.Risk` a été retirée dans KadiPy `v2.0.0`. Utiliser `kadi.weather.drought`.)*

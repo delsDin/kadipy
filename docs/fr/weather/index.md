@@ -1,5 +1,7 @@
 # Module weather (`kadi.weather`)
 
+> **Avis d'archive historique (v1.2.2) :** Cette page documente l'architecture historique KadiPy `v1.2.2` (`WeatherLoader`, `Phenology`, `Hydrology`, `Risk`), retirée dans KadiPy `v2.0.0` (Phase 4 T9, `ADR-0004`). Consulter [docs/migration.md](../../migration.md) (section 5) et [weather-contracts.md](../../specifications/contracts/weather-contracts.md) pour l'API KadiPy `v2.0.0`.
+
 Le module `kadi.weather` fournit une interface unifiée pour acquérir, mettre
 en cache et exploiter des données météorologiques agricoles. Il est conçu pour
 le contexte béninois et s'appuie sur deux sources de données complémentaires :
@@ -520,4 +522,5 @@ et continuent de fonctionner jusqu'à KadiPy v2.0.
 
 - [Weather](session.md#kadi.weather.session.Weather)
 ::: kadi.weather.location.Location
-::: kadi.weather.data.WeatherLoader
+
+*(L'ancienne classe `kadi.weather.data.WeatherLoader` a été retirée dans KadiPy `v2.0.0` ; remplacée par `kadi.weather.providers` et `kadi.weather.series`.)*

@@ -1,5 +1,7 @@
 # Weather Module (`kadi.weather`)
 
+> **Historical archive notice (v1.2.2):** This documentation page describes the legacy KadiPy `v1.2.2` weather architecture (`WeatherLoader`, `Phenology`, `Hydrology`, `Risk`), which was retired in KadiPy `v2.0.0` (Phase 4 T9, `ADR-0004`). See [docs/migration.md](../../migration.md) (Section 5) and [weather-contracts.md](../../specifications/contracts/weather-contracts.md) for the KadiPy `v2.0.0` API.
+
 The `kadi.weather` module provides a unified interface to acquire, cache, and analyze agricultural weather data. Designed specifically for the Beninese context, it relies on two complementary data sources: Open-Meteo for short-term forecasts and temperature series, and CHIRPS for long-term historical rainfall.
 
 The main entry point is the `Weather` facade, which initializes each internal component on demand (lazy loading).
@@ -512,4 +514,5 @@ Legacy class and parameter names emit a `DeprecationWarning` and continue to fun
 
 - [Weather](session.md#kadi.weather.session.Weather)
 ::: kadi.weather.location.Location
-::: kadi.weather.data.WeatherLoader
+
+*(Legacy `kadi.weather.data.WeatherLoader` was retired in KadiPy `v2.0.0`; replaced by `kadi.weather.providers` and `kadi.weather.series`.)*

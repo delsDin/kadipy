@@ -43,6 +43,62 @@
         "tests/integration/io_processing",
         "tests/test_root_api.py"
       ]
+    },
+    {
+      "path": "kadi/weather/data.py",
+      "reason": "Retired in Phase 4 T9 per ADR-0004 (replaced by kadi.weather.providers and kadi.weather.series).",
+      "replacement_modules": [
+        "kadi.weather"
+      ],
+      "replacement_tests": [
+        "tests/unit/weather",
+        "tests/property/weather",
+        "tests/security/weather",
+        "tests/performance/weather",
+        "tests/integration/weather"
+      ]
+    },
+    {
+      "path": "kadi/weather/phenology.py",
+      "reason": "Retired in Phase 4 T9 per ADR-0004 (replaced by kadi.weather.season and kadi.weather.growth).",
+      "replacement_modules": [
+        "kadi.weather"
+      ],
+      "replacement_tests": [
+        "tests/unit/weather",
+        "tests/property/weather",
+        "tests/security/weather",
+        "tests/performance/weather",
+        "tests/integration/weather"
+      ]
+    },
+    {
+      "path": "kadi/weather/hydrology.py",
+      "reason": "Retired in Phase 4 T9 per ADR-0004 (replaced by kadi.weather.water).",
+      "replacement_modules": [
+        "kadi.weather"
+      ],
+      "replacement_tests": [
+        "tests/unit/weather",
+        "tests/property/weather",
+        "tests/security/weather",
+        "tests/performance/weather",
+        "tests/integration/weather"
+      ]
+    },
+    {
+      "path": "kadi/weather/risk.py",
+      "reason": "Retired in Phase 4 T9 per ADR-0004 (replaced by kadi.weather.drought).",
+      "replacement_modules": [
+        "kadi.weather"
+      ],
+      "replacement_tests": [
+        "tests/unit/weather",
+        "tests/property/weather",
+        "tests/security/weather",
+        "tests/performance/weather",
+        "tests/integration/weather"
+      ]
     }
   ],
   "modules": {
@@ -107,8 +163,7 @@
       ],
       "consumers": [
         "kadi._sources",
-        "kadi.market",
-        "kadi.weather"
+        "kadi.market"
       ],
       "tests": [
         "tests/test_config.py",
@@ -177,11 +232,10 @@
         "kadi.root"
       ],
       "consumers": [
-        "kadi.market",
-        "kadi.weather"
+        "kadi.market"
       ],
       "tests": [
-        "tests/weather",
+        "tests/test_sources",
         "tests/test_market"
       ],
       "transversal": false,
@@ -196,7 +250,7 @@
     },
     "kadi._utils": {
       "qualified_name": "kadi._utils",
-      "role": "Shared internal utilities (coordinates and network helpers).",
+      "role": "Shared internal utilities (coordinates and network helpers; preserved until coordinated Phase 5 retirement).",
       "paths": [
         "kadi/_utils"
       ],
@@ -207,12 +261,8 @@
       "internal_dependencies": [
         "kadi.root"
       ],
-      "consumers": [
-        "kadi.weather"
-      ],
-      "tests": [
-        "tests/weather"
-      ],
+      "consumers": [],
+      "tests": [],
       "transversal": false,
       "shared": true,
       "status": "not_started",
@@ -319,7 +369,7 @@
     },
     "kadi.weather": {
       "qualified_name": "kadi.weather",
-      "role": "Agroclimatology, phenology, hydrology, and risk indicators (D6 gate before Phase 4).",
+      "role": "Agroclimatology, phenology, hydrology, drought, reporting, and isolated simulation (Phase 4 v2.0.0; registry promotion pending T9.9 closure decision).",
       "paths": [
         "kadi/weather"
       ],
@@ -328,15 +378,18 @@
         "kadi.weather.*"
       ],
       "internal_dependencies": [
-        "kadi._sources",
-        "kadi._utils",
-        "kadi.root"
+        "kadi.core",
+        "kadi.io"
       ],
       "consumers": [
         "kadi.root"
       ],
       "tests": [
-        "tests/weather"
+        "tests/unit/weather",
+        "tests/property/weather",
+        "tests/security/weather",
+        "tests/performance/weather",
+        "tests/integration/weather"
       ],
       "transversal": false,
       "shared": false,

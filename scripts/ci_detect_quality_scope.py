@@ -433,22 +433,22 @@ def compute_scope(
                 run_full_tests = True
 
             if changed_path.startswith("kadi/") and changed_path.endswith(".py"):
+                retired = _find_retired_path(changed_path, registry)
+                if retired is not None:
+                    if not _is_removal_side(change, changed_path):
+                        raise ScopeDetectionError(
+                            f"Forbidden reintroduction or modification of retired "
+                            f"legacy path '{changed_path}': {retired.reason}"
+                        )
+                    for repl_mod in retired.replacement_modules:
+                        if repl_mod in registry.modules:
+                            impacted_modules.add(repl_mod)
+                    test_targets.extend(
+                        _existing_paths(retired.replacement_tests, exists)
+                    )
+                    continue
                 module = _find_module_for_path(changed_path, registry)
                 if module is None:
-                    retired = _find_retired_path(changed_path, registry)
-                    if retired is not None:
-                        if not _is_removal_side(change, changed_path):
-                            raise ScopeDetectionError(
-                                f"Forbidden reintroduction or modification of retired "
-                                f"legacy path '{changed_path}': {retired.reason}"
-                            )
-                        for repl_mod in retired.replacement_modules:
-                            if repl_mod in registry.modules:
-                                impacted_modules.add(repl_mod)
-                        test_targets.extend(
-                            _existing_paths(retired.replacement_tests, exists)
-                        )
-                        continue
                     raise ScopeDetectionError(
                         f"Unregistered production file '{changed_path}'. "
                         "Add its module to docs/audit/quality/"

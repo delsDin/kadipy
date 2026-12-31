@@ -1,5 +1,7 @@
 # Façade météo (`kadi.weather.session`)
 
+> **Avis d'archive historique (v1.2.2) :** Les exemples narratifs de cette page correspondent à KadiPy `v1.2.2`. La référence API générée ci-dessous reflète la façade `Weather` de KadiPy `v2.0.0` ; consulter [docs/migration.md](../../migration.md) (section 5) pour le guide complet de migration v2.
+
 `Weather` est le point d'entrée principal du module `kadi.weather`.
 Elle orchestre les composants internes (`Location`, `WeatherLoader`, `Phenology`,
 `Hydrology`, `Risk`) et expose une API simple et unifiée pour toutes les

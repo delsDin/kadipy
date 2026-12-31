@@ -109,7 +109,7 @@ def test_scenario_03_two_migrated_modules() -> None:
 
 
 def test_scenario_04_module_and_shared_module() -> None:
-    """Scenario 4: PR modifying a shared module also triggers consumers."""
+    """Scenario 4: PR modifying a shared module also triggers active consumers."""
     reg = _registry_with_statuses(
         **{"kadi.market": "quality_validated", "kadi.weather": "quality_validated"}
     )
@@ -118,11 +118,11 @@ def test_scenario_04_module_and_shared_module() -> None:
     result = compute_scope(changes, reg)
 
     assert result.detected_modules == ("kadi._sources",)
-    assert result.impacted_modules == ("kadi._sources", "kadi.market", "kadi.weather")
+    assert result.impacted_modules == ("kadi._sources", "kadi.market")
     assert "kadi/market" in result.ruff_targets
     assert "kadi/market" in result.mypy_targets
-    assert "kadi/weather" in result.mypy_targets
-    assert "tests/weather" in result.test_targets
+    assert "kadi/weather" not in result.mypy_targets
+    assert "tests/test_sources" in result.test_targets
     assert "tests/test_market" in result.test_targets
 
 
@@ -369,13 +369,22 @@ def test_incremental_strict_weather_submodules_are_detected_for_mypy_and_ruff() 
     assert "kadi/weather/series.py" in result.ruff_targets
     assert "kadi/weather/providers.py" in result.ruff_targets
 
-    # Legacy unmigrated weather siblings remain excluded from strict ruff/mypy targets.
-    legacy_result = compute_scope(
-        [FileChange(status="M", path="kadi/weather/data.py")], reg
-    )
-    assert legacy_result.run_mypy is False
-    assert legacy_result.run_ruff is False
-    assert "kadi/weather/data.py" not in legacy_result.mypy_targets
+    # Retired legacy weather files are blocked from modification or reintroduction,
+    # while deleting them routes to v2 weather replacement tests.
+    for retired_weather in (
+        "kadi/weather/data.py",
+        "kadi/weather/phenology.py",
+        "kadi/weather/hydrology.py",
+        "kadi/weather/risk.py",
+    ):
+        with pytest.raises(ScopeDetectionError, match="retired legacy path"):
+            compute_scope([FileChange(status="M", path=retired_weather)], reg)
+        deleted_result = compute_scope(
+            [FileChange(status="D", path=retired_weather)], reg
+        )
+        assert "kadi.weather" in deleted_result.impacted_modules
+        assert "tests/unit/weather" in deleted_result.test_targets
+        assert retired_weather not in deleted_result.mypy_targets
 
     # Config changes (such as pyproject.toml) also include strict weather submodules.
     cfg_result = compute_scope([FileChange(status="M", path="pyproject.toml")], reg)

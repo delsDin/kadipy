@@ -1,5 +1,7 @@
 # Phenology (`kadi.weather.phenology`)
 
+> **Historical archive notice (v1.2.2):** `kadi.weather.phenology.Phenology` was retired in KadiPy `v2.0.0` (Phase 4 T9, `ADR-0004`) and replaced by the pure functions in `kadi.weather.season` (`onset`, `cessation`) and `kadi.weather.growth` (`growing_degree_days`, `CROP_PARAMS`). See [docs/migration.md](../../migration.md) (Section 5).
+
 The `Phenology` class manages phenological analysis for a location. It detects the start (`onset`) and end (`cessation`) of the agricultural season, and calculates growing degree days (GDD) for key crops in the Benin region.
 
 It is used internally by the `Weather` facade, but can also be instantiated directly.
@@ -224,4 +226,4 @@ print(f"Progress : {gdd['pct_cycle']} % - {gdd['phenology_stage']}")
 
 ---
 
-::: kadi.weather.phenology.Phenology
+*(API reference archived: `kadi.weather.phenology.Phenology` was retired in KadiPy `v2.0.0`. Use `kadi.weather.season` and `kadi.weather.growth`.)*

@@ -1,5 +1,7 @@
 # Climate Risks (`kadi.weather.risk`)
 
+> **Historical archive notice (v1.2.2):** `kadi.weather.risk.Risk` was retired in KadiPy `v2.0.0` (Phase 4 T9, `ADR-0004`) and replaced by `kadi.weather.drought` (`spi`, `drought_severity`, `markov_transitions`, `hurst_exponent`, `rain_probability`). See [docs/migration.md](../../migration.md) (Section 5).
+
 The `Risk` class evaluates climate risks for a given location. It calculates drought indices (SPI, Markov, Hurst) and forecasts short-term precipitation probability.
 
 It is used internally by the `Weather` facade, but can also be instantiated directly for custom analysis.
@@ -269,4 +271,4 @@ print(f"Recommendation : {prob['recommendation']}")
 
 ---
 
-::: kadi.weather.risk.Risk
+*(API reference archived: `kadi.weather.risk.Risk` was retired in KadiPy `v2.0.0`. Use `kadi.weather.drought`.)*

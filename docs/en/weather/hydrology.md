@@ -1,5 +1,7 @@
 # Hydrology (`kadi.weather.hydrology`)
 
+> **Historical archive notice (v1.2.2):** `kadi.weather.hydrology.Hydrology` was retired in KadiPy `v2.0.0` (Phase 4 T9, `ADR-0004`) and replaced by `kadi.weather.water` (`et0_hargreaves`, `et0_penman_monteith`, `runoff`, `water_balance`, `water_balance_report`). See [docs/migration.md](../../migration.md) (Section 5).
+
 The `Hydrology` class models soil water balance for an agricultural plot. It calculates reference evapotranspiration (ET0), daily runoff (SCS-CN), and the full water balance according to the FAO-56 standard.
 
 It is used internally by the `Weather` facade, but can also be instantiated directly for specific analyses.
@@ -322,4 +324,4 @@ print(f"ETc = ET0 x Kc = {et0:.2f} x {kc} = {et0 * kc:.2f} mm/day")
 
 ---
 
-::: kadi.weather.hydrology.Hydrology
+*(API reference archived: `kadi.weather.hydrology.Hydrology` was retired in KadiPy `v2.0.0`. Use `kadi.weather.water`.)*

@@ -1,179 +1,73 @@
-# Module kadi.weather
+# `kadi.weather` (KadiPy 2.0.0)
 
-Le module `weather` est le composant météorologique de KadiPy. Il fournit
-une interface unifiée pour accéder aux données climatiques historiques et
-prévisionnelles, et les transformer en indicateurs directement utiles pour
-l'agriculture béninoise.
-
----
-
-## Ce que fait ce module
-
-Il ne se contente pas de télécharger de la donnée brute. Chaque appel
-retourne un résultat interprétable par un agronome ou un conseiller agricole.
-
-**Phénologie**
-
-Détection automatique du démarrage et de la fin de la saison des pluies.
-Le module choisit l'algorithme adapté à la zone géographique : Sivakumar
-pour le régime unimodal du Nord, et Walter-Anyadike pour le régime bimodal
-du Sud. Le calcul des degrés-jours de croissance (GDD) permet de suivre le
-stade phénologique de la culture en cours.
-
-**Hydrologie**
-
-Modélisation du cycle de l'eau dans le sol selon les normes FAO-56.
-L'évapotranspiration de référence (ET0) est calculée par la méthode
-Hargreaves-Samani. Le bilan hydrique journalier est produit par culture
-et par type de sol béninois.
-
-**Risques climatiques**
-
-Calcul d'indices de sécheresse (SPI, Markov, Exposant de Hurst) et
-probabilité de pluie à court terme pour anticiper le lessivage des intrants
-ou les risques de pertes de récolte.
-
-**Fonctionnement hors ligne (offline-first)**
-
-Un cache SQLite local stocke automatiquement les données téléchargées.
-Si le terrain n'offre pas de connexion internet, le module utilise les
-dernières données en cache de manière transparente.
-
----
+The `kadi.weather` package provides agroclimatic data access, validated daily weather series construction, phenology, crop thermal time (GDD), FAO-56 hydrology and soil water balance, WMO drought and short-term rain-risk indicators, locality reporting, and an isolated offline simulation entrypoint for Benin.
 
 ## Architecture
 
-Le module est construit autour d'une façade principale (`Weather`)
-qui orchestre le chargement des composants à la demande pour limiter la
-consommation de mémoire et de bande passante.
+All public APIs are English-only (`ADR-0006`), strictly typed (`mypy --strict`), immutable (`@dataclass(frozen=True, slots=True)`), and perform zero network, filesystem, or cache I/O on import (`CC-07`) or facade construction (`FR-WE-70`).
 
+```text
+kadi/weather/
+  __init__.py          # 61 public v2 exports (simulation excluded by design)
+  _benin_boundary.py   # Compiled UN SALB / HDX Benin ADM0 polygon (pure Python)
+  location.py          # Location, AgroclimaticZone, RainfallRegime
+  providers.py         # OpenMeteoProvider (default), ChirpsProvider (extra geo), SoilGridsProvider
+  series.py            # WeatherSeries, build_daily_series, merge_precipitation_series, validate_weather_series
+  season.py            # onset (Sivakumar / Walter-Anyadike), cessation
+  growth.py            # growing_degree_days, CROP_PARAMS, CropGrowthParams, GDDResult
+  water.py             # et0_hargreaves, et0_penman_monteith, runoff, water_balance, water_balance_report
+  drought.py           # spi (WMO-No. 1090), drought_severity (7 McKee classes), markov_transitions, hurst_exponent, rain_probability
+  report.py            # LocalityReport, locality_report, export_locality_report (CSV/JSON)
+  simulation.py        # Isolated offline simulated_weather and SyntheticWeatherProvider (outside __all__)
+  session.py           # Weather facade conforming structurally to kadi._types.RainForecast
 ```
-Weather
-    |
-    ├── Location          -> Coordonnées GPS + zone agro-écologique
-    ├── WeatherLoader     -> Requêtes Open-Meteo / CHIRPS + cache SQLite
-    ├── Phenology         -> Sivakumar, Walter-Anyadike, GDD
-    ├── Hydrology         -> ET0 Hargreaves, bilan hydrique FAO
-    └── Risk              -> SPI, Markov, probabilité de pluie
-```
 
----
-
-## Utilisation
-
-### Initialisation
+## Quick Start
 
 ```python
-from kadi.weather import Weather
+from kadi.weather import Location, Weather, export_locality_report
 
-# Le module détecte automatiquement la zone agro-écologique
-# depuis les coordonnées (Nord, Centre ou Sud Bénin).
-session = Weather(lat=9.3333, lon=2.6333, name="Parakou")
+loc = Location(lat=9.3372, lon=2.6303, name="Parakou")
+print(loc.zone, loc.regime)  # "north", "unimodal"
+
+weather = Weather(lat=9.3372, lon=2.6303, name="Parakou")
+forecast = weather.forecast(days=7)
+history = weather.history(start="1996-01-01", end="2025-12-31")
+onset_res = weather.onset(year=2025)
+cess_res = weather.cessation(year=2025)
+gdd_res = weather.growing_degree_days(
+    crop="maize", start="2025-05-01", end="2025-08-28"
+)
+balance = weather.water_balance(
+    crop="maize", soil="ferruginous", start="2025-05-01", end="2025-08-28"
+)
+drought_res = weather.drought(method="spi", window_months=3)
+rain_res = weather.rain_probability(days=3)
+report = weather.locality_report(crops=("maize",), sowing_date="2025-05-01")
+export_locality_report(report, "parakou_report.json")
 ```
 
-### Données brutes
+## Isolated Offline Simulation (`CR-0006` / `QU-4-B`)
+
+Production `Weather(...)` has no `simulated` argument and never switches to synthetic data on network failure (`CC-01`). Training, demonstrations, and offline deterministic workflows use the isolated module `kadi.weather.simulation`:
 
 ```python
-# Prévisions pour les 3 prochains jours
-previsions = session.forecast(days=3)
-print(previsions["data"])
+from kadi.weather.simulation import simulated_weather
 
-# Historique des températures sur 1 mois
-historique = session.historical(metric="temperature", months=1)
+demo = simulated_weather(lat=9.3372, lon=2.6303, name="Parakou", seed=42)
+demo_report = demo.locality_report(crops=("maize",), sowing_date="2025-05-15")
+assert demo_report.simulated is True
 ```
 
-### Phénologie
+Synthetic series are strictly for training, demonstrations, and offline tests; they are not scientific evidence and must never support real agronomic or financial decisions.
 
-```python
-# Date estimée de démarrage de la saison des pluies
-debut = session.onset()
-print("Début estimé :", debut["onset_date"])
+## Optional Dependencies (`ADR-0010`)
 
-# Date estimée de fin de saison
-fin = session.cessation()
-print("Fin estimée  :", fin["cessation_date"])
+- Base install runs Open-Meteo, SoilGrids, `Location`, phenology, GDD, hydrology, drought, locality reporting, and simulation without any geospatial packages.
+- `ChirpsProvider` requires the optional `geo` extra (`pip install "kadipy[geo]"`); calling CHIRPS without it raises `ConfigurationError(..., extra="geo")`.
 
-# Suivi du stade phénologique du maïs semé le 1er mai
-gdd = session.gdd(crop="maize", start="2026-05-01")
-print("Stade phénologique :", gdd["phenology_stage"])
-```
+## Scientific Reserves and Migration
 
-### Hydrologie
-
-```python
-# Bilan hydrique sur la période historique disponible
-bilan = session.water_balance(crop="maize", soil_type="ferrugineux")
-print(bilan[["precip", "et0", "deficit_eau", "reserve_utile"]].tail())
-```
-
-### Risques et alertes
-
-```python
-# Probabilité de pluie et recommandation pour les 2 prochains jours
-risque = session.rain_prob(days=2)
-print("Recommandation :", risque["recommendation"])
-
-# Indice de sécheresse sur 3 mois glissants
-secheresse = session.drought(method="spi", window=3)
-print("Sévérité :", secheresse["drought_severity"])
-```
-
----
-
-## Intégration avec kadi.market (Phase 4)
-
-Le module weather est utilisé directement par `kadi.market` depuis la
-Phase 4. La probabilité de pluie entre dans le calcul du coefficient
-logistique (`gamma_route`) et dans le score de confiance des
-recommandations d'arbitrage.
-
-```python
-from kadi.weather import Weather
-from kadi.market import Market
-
-session = Weather(lat=9.30, lon=2.08, name="Parakou")
-marche = Market(lat=9.30, lon=2.08, location="Parakou", weather=session)
-
-risque = marche.climate_risk(ahead=7)
-print(risque["recommendation"])
-```
-
----
-
-## Zones agro-écologiques reconnues
-
-| Zone | Latitude | Régime pluviométrique | Algorithme utilisé |
-|------|----------|-----------------------|--------------------|
-| Nord | ≥ 9.0° N | Unimodal | Sivakumar |
-| Centre | 7.5° N ≤ lat < 9.0° N | Bimodal | Walter-Anyadike bimodal (profil hybride) |
-| Sud | < 7.5° N | Bimodal | Walter-Anyadike |
-
----
-
-## Dépendances
-
-- `requests` : requêtes vers Open-Meteo et CHIRPS
-- `pandas` / `numpy` : manipulation des séries temporelles
-- `scipy` (optionnel) : calcul avancé de l'indice SPI
-
----
-
-## Tests
-
-```bash
-pytest tests/weather/ -v
-```
-
----
-
-## Améliorations prévues
-
-**Intégration de Penman-Monteith (FAO-56) dans le bilan hydrique**
-`Hydrology.et0_fao56_penman()` est déjà disponible en appel direct. Son
-intégration automatique dans `water_balance()` à la place de
-Hargreaves-Samani (à partir du rayonnement solaire, du vent et de
-l'humidité Open-Meteo) reste prévue pour la v1.3.0.
-
-**Alertes climatiques extrêmes**
-Ajouter une méthode `extreme_weather_alerts()` pour détecter les vagues de
-chaleur (> 40 °C) et les précipitations diluviennes (> 50 mm/j).
+- `CROP_PARAMS` (`gdd_required`), `SOIL_PARAMS`, and SCS-CN AMC thresholds remain explicitly documented as provisional pending Benin agronomist/pedologist (INRAB) validation; custom `SoilParameters`, `t_upper`, and `depletion_fraction` can be injected explicitly.
+- `rain_probability` (`RainProbResult`) is flagged `experimental=True`, `calibrated=False`, `event_aligned=False` (`DE-6`) pending empirical calibration against paired Beninese rain-gauge observations.
+- See `docs/migration.md` (Section 5) and `docs/specifications/contracts/weather-contracts.md` for full v1.2.2 to v2.0.0 migration details and normative contracts.

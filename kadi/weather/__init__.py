@@ -4,14 +4,11 @@ Importing ``kadi.weather`` performs zero filesystem, environment, or network I/O
 and loads neither legacy modules nor optional ``geo`` dependencies (``CC-07``).
 Isolated synthetic simulation lives exclusively in :mod:`kadi.weather.simulation`
 and is intentionally excluded from ``kadi.weather.__all__`` (``CR-0006`` /
-``QU-4-B``). Legacy v1.2.2 domain classes remain lazily resolvable via static
-local imports until their coordinated removal in Phase 4 T9; ``WeatherSession``
-has been removed per ``ADR-0004``.
+``QU-4-B``). Legacy v1.2.2 domain modules and compatibility shims have been
+retired per ``ADR-0004``.
 """
 
 from __future__ import annotations
-
-import warnings
 
 from kadi.weather.drought import (
     PROVISIONAL_FORECAST_WEIGHTS,
@@ -150,61 +147,3 @@ __all__ = [
     "water_balance",
     "water_balance_report",
 ]
-
-_DEPRECATED_LEGACY_MAP: dict[str, str] = {
-    "WeatherData": "WeatherLoader",
-    "RiskIndicators": "Risk",
-}
-
-
-def _resolve_legacy_class(name: str) -> object | None:
-    """Resolve an unmigrated Phase 4 legacy class via static lazy import."""
-    if name == "WeatherLoader":
-        from kadi.weather.data import WeatherLoader
-
-        return WeatherLoader
-    if name == "Phenology":
-        from kadi.weather.phenology import Phenology
-
-        return Phenology
-    if name == "Hydrology":
-        from kadi.weather.hydrology import Hydrology
-
-        return Hydrology
-    if name == "Risk":
-        from kadi.weather.risk import Risk
-
-        return Risk
-    return None
-
-
-def __getattr__(name: str) -> object:
-    """Lazily resolve unmigrated Phase 4 legacy weather classes without eager I/O.
-
-    Args:
-        name: Requested attribute name on ``kadi.weather``.
-
-    Returns:
-        The resolved attribute.
-
-    Raises:
-        AttributeError: If ``name`` is not a public export or transitional class.
-    """
-    legacy = _resolve_legacy_class(name)
-    if legacy is not None:
-        globals()[name] = legacy
-        return legacy
-
-    if name in _DEPRECATED_LEGACY_MAP:
-        new_name = _DEPRECATED_LEGACY_MAP[name]
-        warnings.warn(
-            f"kadi.weather.{name} is deprecated and will be removed in KadiPy v2.0. "
-            f"Use {new_name} instead.",
-            category=DeprecationWarning,
-            stacklevel=2,
-        )
-        resolved = _resolve_legacy_class(new_name)
-        if resolved is not None:
-            return resolved
-
-    raise AttributeError(f"module 'kadi.weather' has no attribute '{name}'")

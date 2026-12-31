@@ -1,5 +1,7 @@
 # Weather Facade (`kadi.weather.session`)
 
+> **Historical archive notice (v1.2.2):** The narrative examples on this page reflect KadiPy `v1.2.2`. The live API reference below reflects the KadiPy `v2.0.0` `Weather` facade; see [docs/migration.md](../../migration.md) (Section 5) for the full v2 migration guide.
+
 `Weather` is the main entry point of the `kadi.weather` module. It orchestrates internal components (`Location`, `WeatherLoader`, `Phenology`, `Hydrology`, `Risk`) and exposes a simple, unified API for all weather and agronomic capabilities.
 
 ---

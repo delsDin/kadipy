@@ -2,7 +2,7 @@
 
 This guide documents breaking changes and step-by-step migration patterns from KadiPy `v1.2.2` to KadiPy `v2.0.0` (see `ADR-0004` and `ADR-0006`).
 
-> **Scope note:** KadiPy `v2.0.0` is being delivered incrementally across refactor phases. This document currently covers core infrastructure (Phase 2), the completed `kadi.io` module (Phase 3, lots T2 through T6), the functional `kadi.processing` submodules (`clean`, `validate`, `normalize`, `pipeline`; Phase 3, lots T7 through T10; built-in crop/market reference tables remain gated by `G4` / `DE-3`), and the complete removal of legacy `kadi.kidas` (Phase 3, lot T11). Sections for `kadi.weather` and `kadi.market` will be added as their respective phases complete.
+> **Scope note:** KadiPy `v2.0.0` is being delivered incrementally across refactor phases. This document currently covers core infrastructure (Phase 2), the completed `kadi.io` module (Phase 3, lots T2 through T6), the functional `kadi.processing` submodules (`clean`, `validate`, `normalize`, `pipeline`; Phase 3, lots T7 through T10; built-in crop/market reference tables remain gated by `G4` / `DE-3`), the complete removal of legacy `kadi.kidas` (Phase 3, lot T11), and the completed `kadi.weather` module (Phase 4, lots T0 through T9, including the retirement of legacy `kadi/weather/{data,phenology,hydrology,risk}.py`). The section for `kadi.market` will be added in Phase 5.
 
 ## 1. Core Principles of KadiPy 2.0.0
 
@@ -178,4 +178,61 @@ with CacheStore(Path(".cache/kadi_v2.db")) as store:
     )
     df = result.data
     report = result.report
+```
+
+## 5. Migrating `kadi.weather` from `v1.2.2` to `v2.0.0` (`ADR-0004`, `ADR-0006`, `ADR-0010`)
+
+In `v1.2.2`, `kadi.weather` exposed stateful legacy classes (`WeatherLoader`, `Phenology`, `Hydrology`, `Risk`), deprecated aliases (`WeatherSession`, `WeatherData`, `RiskIndicators`), French labels (`Sud`, `Centre`, `Nord`, `ferrugineux`, `manioc`, `deficit_eau`), implicit SQLite/JSON cache creation inside constructors, silent fallbacks (for example `0.0 mm` precipitation imputation, `"ferrugineux"` default soil, `0.5/0.5` Markov probabilities, CHIRPS fallback to Open-Meteo), and dictionary return values.
+
+In `v2.0.0`, the legacy modules `kadi/weather/{data,phenology,hydrology,risk}.py` and all v1.x shims (`__getattr__`, `WeatherSession`, `WeatherData`, `RiskIndicators`, `historical`, `gdd`, `rain_prob`, `drought_index`) are removed. Importing those legacy submodules raises `ModuleNotFoundError`.
+
+### 5.1 API and Behavior Mapping
+
+| v1.2.2 API (`kadi.weather`) | v2.0.0 Replacement (`kadi.weather`) | Key Behavioral Changes |
+|---|---|---|
+| `Location(lat, lon, name)` (mutable, bbox, French zones) | `kadi.weather.Location(lat, lon, name)` | `@dataclass(frozen=True, slots=True)`, full UN SALB Benin ADM0 polygon pure-Python `covers` (`CR-0001`), English zones (`south`, `centre`, `north`) and regimes (`bimodal`, `transitional`, `unimodal`, `CR-0002`), zero constructor I/O (`FR-WE-70`). |
+| `WeatherLoader` / `WeatherData` | `OpenMeteoProvider`, `ChirpsProvider`, `SoilGridsProvider`, `fetch_merged_history`, `build_daily_series`, `merge_precipitation_series`, `validate_weather_series`, `WeatherSeries` | Transport via `kadi._http.HttpClient`, cache via `kadi.cache.CacheStore` (zero `pickle`), Open-Meteo default, CHIRPS v3.0 opt-in behind `kadipy[geo]` (`ADR-0010`), SoilGrids outside `geo` with zero `"ferrugineux"` fallback, missing precipitation preserved as `NaN` (`CR-0003`), tabular payloads accessed via `.to_dataframe()`. |
+| `Phenology.onset()` / `cessation()` / `gdd()` | `kadi.weather.onset(...)`, `cessation(...)`, `growing_degree_days(...)`, `CROP_PARAMS` | Pure functions returning frozen `OnsetResult`, `CessationResult`, `GDDResult`; progressive cumulative Walter-Anyadike (`bimodal`/`transitional`), invariant `cessation >= onset`, `reliable = (years_count >= 30)`, English crop names only (no `"manioc"` alias), optional `t_upper`, `DataError` on missing temperatures. |
+| `Hydrology.et0_*` / `runoff_cn` / `compute_water_balance` | `et0_hargreaves`, `et0_penman_monteith`, `runoff`, `water_balance`, `water_balance_report`, `SOIL_PARAMS`, `CROP_KC`, `CROP_DEPLETION_FRACTION` | FAO-56 Penman-Monteith with explicit `elevation_m` and Eq. 39 net longwave radiation; FAO-56 Chapter 8 root-zone water balance (`RAW`, realized `Ks`, `ETa`, `unmet_etc_mm`, `deep_percolation_mm`, exact mass closure, pre-period AMC seeding, atomic `DataError` with ISO dates on missing data, `CR-0004`); English soil classes (`ferruginous`, `ferrallitic`, `sandy`, `loamy`) and stages (`initial`, `mid`, `end`). |
+| `Risk.spi()` / `markov()` / `hurst()` / `rain_prob()` | `spi`, `drought_severity`, `markov_transitions`, `hurst_exponent`, `rain_probability`, `RainProbResult` | WMO-No. 1090 calendar-month stratified SPI (`window_months` in `1..24`, strict incomplete-month exclusion, `H(0) = q`), 7 symmetric McKee classes (`extremely_wet` to `extremely_dry`, `CR-0005`), vectorized R/S Hurst, experimental bounded rain-risk score (`DE-6-A`: `experimental=True`, `calibrated=False`, `event_aligned=False`, horizons `J+1..J+7`, no `0.5/0.5` fallback). |
+| `Weather(...)` facade (`historical`, `gdd`, `rain_prob`, `loader`) | `kadi.weather.Weather(...)` (`location`, `forecast`, `history`, `onset`, `cessation`, `growing_degree_days`, `drought`, `rain_probability`, `water_balance`, `water_balance_report`, `locality_report`) | Zero I/O or cache creation in `__init__` (`FR-WE-70`), in-memory session reuse (`FR-WE-72`), structural conformance to `kadi._types.RainForecast`, immutable frozen result records (`FR-WE-74`), no `simulated` flag on production `Weather(...)`. |
+| New in v2.0.0 (`UC-6`, `QU-1-A`) | `LocalityReport`, `locality_report`, `export_locality_report` | Offline locality summary with explicit `unavailable_indicators` degradation and CSV/JSON export via `kadi.io.write` including `simulated` and `input_provenance`. |
+| New in v2.0.0 (`UC-8`, `CR-0006` / `QU-4-B`) | `kadi.weather.simulation.simulated_weather` (intentionally excluded from `kadi.weather.__all__`) | Dedicated offline training/demo entrypoint (`0` network, `0` persistent cache, `0` `geo`), deterministic local `default_rng` via `seed`, canonical `kadi-synthetic-weather` provenance, viral `simulated=True`. |
+
+### 5.2 Optional Geospatial Extra (`ADR-0010`) and Scientific Reserves
+
+1. **Unified `geo` extra:** Install `pip install "kadipy[geo]"` only when using `ChirpsProvider`, `read_netcdf`, `write_netcdf`, or `add_geometry`. Calling them without `geo` raises `ConfigurationError(..., extra="geo")`. Standard Open-Meteo, SoilGrids, phenology, hydrology, drought, locality reporting, and isolated simulation run without any geospatial package.
+2. **Legacy caches untouched:** KadiPy `v2.0.0` never opens, migrates, or deletes legacy `~/.kadi/cache.db` or `~/.kadi/soilgrids_cache.json` files.
+3. **Explicit scientific limits:** `CROP_PARAMS.gdd_required`, `SOIL_PARAMS`, and SCS-CN AMC thresholds remain explicitly marked as provisional pending Benin agronomist/pedologist (INRAB) validation; `rain_probability` remains flagged `experimental=True, calibrated=False, event_aligned=False` (`DE-6`) pending paired Beninese rain-gauge calibration.
+
+### Before (KadiPy v1.2.2)
+
+```python
+from kadi.weather import Weather
+
+w = Weather(lat=9.34, lon=2.63, name="Parakou")
+gdd = w.gdd(crop="maize", start="2025-05-01")
+bilan = w.water_balance(crop="maize", soil_type="ferrugineux")
+risque = w.rain_prob(days=3)
+```
+
+### After (KadiPy v2.0.0)
+
+```python
+from kadi.weather import Weather, export_locality_report
+from kadi.weather.simulation import simulated_weather
+
+# Production workflow (zero I/O at construction; requires network or CacheStore)
+w = Weather(lat=9.34, lon=2.63, name="Parakou")
+gdd = w.growing_degree_days(crop="maize", start="2025-05-01", end="2025-08-28")
+balance = w.water_balance(
+    crop="maize", soil="ferruginous", start="2025-05-01", end="2025-08-28"
+)
+daily_df = balance.to_dataframe()
+rain = w.rain_probability(days=3)
+
+# Isolated offline training/demo workflow (explicit import outside kadi.weather.__all__)
+demo = simulated_weather(lat=9.34, lon=2.63, name="Parakou", seed=42)
+report = demo.locality_report(crops=("maize",), sowing_date="2025-05-15")
+export_locality_report(report, "parakou_demo.json")
 ```
