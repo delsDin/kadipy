@@ -488,11 +488,11 @@ Conformément à l'arbitrage `1C-1` approuvé par le mainteneur (`2026-12-31`), 
 - [x] UC-2, UC-3, UC-5 (contrat météo), UC-6 et UC-8 (côté météo) vérifiés (`T9.5`).
 - [x] Exports CSV/JSON vérifiés (`QU-1-A`, `kadi.io.write`).
 - [x] Dépendances legacy inventoriées et décision de suppression documentée (`t9-legacy-retirement-audit.md`, exécution physique en PR 2).
-- [ ] Suppression physique legacy autorisée exécutée, `mutmut` (`>= 70 %`) et `interrogate` (`100 %`) ajoutés et validés, tests, Ruff, mypy strict et import-linter validés (PR 2).
-- [ ] CI bloquante verte sur le SHA candidat (PR 2).
-- [ ] Matrices actualisées sans altérer `t0_status` (PR 3).
-- [ ] Réserves ouvertes conservées et suivies (PR 3).
-- [ ] Rapport final et décision de clôture approuvés (PR 3).
+- [x] Suppression physique legacy autorisée exécutée, `mutmut` (`>= 70 %` : `76,34 %` à `83,25 %`) et `interrogate` (`100,0 %`) ajoutés et validés, tests, Ruff, mypy strict et import-linter validés (PR `#374`, `ed5dd17c5e491478e8000ae4103981851cc38007`).
+- [x] CI bloquante verte sur le SHA candidat (`19/19` checks `success` sur PR `#374`, tête `d4bb3b60d3ffa3c257904ac18f8028e8fd5b4788`).
+- [x] Matrices actualisées sans altérer `t0_status` (PR 3, `docs/phase4-t9-closure-decision`).
+- [x] Réserves ouvertes conservées et suivies (`DE-6`, paramètres provisoires INRAB, `G4/DE-3`, `QU-5`, `SPEC-006`, `D7`, consultations externes `pending`).
+- [x] Rapport final et décision de clôture approuvés (Option B - Clôture technique avec réserves dans `docs/audit/phase-4/t9-closure-decision.md` et promotion `kadi.weather` -> `quality_validated`).
 
 ## 10. Réserves et décisions qui restent ouvertes
 

@@ -1,16 +1,16 @@
-# Rapport d'audit technique T9 - `kadi.weather` (`T9-L1` à `T9-L5` et `T9-L7` baseline)
+# Rapport d'audit technique T9 - `kadi.weather` (`T9-L1` à `T9-L5` et `T9-L7`)
 
 | Champ | Valeur |
 |---|---|
 | Projet | KadiPy 2.0.0 (`delsDin/kadipy`) |
-| Phase / Lot | Phase 4 - Weather, lot T9 (PR 1 fusionnée `#373` à `da4b204` ; PR 2 retrait legacy et vérifications locales `T9.6`/`T9.7`) |
+| Phase / Lot | Phase 4 - Weather, lot T9 (PR 1 `#373` fusionnée à `da4b204` ; PR 2 `#374` fusionnée à `ed5dd17` ; PR 3 décision de clôture T9.9) |
 | Branche cible | `refactor/v2.0.0` |
-| SHA audité (`refactor/v2.0.0`) | PR 1 : `1106f696790ec5a8196ceb2dd659d4af04361101` (PR `#372`) ; PR 2 basée sur `da4b204afbb8181bde1b6186f23d90aeccd8a61a` (PR `#373` fusionnée le `2026-12-31T16:18:25Z`) |
-| Branches de travail | PR 1 : `docs/phase4-t9-audit-and-legacy-inventory` (`#373`, fusionnée) ; PR 2 : `refactor/phase4-t9-legacy-retirement` |
+| SHA audité (`refactor/v2.0.0`) | PR 1 : `1106f696790ec5a8196ceb2dd659d4af04361101` (PR `#372`) ; PR 2 : fusionnée `ed5dd17c5e491478e8000ae4103981851cc38007` (tête CI `d4bb3b60d3ffa3c257904ac18f8028e8fd5b4788`, PR `#374` fusionnée le `2026-12-31T17:03:31Z`) |
+| Branches de travail | PR 1 : `docs/phase4-t9-audit-and-legacy-inventory` (`#373`, fusionnée) ; PR 2 : `refactor/phase4-t9-legacy-retirement` (`#374`, fusionnée) ; PR 3 : `docs/phase4-t9-closure-decision` |
 | Date d'audit | `2026-12-31` |
 | Environnement d'audit | `.kadi_venv` (Python `3.14.4`, `uv.lock` `93` paquets en PR 1, `103` paquets en PR 2 après ajout de `interrogate==1.7.0` et `mutmut==3.10.0`) |
-| Arbitrages mainteneur appliqués | `1A + 1C-1` (3 PR séquentielles + 3 livrables consolidés), `2A` (retrait ciblé des 4 fichiers legacy en PR 2, composants Phase 5 protégés, tests `kadi._sources` déplacés dans `tests/test_sources/`), `3B` (ajout `mutmut` + `interrogate` en PR 2 pour T9.7), `4A` (documentation et `CR-0002` en PR 2), `5A` (cible Clôture technique avec réserves + `quality_validated` en PR 3 si T9.7 vert) |
-| Statut registre `kadi.weather` | `not_started` (conservé intact dans PR 1 et PR 2 jusqu'à la décision T9.9 en PR 3) |
+| Arbitrages mainteneur appliqués | `1A + 1C-1` (3 PR séquentielles + 3 livrables consolidés), `2A` (retrait ciblé des 4 fichiers legacy en PR 2, composants Phase 5 protégés, tests `kadi._sources` déplacés dans `tests/test_sources/`), `3B` (ajout `mutmut` + `interrogate` en PR 2 pour T9.7), `4A` (documentation et `CR-0002` en PR 2), `5A` (Option B - Clôture technique avec réserves + `quality_validated` actés en PR 3 dans `t9-closure-decision.md`) |
+| Statut registre `kadi.weather` | Promu à `quality_validated` en PR 3 (avec réserves documentées dans `docs/audit/phase-4/t9-closure-decision.md`) |
 
 ## 1. Contrôle d'entrée et gel du périmètre (`T9.0`)
 
@@ -155,7 +155,7 @@ Toutes les vérifications ci-dessous ont été exécutées localement dans `.kad
 | Couverture combinée globale `kadi/` | **`93 %`** (`9 712` stmts, `601` miss, `3 482` branches, `260` partielles) | Vert (`>= 85 %`) |
 | Environnement vierge temporaire **sans** `--extra geo` (commande exacte CI `tests-no-geo`) | **`Base install OK: 0 geo packages installed.` ; `378 passed, 10 skipped in 20.23s`** (`0` échec) | Vert local |
 | Packaging wheel (`uv build --wheel`) | `kadipy-2.0.0.dev0-py3-none-any.whl` contient exactement les `12` fichiers v2 `kadi/weather/*.py` et `0` fichier legacy (`data.py`, `phenology.py`, `hydrology.py`, `risk.py` absents) | Vert local |
-| CI GitHub Actions sur le SHA candidat de PR 2 | À vérifier sur PR 2 (`Python 3.12`/`3.13`/`3.14`, `tests-no-geo`, `tests-xls`, `offline-integration`, `quality-gate`, `Gitleaks`, `CodeQL`) avant décision finale T9.9 en PR 3 | En attente CI PR 2 |
+| CI GitHub Actions sur le SHA candidat de PR `#374` (`d4bb3b60d3ffa3c257904ac18f8028e8fd5b4788`, fusionnée `ed5dd17c5e491478e8000ae4103981851cc38007`) | **`19/19` check runs `success`** (`0` échec, `0` skipped) : `Tests` (run `53003950659` : `Python 3.12`/`3.13`/`3.14`, `tests-no-geo`, `tests-xls`, `offline-integration`, `Tests d'intégration (réseau réel)`), `Quality` (run `53003950805` : `detect-scope`, `ruff-targeted`, `mypy-targeted`, `tests-targeted`, `import-linter`, `quality-gate`, `quality-global-advisory`), `Secrets Scan` (runs `53003950602`/`53003947381`), `CodeQL` (run `53003948318`). Décision formelle T9.9 consignée dans `docs/audit/phase-4/t9-closure-decision.md`. | **Vert CI (`19/19`)** |
 
 ## 8. Registre des anomalies détectées (`10-plan-t9-qualite-audit-cloture.md` §11)
 

@@ -369,7 +369,7 @@
     },
     "kadi.weather": {
       "qualified_name": "kadi.weather",
-      "role": "Agroclimatology, phenology, hydrology, drought, reporting, and isolated simulation (Phase 4 v2.0.0; registry promotion pending T9.9 closure decision).",
+      "role": "Agroclimatology, phenology, hydrology, drought, reporting, and isolated simulation (Phase 4 v2.0.0; quality_validated with documented reserves per T9.9).",
       "paths": [
         "kadi/weather"
       ],
@@ -393,12 +393,12 @@
       ],
       "transversal": false,
       "shared": false,
-      "status": "not_started",
+      "status": "quality_validated",
       "baseline": {
-        "ruff_errors": 155,
-        "ruff_format_files_to_reformat": 7,
-        "mypy_strict_status": "legacy_errors_present",
-        "functional_status": "v1.2.2_baseline_passing"
+        "ruff_errors": 0,
+        "ruff_format_files_to_reformat": 0,
+        "mypy_strict_status": "passing",
+        "functional_status": "v2.0.0_weather_quality_validated_with_reserves"
       }
     }
   }

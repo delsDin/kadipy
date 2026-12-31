@@ -243,17 +243,7 @@ module = [
     "kadi.processing",
     "kadi.processing.*",
     "kadi.weather",
-    "kadi.weather._benin_boundary",
-    "kadi.weather.drought",
-    "kadi.weather.growth",
-    "kadi.weather.location",
-    "kadi.weather.providers",
-    "kadi.weather.report",
-    "kadi.weather.season",
-    "kadi.weather.series",
-    "kadi.weather.session",
-    "kadi.weather.simulation",
-    "kadi.weather.water",
+    "kadi.weather.*",
 ]
 strict = true
 

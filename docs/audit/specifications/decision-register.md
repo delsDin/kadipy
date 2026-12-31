@@ -1,7 +1,7 @@
 # Registre des décisions ouvertes - KadiPy 2.0.0 (P0.7)
 
 > **Branche :** `refactor/v2.0.0`
-> **Dernière mise à jour :** 2026-12-31 (`CR-0006`/`DC-WE-04` simulation isolée `kadi.weather.simulation.simulated_weather` sans paramètre `simulated` sur `Weather(...)` appliquée PR #370 `4b7a2e0` et implémentée en T8 PR #371 `055b7b1`, tête revue `6a83044`, `18/18` contrôles CI verts dont `17/17` bloquants ; T2-T8 fusionnés dans `refactor/v2.0.0` via PR #355 à PR #371 `055b7b1` ; lot T9 d'audit et de clôture finale `kadi.weather` non démarré ; réserves `G4/DE-3`, `QU-5`, `SPEC-006`, `D7`, calibration `DE-6` et consultations externes `pending` maintenues ouvertes)
+> **Dernière mise à jour :** 2026-12-31 (Phase 4 `kadi.weather` clôturée techniquement avec réserves selon la décision T9.9 Option B dans `docs/audit/phase-4/t9-closure-decision.md` : PR `#373` `da4b204` audit T9.0-T9.6, PR `#374` `ed5dd17` tête CI `d4bb3b6` `19/19` checks verts pour le retrait legacy T9.6 + `interrogate`/`mutmut` T9.7, promotion de `kadi.weather` au statut `quality_validated` dans `module-migration-registry.json` ; toutes les réserves ouvertes `G4/DE-3`, `QU-5`, `SPEC-006`, `D7` porte Phase 5, calibration empirique `DE-6`, paramètres provisoires INRAB et consultations externes `pending` restent explicitement maintenues ouvertes)
 > **Règle de gouvernance :** aucune proposition ci-dessous n'est considérée comme approuvée sans validation explicite du décideur désigné. Les décisions d'architecture approuvées feront l'objet d'un ADR dans `docs/adr/`.
 
 ---
