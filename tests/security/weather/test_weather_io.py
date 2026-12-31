@@ -110,6 +110,7 @@ socket.create_connection = _forbid("socket.create_connection")
 importlib.resources.files = lambda *a, **k: (events.append(("resources.files", a)), _orig_resources_files(*a, **k))[1]
 
 import kadi.weather
+import kadi.weather.drought
 import kadi.weather.growth
 import kadi.weather.location
 import kadi.weather.providers
@@ -125,7 +126,7 @@ soilgrids = kadi.weather.SoilGridsProvider()
 weather = kadi.weather.Weather(lat=loc.lat, lon=loc.lon, name=loc.name)
 
 assert not events, f"Unexpected side effects: {events}"
-for mod in ("requests", "certifi", "shapely", "xarray", "netCDF4", "rasterio", "rioxarray"):
+for mod in ("requests", "certifi", "scipy", "shapely", "xarray", "netCDF4", "rasterio", "rioxarray"):
     assert mod not in sys.modules, f"Forbidden module loaded eagerly: {mod}"
 for mod in list(sys.modules):
     assert not mod.startswith("kadi._legacy"), f"Legacy module loaded: {mod}"
@@ -319,8 +320,16 @@ def test_t3_modules_forbid_direct_requests_pickle_and_legacy_imports() -> None:
         "kadi.exceptions",
         "kadi.market",
     }
-    forbidden_top_level_geo = {"rasterio", "rioxarray", "xarray", "netCDF4", "shapely"}
+    forbidden_top_level_geo = {
+        "rasterio",
+        "rioxarray",
+        "scipy",
+        "xarray",
+        "netCDF4",
+        "shapely",
+    }
     for rel_path in (
+        "kadi/weather/drought.py",
         "kadi/weather/providers.py",
         "kadi/weather/series.py",
         "kadi/weather/season.py",
