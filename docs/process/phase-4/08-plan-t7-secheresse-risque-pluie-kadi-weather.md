@@ -21,16 +21,16 @@ T7 produit des indicateurs d'aide à l'analyse. Il ne présente jamais une estim
 
 ## 2. État de référence et dépendances
 
-### 2.1 État réel vérifié de la branche (`02fad73` -> `feat/phase4-t7-drought`)
+### 2.1 État réel vérifié de la branche (`ce27741`, T7 fusionné)
 
-| Jalon | État vérifié (`2026-12-30`) |
+| Jalon | État vérifié (`2026-12-31`) |
 |---|---|
 | T1 - Décisions et contrats | Fusionné (`PR #352 c75576b`, `PR #353 ab50bf8`) : `DE-2C-3`, `DE-2D-1`, `DE-6-A`, signatures et dataclasses figés dans `docs/specifications/contracts/weather-contracts.md`. |
 | T2 à T5 | Fusionnés dans `refactor/v2.0.0` (`location`, `providers`, `series`, `season`, `growth` ; `CR-0001`, `CR-0002`, `CR-0003` implémentées). |
 | T6 - Hydrologie et bilan hydrique | Fusionné dans `refactor/v2.0.0` (`PR #365 bea7670`, `PR #364 bb25898`, clôture `PR #366 6cc2c36` ; `17/17` contrôles CI bloquants verts sur `e3fe89e`). |
 | Baseline legacy `kadi/weather/risk.py` | `pytest tests/weather/test_risk.py tests/weather/test_issue_198.py tests/weather/test_performance.py` -> **`29 passed, 2 warnings in 1.53s`** sur `6cc2c36`. |
 | Porte normative `CR-0005` (`DC-WE-03`) | **Fusionnée dans `refactor/v2.0.0`** via **PR #367** (`02fad73a692ac5603f62398a0c5309e1cd3a2e55`, `18/18` checks CI terminés). |
-| Implémentation locale T7 (`feat/phase4-t7-drought`) | `kadi/weather/drought.py` (`14` exports, `58` dans `kadi.weather.__all__`, `mypy --strict`, `C901 <= 10`, `99 %` lignes/branches), `67 passed` ciblés, `350 passed` météo v2, `1 474 passed` hors ligne, `345 passed, 10 skipped` sans `geo`, `24` doctests ; rapport archivé dans `docs/audit/phase-4/t7-drought-validation.md`. CI GitHub Actions multi-version et fusion en attente. |
+| Implémentation T7 (`kadi.weather.drought`) | **Fusionnée dans `refactor/v2.0.0`** via **PR #368** (`ce277417c6c71742b0c1921d98fd59f630fa4776`, tête PR revue `61947d9cad3c1ec1e81ce86bd18485fbd1a186be` incluant le durcissement `Option A` *fail-closed* de provenance journalière ; **`17/17` contrôles CI bloquants verts** sur Python `3.12`/`3.13`/`3.14` + `tests-no-geo` + `quality-gate` + `Gitleaks` + `CodeQL` + job réseau non bloquant terminé avec succès = `18/18` checks verts ; `drought.py` `99 %` lignes/branches ; rapport archivé dans `docs/audit/phase-4/t7-drought-validation.md`). |
 
 Références normatives faisant autorité :
 - `docs/specifications/EXIGENCE.md` (`FR-WE-60` à `FR-WE-67`, `FR-MA-39`, `CC-01`, `CC-02`, `CC-05`, `CC-06`, `CC-07`, `CC-11`, `CC-12`, `CC-13`)
@@ -109,14 +109,14 @@ tests/
 - [x] **T7.1 - Porte normative `CR-0005` (`DC-WE-03`) :** `CR-0005` rédigée, `EXIGENCE.md` (`FR-WE-60..62`, `FR-WE-65`), `USE-CASE.md` (`UC-2`), `weather-contracts.md`, `decision-register.md`, `t1-decisions-and-contracts-review.md`, plans Phase 4 et matrices CSV fusionnés dans `refactor/v2.0.0` via PR #367 (`02fad73`).
 - [x] **T7.2 - Implémentation `kadi/weather/drought.py` :** implémenté sur `feat/phase4-t7-drought` (`14` exports dans `kadi/weather/__init__.py` = `58` symboles triés, `kadi.weather.drought` inscrit en `mypy --strict` dans `pyproject.toml`, `C901 <= 10`, import paresseux de `scipy.stats`).
 - [x] **T7.3 - Tests, oracles, propriétés, sécurité, performance et doctests :** vérifiés localement (`67 passed` ciblés, `99 %` lignes/branches sur `drought.py`, `350 passed` météo v2, `1 474 passed` hors ligne, `345 passed, 10 skipped` sans `geo`, `24` doctests, `OR-WE-10`/`OR-WE-11`/`OR-WE-12`, rapport `docs/audit/phase-4/t7-drought-validation.md`).
-- [ ] **T7.4 - Validation CI multi-version et clôture T7 :** observer les contrôles GitHub Actions multi-version (`Python 3.12`/`3.13`/`3.14`, `tests-no-geo`, `quality-gate`, `Gitleaks`, `CodeQL`) sur le SHA exact de la PR, fusionner et synchroniser la clôture T7.
+- [x] **T7.4 - Validation CI multi-version et clôture T7 :** **`18/18` contrôles CI GitHub Actions verts** (`17/17` bloquants sur Python `3.12`/`3.13`/`3.14`, `tests-no-geo`, `quality-gate`, `Gitleaks`, `CodeQL` + job réseau non bloquant terminé avec succès) sur `61947d9`, PR #368 fusionnée dans `refactor/v2.0.0` à `ce27741` le `2026-12-31`, `CR-0005` passée à `Implemented`, rapport `docs/audit/phase-4/t7-drought-validation.md` et matrices CSV synchronisés.
 
 ## 7. Critères d'acceptation T7
 
 - [x] Porte normative `CR-0005` (`DC-WE-03`) ouverte, approuvée et appliquée dans `EXIGENCE.md` et `USE-CASE.md`.
 - [x] PR normative `CR-0005` fusionnée dans `refactor/v2.0.0` avant ouverture de la PR code T7 (PR #367 `02fad73`).
-- [x] `kadi/weather/drought.py` conforme à `weather-contracts.md` (`14` exports, `mypy --strict`, `ruff`, `C901 <= 10`, couverture branches `99 % >= 90 %`, doctests verts).
-- [x] Oracles indépendants `OR-WE-10` (OND `-0,6503`, DJF `n = 29` `DataError` et `n = 30` `-0,8439` `near_normal`), `OR-WE-11` (Markov analytique et Hurst bruit blanc / persistant) et `OR-WE-12` (`RainProbResult`, `DE-6-A`, `RainForecast` sans importer `kadi.market`) vérifiés localement sans modifier `tests/reference/`.
-- [x] Zéro imputation `NaN -> 0,0 mm`, zéro repli silencieux `0,5/0,5`, zéro I/O à l'import (`CC-07`), zéro dépendance `geo` (`tests-no-geo` local vert).
-- [ ] Contrôles CI GitHub Actions multi-version (`Python 3.12`/`3.13`/`3.14`, `tests-no-geo`, `quality-gate`, `Gitleaks`, `CodeQL`) verts sur le SHA exact et fusion validée.
+- [x] `kadi/weather/drought.py` conforme à `weather-contracts.md` (`14` exports, `mypy --strict`, `ruff`, `C901 <= 10`, couverture branches `99 % >= 90 %`, doctests verts, provenance journalière `event_aligned=True` durcie *fail-closed* `Option A`).
+- [x] Oracles indépendants `OR-WE-10` (OND `-0,6503`, DJF `n = 29` `DataError` et `n = 30` `-0,8439` `near_normal`), `OR-WE-11` (Markov analytique et Hurst bruit blanc / persistant) et `OR-WE-12` (`RainProbResult`, `DE-6-A`, `RainForecast` sans importer `kadi.market`) vérifiés en CI multi-version sans modifier `tests/reference/`.
+- [x] Zéro imputation `NaN -> 0,0 mm`, zéro repli silencieux `0,5/0,5`, zéro I/O à l'import (`CC-07`), zéro dépendance `geo` (`tests-no-geo` vert en CI).
+- [x] Contrôles CI GitHub Actions multi-version (`Python 3.12`/`3.13`/`3.14`, `tests-no-geo`, `quality-gate`, `Gitleaks`, `CodeQL`) verts sur le SHA exact (`61947d9`, `18/18` checks `success`) et fusion validée (PR #368 `ce27741`).
 - [x] Réserves `G4 / DE-3`, `QU-5`, `SPEC-006`, `D7`, `DC-WE-04`, consultations externes (`pending`) et statut `not_started` de `kadi.weather` dans le registre préservés.

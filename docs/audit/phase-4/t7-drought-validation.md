@@ -1,13 +1,14 @@
-# Rapport de baseline et de validation locale T7 - Sécheresse et risque de pluie (`kadi.weather.drought`)
+# Rapport de baseline et de validation T7 - Sécheresse et risque de pluie (`kadi.weather.drought`)
 
 | Champ | Valeur |
 |---|---|
 | Dépôt | `delsDin/kadipy` |
 | Branche cible | `refactor/v2.0.0` |
+| SHA de fusion T7 (`refactor/v2.0.0`) | `ce277417c6c71742b0c1921d98fd59f630fa4776` (PR #368 fusionnée le `2026-12-31`, tête PR revue `61947d9cad3c1ec1e81ce86bd18485fbd1a186be`) |
 | SHA de base (`refactor/v2.0.0`) | `02fad73a692ac5603f62398a0c5309e1cd3a2e55` (PR #367 `CR-0005` / `DC-WE-03` fusionnée le `2026-12-30`) |
-| Branche de travail T7 | `feat/phase4-t7-drought` (en attente de PR, CI GitHub Actions multi-version et revue mainteneur) |
-| Date de validation locale | `2026-12-31` (durcissement post-revue PR #368 `Option A`) |
-| Environnement local | `.kadi_venv` (Python `3.14.4`) + environnement vierge sans `geo` vérifié |
+| Branche de travail T7 | `feat/phase4-t7-drought` (PR #368 fusionnée) |
+| Date de clôture | `2026-12-31` |
+| Environnement | `.kadi_venv` (Python `3.14.4`) + environnement vierge sans `geo` + matrice CI GitHub Actions (`Python 3.12`/`3.13`/`3.14`) |
 | Statut registre `kadi.weather` | `not_started` (conservé conformément au plan Phase 4 ; T7 ne vaut pas validation globale de `kadi.weather`) |
 
 ---
@@ -41,7 +42,7 @@
 | Suite complète hors ligne avec `--extra geo` (`pytest tests/ -q`, identique à `.github/workflows/tests.yml`) | **`1 474 passed, 1 skipped` (`xlrd`), `6 deselected` (`integration`)** en `61,67 s` |
 | Environnement vierge **sans** `--extra geo` (commande exacte de `tests-no-geo`) | **`Base install OK: 0 geo packages installed.` ; `345 passed, 10 skipped`** en `18,73 s` (`0` échec ; `drought.py` tourne intégralement sans `geo`) |
 | Sécurité et isolation (`tests/security/weather/test_weather_io.py`) | Import à froid de `kadi.weather` et `kadi.weather.drought` vérifié en sous-processus isolé : `0` I/O, `0` réseau, `0` chargement avide de `scipy`, `requests`, `certifi`, `kadi._legacy` ou des 5 paquets `geo` |
-| CI GitHub Actions multi-version (`Python 3.12`/`3.13`/`3.14`, `tests-no-geo`, `quality-gate`, `Gitleaks`, `CodeQL`) | **En attente** (à observer après ouverture de la PR `feat/phase4-t7-drought` sur le SHA exact) |
+| CI GitHub Actions multi-version observée sur PR #368 (`61947d9cad3c1ec1e81ce86bd18485fbd1a186be`, fusionnée à `ce27741`) | **`17/17` contrôles bloquants verts** (`Python 3.12`, `Python 3.13`, `Python 3.14`, `Base install without geo extra (Python 3.12)`, `Excel optional extra (.xls, Python 3.12)`, `Offline integration (UC-1, UC-7, UC-10, Python 3.12)`, `Detect quality scope`, `Import contracts (blocking)`, `Ruff targeted (blocking)`, `Mypy targeted (blocking)`, `Tests targeted (blocking)`, `Global quality advisory (kadi/)`, `quality-gate`, `Gitleaks secret scan`, `CodeQL`, `Analyze (python)`, `Analyze (actions)`) + job non bloquant `Tests d'intégration (réseau réel)` terminé avec succès séparément (`18/18` checks verts le `2026-12-31`) |
 
 ---
 
@@ -77,7 +78,8 @@
 
 ## 4. Réserves et étapes suivantes maintenues ouvertes
 
-- **CI GitHub Actions multi-version (`Python 3.12`/`3.13`/`3.14`) et fusion PR T7 :** en attente d'exécution sur le SHA exact de la PR `feat/phase4-t7-drought` ; la validation `slots=True` de `RainProbResult` sous Python 3.12 et 3.13 sera confirmée en CI avant clôture T7.
+- **CI GitHub Actions multi-version (`Python 3.12`/`3.13`/`3.14`) et fusion PR #368 :** validées et fusionnées dans `refactor/v2.0.0` au SHA `ce277417c6c71742b0c1921d98fd59f630fa4776` (tête PR revue `61947d9cad3c1ec1e81ce86bd18485fbd1a186be`, `17/17` contrôles CI bloquants verts + job réseau non bloquant terminé avec succès séparément, compatibilité `slots=True` de `RainProbResult` confirmée sous Python 3.12, 3.13 et 3.14).
 - **Façade `Weather` et retrait legacy (`2A`) :** `kadi/weather/risk.py` et `Weather.drought` / `Weather.rain_prob` dans `kadi/weather/session.py` restent conservés jusqu'à T8 (préservant `kadi/market/logistics.py`, `kadi/market/__init__.py` et `tests/weather/test_session.py`).
 - **Calibration empirique `DE-6` :** `rain_probability` conserve `calibrated=False` et `experimental=True` tant que des prévisions d'ensemble journalières appariées à des pluviomètres béninois n'ont pas été évaluées (Brier, ECE, log-loss) et validées par un climatologue.
+- **Lots suivants non démarrés :** T8 (`simulation.py` conditionné par l'ouverture/application préalable de `DC-WE-04`, `report.py`, finalisation de la façade `Weather` dans `session.py`, retrait coordonné des modules legacy météo) et T9 (clôture globale `kadi.weather`).
 - **Réserves antérieures inchangées :** `G4 / DE-3`, `QU-5`, `SPEC-006`, `D7`, porte `DC-WE-04` (avant T8), consultations externes (`pending`) et statut `not_started` de `kadi.weather` dans `docs/audit/quality/module-migration-registry.json`.
